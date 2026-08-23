@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F5 — Basis / Relative Value**
+**F6 — Funding Comparison**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -30,8 +30,8 @@ are appended rather than rewriting prior results.
 | F2 | Always-On Overview | COMPLETE |
 | F3 | Market Structure | COMPLETE |
 | F4 | Event History + Rotation + Market Map integration | COMPLETE |
-| F5 | Basis / Relative Value | IN PROGRESS |
-| F6 | Funding Comparison | PENDING |
+| F5 | Basis / Relative Value | COMPLETE |
+| F6 | Funding Comparison | IN PROGRESS |
 | F7 | Arbitrage Scanner + opportunity detail + depth/slippage | PENDING |
 | F8 | Watchlist + Alerts | PENDING |
 | F9 | Venue Health + Operations | PENDING |
@@ -107,6 +107,20 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, frontend-state contract,
   market-structure state/API contract, and production build — PASS.
 - Diff audit: frontend pages, route registration, and ledger only; protected paths untouched.
+
+### 2026-08-24 — F5: Basis / Relative Value
+
+- Added the 15-plus-column perpetual relative-value table with separate leg and
+  comparison inputs, backend executable direction, funding fields, quote ages,
+  quality status, and the explicit executable-input caveat.
+- Added six-cell coverage disclosure and URL-persistent pair-type controls.
+- Represented unsupported Spot/Perp and Dated Future/Perp modes with a factual
+  capability ledger and zero rows; no synthetic comparisons were introduced.
+- Adapted the repository response at its single boundary because the completed
+  relative-value endpoints return raw cached snapshots rather than `Snapshot<T>`.
+- Targeted verification: typecheck, lint, deterministic relative-value API/math
+  contract, and production build — PASS.
+- Diff audit: frontend repository/page/route and ledger only; protected paths untouched.
 
 ## Blockers
 

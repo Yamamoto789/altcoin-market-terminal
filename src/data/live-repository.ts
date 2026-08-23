@@ -104,8 +104,14 @@ export class LiveRotationRepository implements RotationRepository {
   getMarketStress() { return this.request<TerminalSnapshot<MarketStressSnapshot>>('/market/stress') }
   getMarketStructure() { return this.request<TerminalSnapshot<StructureMarket>>('/market-structure') }
   getMarketStructureSymbol(symbol: string) { return this.request<TerminalSnapshot<StructureDetail>>(`/market-structure/${encodeURIComponent(symbol)}`) }
-  getRelativeValue() { return this.request<TerminalSnapshot<RelativeValueSnapshot>>('/relative-value') }
-  getRelativeValueAsset(asset: string) { return this.request<TerminalSnapshot<RelativeValueSnapshot>>(`/relative-value/${encodeURIComponent(asset)}`) }
+  async getRelativeValue() {
+    const data = await this.request<RelativeValueSnapshot>('/relative-value')
+    return { data, computedAt: data.computedAt, stale: data.stale }
+  }
+  async getRelativeValueAsset(asset: string) {
+    const data = await this.request<RelativeValueSnapshot>(`/relative-value/${encodeURIComponent(asset)}`)
+    return { data, computedAt: data.computedAt, stale: data.stale }
+  }
   getOpportunityStatus() { return this.request<OpportunityStatus>('/opportunities/status') }
   getOpportunities(kind: OpportunityKind) { return this.request<TerminalSnapshot<Opportunity[]>>(`/arbitrage/${encodeURIComponent(kind)}`) }
   getAlertRules() { return this.request<TerminalSnapshot<AlertRule[]>>('/alerts/rules') }
