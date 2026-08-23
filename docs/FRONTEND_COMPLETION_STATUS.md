@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F6 — Funding Comparison**
+**F7 — Arbitrage Scanner + opportunity detail + depth/slippage**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -31,8 +31,8 @@ are appended rather than rewriting prior results.
 | F3 | Market Structure | COMPLETE |
 | F4 | Event History + Rotation + Market Map integration | COMPLETE |
 | F5 | Basis / Relative Value | COMPLETE |
-| F6 | Funding Comparison | IN PROGRESS |
-| F7 | Arbitrage Scanner + opportunity detail + depth/slippage | PENDING |
+| F6 | Funding Comparison | COMPLETE |
+| F7 | Arbitrage Scanner + opportunity detail + depth/slippage | IN PROGRESS |
 | F8 | Watchlist + Alerts | PENDING |
 | F9 | Venue Health + Operations | PENDING |
 | F10 | Unified Symbol Detail | PENDING |
@@ -121,6 +121,19 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, deterministic relative-value API/math
   contract, and production build — PASS.
 - Diff audit: frontend repository/page/route and ledger only; protected paths untouched.
+
+### 2026-08-24 — F6: Funding Comparison
+
+- Added the 11-column backend pair matrix across Binance, OKX, Bybit, and
+  Hyperliquid, preserving missing venue observations as em dashes rather than zero.
+- Bound `?asset=` to the 452px per-venue detail panel with market, raw rate,
+  backend annualised rate, actual interval, next funding time, and freshness.
+- Displayed backend B-minus-A and annualised differential fields without deriving
+  a new ranking or expected-return measure in the browser.
+- Added the funding-window mismatch caveat and explicit comparison-only semantics.
+- Targeted verification: typecheck, lint, deterministic relative-value contract,
+  and production build — PASS.
+- Diff audit: frontend type/page/route and ledger only; protected paths untouched.
 
 ## Blockers
 

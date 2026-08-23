@@ -55,7 +55,7 @@ export interface RelativeComparison {
   quoteA: string; quoteB: string; settleA: string; settleB: string
   midA: number | null; midB: number | null; fairValue: number | null
   rawMidSpreadPct: number | null; directions: [RelativeDirection, RelativeDirection]; bestDirection: RelativeDirection | null
-  funding: { rateA: number | null; rateB: number | null; intervalHoursA: number | null; intervalHoursB: number | null; nextFundingAtA: number | null; nextFundingAtB: number | null; differential: number | null; annualizedDifferentialPct: number | null; windowMismatch: boolean | null }
+  funding: { rateA: number | null; rateB: number | null; intervalHoursA: number | null; intervalHoursB: number | null; nextFundingAtA: number | null; nextFundingAtB: number | null; differential: number | null; annualizedPctA: number | null; annualizedPctB: number | null; annualizedDifferentialPct: number | null; windowMismatch: boolean | null }
   quoteAgeMs: { venueA: number | null; venueB: number | null }; executableInputs: boolean
   quality: { status: 'GOOD' | 'PARTIAL' | 'UNUSABLE'; issues: string[] }; computedAt: number
 }
