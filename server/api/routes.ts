@@ -11,6 +11,7 @@ import { evaluateAlertRules } from '../domain/alerts.ts'
 import type { AlertRule, AlertRuleType, VenueId } from '../storage/types.ts'
 import type { MultiVenueFeedManager } from '../venues/feedManager.ts'
 import { buildRelativeValueSnapshot } from '../domain/relativeValue.ts'
+import { parseOpportunityKind, type OpportunityService } from '../services/opportunityService.ts'
 
 const staleAfterMs = 20 * 60_000
 const ALERT_RULE_TYPES = new Set<AlertRuleType>([
@@ -33,6 +34,7 @@ export async function registerRoutes(
   service: SnapshotService,
   storage: StorageRepositories | null = null,
   venueFeeds: MultiVenueFeedManager | null = null,
+  opportunities: OpportunityService | null = null,
 ) {
   let watchlist: string[] = []
   const currentSnapshot = () => {
@@ -74,6 +76,10 @@ export async function registerRoutes(
   app.get('/api/relative-value', async (_request, reply) => {
     if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
     return buildRelativeValueSnapshot(venueFeeds.snapshot())
+  })
+  app.get('/api/opportunities/status', async (_request, reply) => {
+    if (!opportunities) return reply.code(503).send({ error: { code: 'OPPORTUNITY_SCANNER_UNAVAILABLE', message: 'Opportunity scanner is unavailable.' } })
+    return opportunities.status()
   })
   app.get('/api/market/status', async (_request, reply) => {
     try {
@@ -262,5 +268,11 @@ export async function registerRoutes(
     if (!event) return reply.code(404).send({ error: { code: 'ALERT_EVENT_NOT_FOUND', message: 'Unknown alert event.' } })
     return wrap(event, event.acknowledgedAt!)
   })
-  app.get('/api/arbitrage/:kind', async (_request, reply) => reply.code(501).send({ error: { code: 'NOT_IMPLEMENTED', message: 'Arbitrage is outside the Recovery MVP.' } }))
+  app.get<{ Params: { kind: string } }>('/api/arbitrage/:kind', async (request, reply) => {
+    if (!opportunities) return reply.code(503).send({ error: { code: 'OPPORTUNITY_SCANNER_UNAVAILABLE', message: 'Opportunity scanner is unavailable.' } })
+    const kind = parseOpportunityKind(request.params.kind)
+    if (!kind) return reply.code(400).send({ error: { code: 'INVALID_OPPORTUNITY_KIND', message: 'Expected CROSS_EXCHANGE, FUNDING, or BASIS.' } })
+    const snapshot = opportunities.snapshot()
+    return wrap(opportunities.list(kind) as unknown[], snapshot.computedAt || Date.now())
+  })
 }

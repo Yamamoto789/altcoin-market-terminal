@@ -9,6 +9,7 @@ import { BinanceMarketStructureService, marketStructureConfigFromEnv } from './s
 import { FetchJsonTransport } from './venues/http.ts'
 import { createVenueAdapters } from './venues/registry.ts'
 import { MultiVenueFeedManager, multiVenueFeedConfigFromEnv } from './venues/feedManager.ts'
+import { OpportunityService } from './services/opportunityService.ts'
 
 const port = Number(process.env.API_PORT ?? 8787)
 const host = process.env.API_HOST ?? '127.0.0.1'
@@ -28,11 +29,13 @@ const marketStructure = new BinanceMarketStructureService(client, cache, reposit
 const service = new SnapshotService(cache, modelConfig, repositories, marketStructure)
 const venueHttp = new FetchJsonTransport({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit })
 const venueFeeds = new MultiVenueFeedManager(createVenueAdapters(venueHttp), repositories, multiVenueFeedConfigFromEnv())
+const opportunities = new OpportunityService(venueFeeds, repositories)
 
-await registerRoutes(app, service, repositories, venueFeeds)
+await registerRoutes(app, service, repositories, venueFeeds, opportunities)
 
 const shutdown = async () => {
   service.stop()
+  opportunities.stop()
   venueFeeds.stop()
   await app.close()
   database?.close()
@@ -45,3 +48,4 @@ await app.listen({ port, host })
 console.log(`[api] listening on http://${host}:${port}`)
 void service.start()
 void venueFeeds.start().catch((error: unknown) => console.error(`[venue-feeds] startup failed: ${error instanceof Error ? error.message : String(error)}`))
+opportunities.start()

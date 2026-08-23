@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 11 — Arbitrage Opportunity Scanner**
+**Milestone 13 — API Completion**
 
 ## Completed
 
@@ -230,11 +230,43 @@ must not be rewritten; corrections are appended as new notes.
 - `npm run smoke:relative-value`: PASS — four BTC perpetual feeds, six venue pairs,
   three same-unit pairs with fresh executable inputs; no profitable edge assertion.
 
+### 2026-08-24 — Milestone 11: Arbitrage opportunity scanner
+
+- Replaced the blanket `/api/arbitrage/:kind` 501 with cached `CROSS_EXCHANGE`,
+  `FUNDING`, and `BASIS` scanner responses plus operational status.
+- Cross-exchange rows expose direction, entry bid/ask, raw basis, gross edge,
+  explicit/unknown fees, bounded slippage, available depth, net edge, funding
+  timing, quote age, freshness, risk flags, and quality.
+- Added a one-second background scanner over in-memory feed snapshots and
+  signature-deduplicated opportunity persistence. API GETs make no venue requests.
+- Fee defaults are deliberately unknown. `ACTIONABLE` requires explicit fees for
+  both legs, fresh aligned live books, matching quote/settle units, fresh sufficient
+  depth, and positive net edge; otherwise the row is `THEORETICAL`.
+- Funding and median-reference basis rows remain theoretical because exit cost or
+  an executable reference leg is not modeled.
+- `npm run test:opportunities`: PASS for fee/net calculations, classifications,
+  risk flags, persistence deduplication, and API kinds/error shape.
+- `npm run smoke:opportunities`: PASS — six live BTC pairs observed; all remained
+  theoretical with unknown default fees and no profitable-opportunity assertion.
+
+### 2026-08-24 — Milestone 12: Depth and slippage model
+
+- Added deterministic per-leg order-book walking for configurable `$1k`, `$5k`,
+  `$10k`, `$25k`, `$50k`, and `$100k` default notionals.
+- Added base, quote, and contract quantity conversion using explicit contract
+  multiplier units; unknown multipliers produce zero modeled capacity, not a guess.
+- Added buy/sell VWAP, top price, non-negative slippage, executed base/notional,
+  levels consumed, total capacity, and sufficient-liquidity flags.
+- Partial books return their actual executed capacity and never extrapolate missing
+  levels. Stale or insufficient depth blocks `ACTIONABLE` classification.
+- Deterministic depth tests cover partial levels, insufficient books, base-valued
+  and quote-valued contract multipliers, and unknown multiplier semantics.
+
 ## In Progress
 
-- Read-only opportunity scanner with explicit fee configuration, bounded depth and
-  slippage inputs, funding timing, risk flags, persistence, and strict
-  `THEORETICAL` versus `ACTIONABLE` classification.
+- Complete and validate the typed API surface, consistent snapshot/error metadata,
+  venue/instrument/data-quality endpoints, market-structure subresources, and
+  backward-compatible frontend contracts.
 
 ## Blockers
 
@@ -282,9 +314,11 @@ must not be rewritten; corrections are appended as new notes.
 | `npm run smoke:venue-feeds` | PASS | 2026-08-24 |
 | Relative-value calculations and API | PASS | 2026-08-24 |
 | `npm run smoke:relative-value` | PASS | 2026-08-24 |
+| Opportunity/depth deterministic tests and API | PASS | 2026-08-24 |
+| `npm run smoke:opportunities` | PASS | 2026-08-24 |
 
 ## Next Action
 
-Replace the blanket arbitrage 501 with a cached opportunity scanner that includes
-explicit/unknown fees, bounded depth/slippage, freshness, funding timing, capacity,
-risk flags, and conservative theoretical/actionable classification.
+Audit and complete the API contract family with typed schemas where practical,
+consistent errors/snapshot metadata, explicit quality/coverage, and no break to the
+existing v0.1.1 frontend repository interface.
