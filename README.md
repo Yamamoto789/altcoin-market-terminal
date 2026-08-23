@@ -27,6 +27,8 @@ The application may still use the original product name, **Altcoin Rotation Inte
   rules; completeness confidence is not a trading forecast.
 - Provides a separate Research V2 point-in-time feature and coverage pipeline for
   OI, funding, liquidations, taker flow, and M6 states without outcome mining.
+- Normalizes public Binance, OKX, Bybit, and Hyperliquid instruments and market-data
+  capabilities for spot, perpetual, and supported dated-future markets.
 
 ## Screens / interface
 

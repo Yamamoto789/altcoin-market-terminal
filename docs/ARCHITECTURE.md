@@ -103,6 +103,14 @@ caches and persists completed state observations. `GET /api/market-structure` an
 `GET /api/market-structure/:symbol` read this cache and never trigger exchange
 requests or universe-wide recomputation.
 
+### Normalized venue adapters
+
+`server/venues/` defines one public-data adapter contract and normalized instrument,
+ticker, top-of-book, funding, OI, mark/index, depth, and health types. Binance, OKX,
+Bybit, and Hyperliquid use the same injectable HTTP transport while retaining their
+source-specific symbol, contract, multiplier, funding-interval, and unit semantics.
+See [VENUES.md](VENUES.md).
+
 ## Research pipeline
 
 ```text

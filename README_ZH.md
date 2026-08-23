@@ -27,6 +27,8 @@
   completeness confidence 並不是交易預測。
 - 提供獨立的 Research V2 point-in-time feature／coverage pipeline，檢查 OI、
   Funding、Liquidation、Taker 與 M6 states，但不進行 outcome mining。
+- 統一 Binance、OKX、Bybit 與 Hyperliquid 的公開 instruments／market-data
+  capabilities，涵蓋 spot、perpetual 與官方支援的 dated futures。
 
 ## 畫面與介面
 

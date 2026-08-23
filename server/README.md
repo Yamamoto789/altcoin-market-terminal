@@ -60,6 +60,11 @@ when their source `knownAt` is no later than evaluation. It never mixes Developm
 and OOS events or creates future-outcome fields. Liquidation WebSocket sessions are
 persisted as explicit coverage intervals so restarts cannot fabricate zero events.
 
+`server/venues/` provides normalized public-data adapters for Binance, OKX, Bybit,
+and Hyperliquid. Instrument identity retains market/contract type, multiplier,
+tick/step, funding interval, and quantity/OI units. Capability calls return explicit
+`SUPPORTED` or `UNSUPPORTED`; spot funding/OI is never synthesized.
+
 Paginated 15-minute history is incrementally stored in `.cache/research/binance/15m`; reproducible reports are written to `research/output`. Validation slices on `candle.closeTime <= evaluationAt`, so future lows, milestones, EMA interactions, ranks, and recovery maxima cannot leak into an earlier snapshot.
 
 Multi-event research ranks the point-in-time universe using the median of seven pre-onset daily quote-volume totals. Listing history, continuous EMA/FOMO warm-up, and liquidity must all exist before onset. Evaluation horizons begin at `eventDetectedAt`, events receive equal aggregate weight, and a 24-hour research cooldown prevents one selloff from being counted repeatedly. `HISTORICAL_BREADTH` is a research-only, fixed profile (`median=-8`, breadth10=25, breadth15=8, breadth20=4, minimumConditions=2`) that also requires median or breadth10 to qualify, preventing nested tail breadth conditions from opening a tail-only event. It does not change live detection. Use `--stress-profile=PHASE2_LIVE` for sensitivity checks.

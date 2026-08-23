@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 8 — Normalized Multi-Exchange Domain**
+**Milestone 9 — Real-Time Multi-Exchange Feeds**
 
 ## Completed
 
@@ -169,10 +169,33 @@ must not be rewritten; corrections are appended as new notes.
 - Deterministic Research V2, storage, M6 regression, type, and lint tests: PASS.
   Frozen V1 was unchanged; Primary OOS and sensitivity were not run.
 
+### 2026-08-24 — Milestone 8: Normalized multi-exchange domain
+
+- Added one shared public-data adapter contract for instruments, ticker,
+  top-of-book, funding, OI, mark, index, depth, and health.
+- Added explicit per-capability `SUPPORTED`/`UNSUPPORTED` results. Spot funding/OI
+  and unavailable market types are never synthesized.
+- Normalized venue symbol, canonical base/quote/settle, spot/perpetual/future,
+  linear/inverse, multiplier and multiplier unit, tick/step, funding interval,
+  expiry, mark/index, bid/ask, OI units, volume units, and depth quantity units.
+- Implemented fixture-backed Binance, OKX, Bybit, and Hyperliquid REST adapters on
+  one injectable bounded HTTP transport.
+- Binance covers public spot, USD-M/COIN-M perpetuals, and delivery futures; OKX
+  and Bybit cover spot/perpetual/futures; Hyperliquid covers spot/perpetual and
+  explicitly has no dated-future capability.
+- The domain can represent Perp ↔ Perp across all target venues and Binance
+  Spot ↔ Perp / Delivery Future ↔ Perp without calling last-price gaps arbitrage.
+- `npm run test:venues`: PASS.
+- `npm run smoke:venues`: PASS — 4,583 Binance, 2,006 OKX, 1,414 Bybit, and 558
+  Hyperliquid instruments observed; BTC perpetual bid/ask, funding, OI, mark/index,
+  20-level depth, and health passed for every venue.
+- No authenticated API, credential, execution, order, or position method exists.
+
 ## In Progress
 
-- Shared normalized instrument, capability, quote, funding, OI, mark/index, depth,
-  and venue-health contracts for Binance, OKX, Bybit, and Hyperliquid adapters.
+- Failure-isolated multi-venue feed manager with REST cadence, real-time top-of-book
+  streams where justified, reconnect/backoff, subscription restore, staleness, and
+  graceful shutdown.
 
 ## Blockers
 
@@ -193,6 +216,8 @@ must not be rewritten; corrections are appended as new notes.
 - Treat liquidation capture coverage independently from observed zero events.
 - Research V2 coverage precedes explanatory analysis. Development and OOS samples
   cannot be mixed; a future predictive hypothesis requires a separate freeze.
+- Preserve source quantity/OI units and explicit contract multipliers; never assume
+  all funding intervals are 8h or all contracts have multiplier 1.
 
 ## Test Status
 
@@ -212,9 +237,11 @@ must not be rewritten; corrections are appended as new notes.
 | Full `npm run verify` (Milestone 6) | PASS | 2026-08-24 |
 | Research V2 point-in-time/coverage | PASS | 2026-08-24 |
 | Initial Research V2 Development coverage report | PASS (coverage-only) | 2026-08-24 |
+| Multi-venue normalized fixture adapters | PASS | 2026-08-24 |
+| `npm run smoke:venues` | PASS | 2026-08-24 |
 
 ## Next Action
 
-Define the shared multi-exchange domain and explicit per-venue capability matrix,
-then implement fixture-backed Binance, OKX, Bybit, and Hyperliquid adapters without
-duplicating unrelated client architectures.
+Implement the failure-isolated multi-venue feed manager, cached venue state,
+staleness/health transitions, reconnect/backoff/subscription restore, and graceful
+shutdown without making deterministic verification depend on live Internet.
