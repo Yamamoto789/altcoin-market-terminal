@@ -19,6 +19,42 @@ function sendError(reply: FastifyReply, error: unknown) {
 export async function registerRoutes(app: FastifyInstance, service: SnapshotService, storage: StorageRepositories | null = null) {
   let watchlist: string[] = []
   app.get('/api/health', async () => service.status())
+  app.get('/api/market/status', async (_request, reply) => {
+    try {
+      const snapshot = service.getMarketSnapshot()
+      return wrap(snapshot.status, snapshot.computedAt, snapshot.coverage)
+    } catch (error) { return sendError(reply, error) }
+  })
+  app.get('/api/market/breadth', async (_request, reply) => {
+    try {
+      const snapshot = service.getMarketSnapshot()
+      return wrap(snapshot.breadth, snapshot.computedAt, snapshot.coverage)
+    } catch (error) { return sendError(reply, error) }
+  })
+  app.get<{ Querystring: { search?: string; limit?: string; offset?: string } }>('/api/market/symbols', async (request, reply) => {
+    try {
+      const snapshot = service.getMarketSnapshot()
+      const search = request.query.search?.trim().toUpperCase() ?? ''
+      const matched = search ? snapshot.symbols.filter((symbol) => symbol.symbol.includes(search) || symbol.base.includes(search)) : snapshot.symbols
+      const offset = Math.max(0, Number(request.query.offset ?? 0))
+      const limit = Math.max(0, Math.min(1_000, Number(request.query.limit ?? matched.length)))
+      return wrap({ rows: matched.slice(offset, offset + limit), matched: matched.length, universeSize: snapshot.status.universeSize }, snapshot.computedAt, snapshot.coverage)
+    } catch (error) { return sendError(reply, error) }
+  })
+  app.get<{ Params: { symbol: string } }>('/api/market/symbols/:symbol', async (request, reply) => {
+    try {
+      const snapshot = service.getMarketSnapshot()
+      const symbol = snapshot.symbols.find((candidate) => candidate.symbol === request.params.symbol.toUpperCase())
+      if (!symbol) return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'Symbol is not in the current computed market universe.' } })
+      return wrap(symbol, snapshot.computedAt, snapshot.coverage)
+    } catch (error) { return sendError(reply, error) }
+  })
+  app.get('/api/market/stress', async (_request, reply) => {
+    try {
+      const snapshot = service.getMarketSnapshot()
+      return wrap(snapshot.stress, snapshot.computedAt, snapshot.coverage)
+    } catch (error) { return sendError(reply, error) }
+  })
   app.get('/api/events/active', async (_request, reply) => {
     if (!service.isInitialized()) return reply.code(503).send({ error: { code: 'MODEL_NOT_READY', message: 'The model is starting.' } })
     const active = service.getActiveEvent()

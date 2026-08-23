@@ -11,6 +11,10 @@
   candles, market-structure observations, venue health, and opportunity snapshots.
 - Deterministic storage migration, rollback, corruption, and restart tests in
   ordinary `npm run verify`.
+- Always-on closed-candle market status, breadth, symbol, and stress APIs that do
+  not require an active deleveraging event.
+- Descriptive return/drawdown distributions, EMA breadth and distance, 24h volume,
+  candle taker-flow, coverage, and detector-condition metadata with explicit nulls.
 
 ## v0.1.1 — No-event UX and bilingual UI
 

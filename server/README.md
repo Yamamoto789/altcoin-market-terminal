@@ -4,6 +4,8 @@ The analytical snapshot uses only closed 15-minute Binance USD-M Futures candles
 
 Durable state uses built-in `node:sqlite` with startup migrations and WAL. The default database path is `.data/deleveraging-monitor.sqlite`; override it with `DATABASE_PATH`. Collection persists instruments and closed candles, snapshot publication persists events and current snapshot families, and the watchlist is transactional and restart-safe. A storage failure is reported separately in `/api/health` and does not discard the last in-memory snapshot. See `docs/STORAGE.md`.
 
+The always-on market snapshot is built from the same closed-candle cache before event-relative recovery analysis. `/api/market/status`, `/api/market/breadth`, `/api/market/symbols`, `/api/market/symbols/:symbol`, and `/api/market/stress` remain populated under `Event = NONE`. They expose descriptive cross-sectional market state and detector conditions, not predictive Alpha.
+
 Sector metadata is a maintained static map in `config/sectors.ts`; unknown bases are `Other`. Sector relative strength requires at least two aligned computed peers. When fewer exist, `vsSectorPct` is neutral (`0`) and the chart's sector curve is flat at `100`, rather than inventing precision.
 
 `volumeZ` is provisional. It robustly compares the recovery-window mean quote volume with equal-length rolling windows in the cached pre-event history. It returns neutral `0` when fewer than two equal-length baseline windows are available.

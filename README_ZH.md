@@ -9,6 +9,8 @@
 ## 功能
 
 - 從橫截面回撤與崩跌廣度偵測全市場壓力。
+- 即使目前沒有 deleveraging event，也提供以已收盤 15m K 線計算的 always-on
+  市場狀態、breadth、symbol、EMA、volume、taker-flow 與 stress 資料。
 - 測量 FOMO High、Wick Low、已確認的 Structural Low、恢復幅度、里程碑與恢復速度。
 - 追蹤 EMA20／EMA200 結構，包括測試、收復、守穩與跌回。
 - 比較相對 BTC、ETH 與維護中 sector taxonomy 的恢復強度。
@@ -140,7 +142,7 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - Sector taxonomy 是靜態維護，許多 symbols 仍分類為 `Other`。
 - 歷史下架合約的 eligibility 是從 archive month availability 重建，並非精確到月內 listing timestamp。
 - 系統不執行交易，也不模擬 slippage 或 execution cost。
-- v0.1.0 尚未實作 Open Interest、Funding、Liquidation data 與 Arbitrage。
+- Open Interest、Funding、Liquidation data 與 Arbitrage 仍屬後續 backend-completion milestones。
 - Recovery-derived factors 在獨立驗證前都屬描述性指標；Frozen V1 並未將 Recovery Slope 2h 驗證為 Alpha。
 - 除非 artifact 明確說明，研究結果不包含 execution cost。
 

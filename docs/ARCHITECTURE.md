@@ -52,6 +52,22 @@ The contracts in `handoff/types.ts` define the data shapes consumed by Overview,
 
 `server/domain/` contains the event detector, FOMO/wick/structural anchors, recovery geometry, EMA structure, relative metrics, robust statistics, and aggregate builders. Domain calculations operate on closed 15-minute candles.
 
+`server/domain/marketState.ts` builds a separate always-on snapshot before event-relative analysis. It reports current cross-sectional returns, drawdowns, threshold breadth, EMA structure, volume, taker flow, and detector diagnostics whether or not an event exists. Event-relative Recovery remains absent when the detector returns no event.
+
+### Always-on market API
+
+The following cached GET routes never trigger an exchange request:
+
+- `GET /api/market/status`
+- `GET /api/market/breadth`
+- `GET /api/market/symbols`
+- `GET /api/market/symbols/:symbol`
+- `GET /api/market/stress`
+
+Every response carries `computedAt`, `stale`, and universe coverage. Missing EMA,
+ticker, or interval history is serialized as `null` with per-symbol quality metadata,
+not as zero.
+
 ## Research pipeline
 
 ```text

@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 2 — Always-On Market Monitor**
+**Milestone 3 — Event History**
 
 ## Completed
 
@@ -45,11 +45,29 @@ must not be rewritten; corrections are appended as new notes.
   ticker and closed-kline samples valid).
 - Design freeze: intact. Frozen V1 hashes: unchanged. Primary OOS not rerun.
 
+### 2026-08-24 — Milestone 2: Always-on market monitor
+
+- Added a separate closed-15m always-on snapshot built before event-relative
+  recovery analysis, so healthy `Event = NONE` state remains populated.
+- Added cached APIs for market status, breadth, symbol list/detail, and stress.
+- Added current cross-sectional return/drawdown median, P25, P10, threshold
+  breadth, EMA20/EMA200 breadth and distances, EMA alignment, 24h volume, candle
+  taker flow, stress candidate, detector condition count, coverage, quality,
+  `computedAt`, and `stale` semantics.
+- Preserved `modelReady = false` and null event-relative Recovery under no event.
+- Deterministic calculation/API tests and full `npm run verify`: PASS.
+- Live no-event backend: PASS — 523/523 computed symbols, 100% coverage, inactive
+  stress with 0/2 conditions, storage healthy, current timestamp/schema valid.
+- Eight repeated market GETs left the Binance request counter unchanged at 527,
+  confirming reads use the completed cache rather than exchange calls.
+- Live persistence contained 527 instruments, 109,725 closed candles, and one
+  always-on snapshot. Temporary smoke database was removed after verification.
+
 ## In Progress
 
-- Always-on closed-15m market calculations that do not require an active event.
-- Separate always-on snapshot state and API routes for status, breadth, symbols,
-  and stress diagnostics.
+- Durable event lifecycle/history reads and restart restoration.
+- Historical event overview, rotation, map, and symbol snapshot endpoints while
+  preserving all current-event API contracts.
 
 ## Blockers
 
@@ -75,8 +93,10 @@ must not be rewritten; corrections are appended as new notes.
 | Storage migrations | PASS | 2026-08-24 |
 | Restart persistence | PASS | 2026-08-24 |
 | `npm run smoke:binance` | PASS | 2026-08-24 |
+| Always-on market calculations/API | PASS | 2026-08-24 |
+| Live no-event market backend | PASS | 2026-08-24 |
 
 ## Next Action
 
-Implement and deterministically verify the always-on market snapshot and APIs while
-preserving the existing no-event and active-event contracts.
+Complete durable event history and historical event snapshot APIs, including
+restart behavior and strict onset/detection information-time semantics.

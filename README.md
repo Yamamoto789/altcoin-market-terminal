@@ -9,6 +9,8 @@ The application may still use the original product name, **Altcoin Rotation Inte
 ## What it does
 
 - Detects market-wide stress from cross-sectional drawdown and crash breadth.
+- Exposes an always-on closed-15m market status, breadth, symbol, EMA, volume,
+  taker-flow, and stress layer even when no deleveraging event is active.
 - Measures FOMO high, wick low, confirmed structural low, recovery, milestones, and recovery speed.
 - Tracks EMA20/EMA200 structure, including tests, reclaims, holds, and rejections.
 - Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.
@@ -140,7 +142,7 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - Sector taxonomy is static, and many symbols remain in `Other`.
 - Historical delisted-contract eligibility is reconstructed from archive-month availability rather than exact intramonth listing timestamps.
 - The system does not execute trades and does not model slippage or execution costs.
-- Open interest, funding, liquidation data, and arbitrage are not implemented in v0.1.0.
+- Open interest, funding, liquidation data, and arbitrage remain later backend-completion milestones.
 - Recovery-derived factors are descriptive unless independently validated; Frozen V1 did not validate Recovery Slope 2h as Alpha.
 - Research results do not include execution costs unless an artifact explicitly states otherwise.
 

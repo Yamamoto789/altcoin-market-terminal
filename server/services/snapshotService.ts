@@ -5,6 +5,7 @@ import type { RecoveryModelConfig } from '../config/model.ts'
 import { analyzeRecoveryUniverse, NoActiveEventError } from '../domain/analysis.ts'
 import { buildEvent, buildMarketMap, buildOverview } from '../domain/aggregates.ts'
 import { median } from '../domain/statistics.ts'
+import { buildAlwaysOnMarketSnapshot, type AlwaysOnMarketSnapshot } from '../domain/marketState.ts'
 import { MarketDataCache } from './marketDataCache.ts'
 import type { StorageRepositories } from '../storage/types.ts'
 
@@ -37,6 +38,7 @@ export class ModelNotReadyError extends Error {
 
 export class SnapshotService {
   private current: CurrentModelSnapshot | null = null
+  private marketCurrent: AlwaysOnMarketSnapshot | null = null
   private initialized = false
   private building = false
   private lastError: string | null = null
@@ -94,6 +96,11 @@ export class SnapshotService {
     const started = Date.now()
     try {
       const cached = this.cache.snapshot()
+      const market = buildAlwaysOnMarketSnapshot({
+        ranking: cached.ranking, candles: cached.candles, tickers: cached.tickers, failures: cached.failures,
+      }, this.config)
+      this.marketCurrent = market
+      this.persistAlwaysOnMarket(market)
       const analysis = analyzeRecoveryUniverse({ ranking: cached.ranking, candles: cached.candles, tickers: cached.tickers, failures: cached.failures }, this.config)
       const event = buildEvent(analysis.eventStart, analysis.stressPeakAt, analysis.assets, analysis.details, this.config, analysis.eventDetectedAt)
       const computedAt = Math.max(...analysis.assets.map((asset) => asset.updatedAt), Date.now())
@@ -131,6 +138,20 @@ export class SnapshotService {
     }
   }
 
+  private persistAlwaysOnMarket(snapshot: AlwaysOnMarketSnapshot): void {
+    if (!this.storage) return
+    try {
+      this.storage.marketSnapshots.save({
+        id: `MARKET:${snapshot.computedAt}`, computedAt: snapshot.computedAt,
+        stale: false, coverage: snapshot.coverage, payload: snapshot, createdAt: Date.now(),
+      })
+      this.storageLastError = null
+    } catch (error) {
+      this.storageLastError = error instanceof Error ? error.message : String(error)
+      console.error(`[storage] always-on market persistence failed: ${this.storageLastError}`)
+    }
+  }
+
   private persistSnapshot(snapshot: CurrentModelSnapshot): void {
     if (!this.storage) return
     try {
@@ -157,11 +178,6 @@ export class SnapshotService {
         payload: snapshot.diagnostics.eventStartDiagnostic,
         createdAt: snapshot.computedAt,
       })
-      this.storage.marketSnapshots.save({
-        id: `MARKET:${snapshot.computedAt}`, computedAt: snapshot.computedAt,
-        stale: false, coverage: snapshot.coverage,
-        payload: { event: snapshot.event, diagnostics: snapshot.diagnostics }, createdAt: Date.now(),
-      })
       this.storage.eventSnapshots.save(snapshot.event.id, 'OVERVIEW', snapshot.computedAt, snapshot.overview, snapshot.coverage)
       this.storage.eventSnapshots.save(snapshot.event.id, 'ROTATION', snapshot.computedAt, snapshot.assets, snapshot.coverage)
       this.storage.eventSnapshots.save(snapshot.event.id, 'MARKET_MAP', snapshot.computedAt, snapshot.marketMap, snapshot.coverage)
@@ -174,6 +190,10 @@ export class SnapshotService {
 
   isInitialized(): boolean { return this.initialized }
   getActiveEvent(): MarketEvent | null { return this.current?.event.status === 'ACTIVE' ? this.current.event : null }
+  getMarketSnapshot(): AlwaysOnMarketSnapshot {
+    if (!this.initialized || !this.marketCurrent) throw new ModelNotReadyError()
+    return this.marketCurrent
+  }
   getSnapshot(): CurrentModelSnapshot {
     if (!this.initialized || !this.current) throw new ModelNotReadyError()
     return this.current
@@ -186,7 +206,7 @@ export class SnapshotService {
       modelReady: this.current !== null,
       building: this.building,
       lastError: this.lastError,
-      computedAt: this.current?.computedAt ?? null,
+      computedAt: this.current?.computedAt ?? this.marketCurrent?.computedAt ?? null,
       diagnostics: this.current?.diagnostics ?? null,
       universe: { discovered: cache.ranking.length, loaded: cache.candles.size, failed: cache.failures.size, requests: cache.requestCount },
       noEventCandidate: this.noEventCandidate,
