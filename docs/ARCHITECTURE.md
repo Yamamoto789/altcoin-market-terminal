@@ -97,6 +97,12 @@ stream from startup onward, and persists closed-candle taker flow. It owns refre
 timers, WebSocket reconnect, coverage, and cached API state. See
 [MARKET_STRUCTURE.md](MARKET_STRUCTURE.md).
 
+The deterministic market-structure state builder aligns price, OI, funding,
+liquidations, and taker flow at an explicit evaluation timestamp. The service
+caches and persists completed state observations. `GET /api/market-structure` and
+`GET /api/market-structure/:symbol` read this cache and never trigger exchange
+requests or universe-wide recomputation.
+
 ## Research pipeline
 
 ```text

@@ -7,6 +7,10 @@ import {
   type CurrentFundingState, type NormalizedFunding, type NormalizedLiquidation,
   type NormalizedOpenInterest,
 } from '../domain/marketStructure.ts'
+import {
+  buildMarketStructureState, marketStructureThresholdsFromEnv,
+  type MarketStructureStateResult, type MarketStructureThresholds,
+} from '../domain/marketStructureState.ts'
 import type { StorageRepositories } from '../storage/types.ts'
 import type { MarketDataCache } from './marketDataCache.ts'
 
@@ -18,6 +22,7 @@ export interface MarketStructureServiceConfig {
   historyRefreshMs: number
   liquidationRetentionMs: number
   websocketUrl: string
+  stateThresholds: MarketStructureThresholds
 }
 
 export function marketStructureConfigFromEnv(): MarketStructureServiceConfig {
@@ -29,6 +34,7 @@ export function marketStructureConfigFromEnv(): MarketStructureServiceConfig {
     historyRefreshMs: Number(process.env.MARKET_STRUCTURE_HISTORY_REFRESH_MS ?? 30 * 60_000),
     liquidationRetentionMs: Number(process.env.LIQUIDATION_RETENTION_MS ?? 7 * 24 * 60 * 60_000),
     websocketUrl: process.env.BINANCE_LIQUIDATION_WS_URL ?? 'wss://fstream.binance.com/market/ws/!forceOrder@arr',
+    stateThresholds: marketStructureThresholdsFromEnv(),
   }
 }
 
@@ -38,6 +44,7 @@ export class BinanceMarketStructureService {
   private currentFunding = new Map<string, CurrentFundingState>()
   private liquidations: NormalizedLiquidation[] = []
   private takerFlow = new Map<string, ReturnType<typeof takerFlowFromCandles> & { knownAt: number }>()
+  private states = new Map<string, MarketStructureStateResult>()
   private timers: NodeJS.Timeout[] = []
   private websocket: WebSocket | null = null
   private stopped = true
@@ -111,6 +118,7 @@ export class BinanceMarketStructureService {
     })))
     if (!results.some((result) => result.status === 'fulfilled')) throw new Error('All Binance OI requests failed')
     this.lastOiSuccessAt = Date.now()
+    this.recomputeStates()
   }
 
   async refreshCurrentFunding(): Promise<void> {
@@ -118,6 +126,7 @@ export class BinanceMarketStructureService {
     const [premium, info] = await Promise.all([this.client.premiumIndexes(), this.client.fundingInfo()])
     this.currentFunding = new Map(normalizeCurrentFunding(premium, info, ingestedAt).map((row) => [row.symbol, row]))
     this.lastFundingSuccessAt = Date.now()
+    this.recomputeStates()
   }
 
   async refreshFundingHistory(): Promise<void> {
@@ -134,6 +143,7 @@ export class BinanceMarketStructureService {
       })))
     })))
     if (!results.some((result) => result.status === 'fulfilled')) throw new Error('All Binance funding-history requests failed')
+    this.recomputeStates()
   }
 
   ingestTakerFromCache(): void {
@@ -152,6 +162,7 @@ export class BinanceMarketStructureService {
         value, quality: { source: 'OFFICIAL_CLOSED_KLINES', rawTradesDownloaded: false },
       })
     }
+    this.recomputeStates()
   }
 
   private connectLiquidations(): void {
@@ -177,6 +188,7 @@ export class BinanceMarketStructureService {
             intervalStart: null, intervalEnd: null, knownAt: row.knownAt, ingestedAt: row.ingestedAt,
             value: row, quality: { source: 'OFFICIAL_LIVE_STREAM', historicalCoverageFrom: this.liquidationCoverageFrom },
           })
+          this.recomputeStates([row.symbol])
         } catch { /* malformed frames do not kill the stream */ }
       })
       websocket.addEventListener('close', () => this.scheduleReconnect())
@@ -193,6 +205,59 @@ export class BinanceMarketStructureService {
     setTimeout(() => this.connectLiquidations(), delay)
   }
 
+  private recomputeStates(symbols = this.selectedSymbols()): void {
+    const snapshot = this.cache.snapshot()
+    const ingestedAt = Date.now()
+    for (const symbol of symbols) {
+      const candles = snapshot.candles.get(symbol) ?? []
+      const evaluationAt = candles.at(-1)?.closeTime ?? ingestedAt
+      const state = buildMarketStructureState({
+        symbol, evaluationAt, candles,
+        openInterest: this.openInterest.get(symbol) ?? [],
+        fundingHistory: this.fundingHistory.get(symbol) ?? [],
+        currentFunding: this.currentFunding.get(symbol) ?? null,
+        liquidations: this.liquidations.filter((row) => row.symbol === symbol),
+        liquidationCoverageFrom: this.liquidationCoverageFrom,
+      }, this.config.stateThresholds)
+      this.states.set(symbol, state)
+      const instrumentId = this.instrumentId(symbol)
+      if (instrumentId !== null && this.storage) this.storage.marketStructure.save({
+        instrumentId, venue: 'BINANCE', observationType: 'STATE', exchangeTimestamp: evaluationAt,
+        intervalStart: state.window.startAt, intervalEnd: state.window.endAt,
+        knownAt: evaluationAt, ingestedAt, value: state,
+        quality: state.dataQuality,
+      })
+    }
+  }
+
+  market() {
+    const selected = this.selectedSymbols()
+    const rows = selected.flatMap((symbol) => {
+      const state = this.states.get(symbol)
+      return state ? [state] : []
+    }).sort((a, b) => a.symbol.localeCompare(b.symbol))
+    const stateCounts = Object.fromEntries([
+      'RISK_REBUILD', 'SHORT_COVERING', 'LEVERAGED_CHASE', 'FAILED_RECOVERY', 'NEUTRAL', 'INCOMPLETE',
+    ].map((state) => [state, rows.filter((row) => row.state === state).length]))
+    return {
+      computedAt: Math.max(0, ...rows.map((row) => row.evaluatedAt)) || null,
+      coverage: {
+        requested: selected.length, computed: rows.length,
+        complete: rows.filter((row) => row.state !== 'INCOMPLETE').length,
+        incomplete: rows.filter((row) => row.state === 'INCOMPLETE').length,
+        averageCompleteness: rows.length
+          ? rows.reduce((sum, row) => sum + row.dataQuality.completeness, 0) / rows.length : 0,
+      },
+      stateCounts, thresholds: this.config.stateThresholds,
+      confidenceMeaning: 'DATA_COMPLETENESS_ONLY' as const,
+      rows,
+    }
+  }
+
+  state(symbol: string): MarketStructureStateResult | null {
+    return this.states.get(symbol.toUpperCase()) ?? null
+  }
+
   status() {
     return {
       building: this.building, selectedSymbols: this.selectedSymbols().length,
@@ -201,6 +266,8 @@ export class BinanceMarketStructureService {
       liquidationCoverageFrom: this.liquidationCoverageFrom, lastOiSuccessAt: this.lastOiSuccessAt,
       lastFundingSuccessAt: this.lastFundingSuccessAt, lastLiquidationAt: this.lastLiquidationAt,
       liquidationStream: this.websocket?.readyState === WebSocket.OPEN ? 'CONNECTED' : this.stopped ? 'DISCONNECTED' : 'DEGRADED',
+      stateCoverage: this.states.size,
+      stateComputedAt: Math.max(0, ...[...this.states.values()].map((state) => state.evaluatedAt)) || null,
       lastError: this.lastError,
     }
   }
@@ -214,6 +281,7 @@ export class BinanceMarketStructureService {
       liquidations: { historicalCoverageFrom: this.liquidationCoverageFrom, raw: liquidations,
         aggregate1m: aggregateLiquidations(liquidations, 60_000), aggregate15m: aggregateLiquidations(liquidations, 15 * 60_000) },
       takerFlow: this.takerFlow.get(normalized) ?? null,
+      state: this.states.get(normalized) ?? null,
     }
   }
 }

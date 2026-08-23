@@ -22,6 +22,9 @@
 - 保存 watchlists 與 deterministic alert rules/events，並支援 acknowledgement。
 - 收集 Binance 官方 OI、Funding、live liquidation snapshots 與 closed-kline
   taker flow，並提供明確的 point-in-time／coverage semantics。
+- 以透明且 deterministic 的規則，將 cached market structure 分為 risk rebuild、
+  short covering、leveraged chase、failed recovery、neutral 或 incomplete；
+  completeness confidence 並不是交易預測。
 
 ## 畫面與介面
 
@@ -148,7 +151,8 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - Sector taxonomy 是靜態維護，許多 symbols 仍分類為 `Other`。
 - 歷史下架合約的 eligibility 是從 archive month availability 重建，並非精確到月內 listing timestamp。
 - 系統不執行交易，也不模擬 slippage 或 execution cost。
-- Open Interest、Funding、Liquidation data 與 Arbitrage 仍屬後續 backend-completion milestones。
+- Multi-exchange relative value、depth／slippage 與 arbitrage scanner 仍屬後續
+  backend-completion milestones。
 - Recovery-derived factors 在獨立驗證前都屬描述性指標；Frozen V1 並未將 Recovery Slope 2h 驗證為 Alpha。
 - 除非 artifact 明確說明，研究結果不包含 execution cost。
 

@@ -165,11 +165,15 @@ export class SnapshotService {
         previousActiveEventId: previousModel?.event.status === 'ACTIVE' ? previousModel.event.id : null,
         marketStressActive: market.status.stress.status === 'ACTIVE',
         previousMarketStressActive: previousMarket?.status.stress.status === 'ACTIVE',
-        symbols: market.symbols.map((symbol) => ({
-          symbol: symbol.symbol, aboveEma200: symbol.aboveEma200,
-          recoveryPct: recovery.get(symbol.symbol) ?? null, inWatchlist: watchlist.has(symbol.symbol),
-          fundingRate: null, oiChangePct: null, venue: 'BINANCE',
-        })),
+        symbols: market.symbols.map((symbol) => {
+          const structure = this.marketStructure?.state(symbol.symbol)
+          return {
+            symbol: symbol.symbol, aboveEma200: symbol.aboveEma200,
+            recoveryPct: recovery.get(symbol.symbol) ?? null, inWatchlist: watchlist.has(symbol.symbol),
+            fundingRate: structure?.funding.rate ?? null,
+            oiChangePct: structure?.openInterest.changePct ?? null, venue: 'BINANCE' as const,
+          }
+        }),
         previousSymbols: previousMarket?.symbols.map((symbol) => ({
           symbol: symbol.symbol, aboveEma200: symbol.aboveEma200,
           recoveryPct: previousRecovery.get(symbol.symbol) ?? null, inWatchlist: watchlist.has(symbol.symbol),
@@ -243,6 +247,7 @@ export class SnapshotService {
     return this.marketCurrent
   }
   getMarketStructureStatus() { return this.marketStructure?.status() ?? null }
+  getMarketStructureMarket() { return this.marketStructure?.market() ?? null }
   getMarketStructureSymbol(symbol: string) { return this.marketStructure?.symbol(symbol) ?? null }
   getSnapshot(): CurrentModelSnapshot {
     if (!this.initialized || !this.current) throw new ModelNotReadyError()

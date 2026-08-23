@@ -13,11 +13,12 @@ provider, trading credential, or execution endpoint is part of this module.
 - `OI_REGIME_CHANGE` with `parameters.absoluteChangePctGte`
 - `CROSS_EXCHANGE_OPPORTUNITY` with `parameters.netEdgePctGte`
 
-Market stress/new event, EMA crossings, and event-relative recovery thresholds are
-evaluated after each atomic market snapshot. Watchlist entry/exit rules are evaluated
-inside the transactional watchlist write. Funding, OI, and cross-exchange rules use
-the same deterministic evaluator but cannot trigger until their later data-source
-milestones provide real values; unavailable values remain `null`.
+Market stress/new event, EMA crossings, event-relative recovery thresholds, current
+funding extremes, and aligned OI changes are evaluated after each atomic market
+snapshot. Watchlist entry/exit rules are evaluated inside the transactional
+watchlist write. Cross-exchange rules use the same deterministic evaluator but
+cannot trigger until the opportunity scanner provides real values. Unavailable
+values remain `null`.
 
 Event IDs are deterministic for `(rule, evaluation timestamp, trigger key)`, so a
 rebuild of the same closed bar cannot append a duplicate alert.

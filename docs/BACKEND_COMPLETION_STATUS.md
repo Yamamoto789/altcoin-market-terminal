@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 6 — Market-Structure State Engine**
+**Milestone 7 — Market-Structure Research V2**
 
 ## Completed
 
@@ -113,10 +113,36 @@ must not be rewritten; corrections are appended as new notes.
   valid, current funding interval observed as 8h, official liquidation stream
   connected; no liquidation event was required or fabricated.
 
+### 2026-08-24 — Milestone 6: Market-structure state engine
+
+- Added configurable, deterministic `RISK_REBUILD`, `SHORT_COVERING`,
+  `LEVERAGED_CHASE`, `FAILED_RECOVERY`, `NEUTRAL`, and `INCOMPLETE` explanatory
+  states without a composite Alpha score.
+- Aligned price and OI over a conservative default 4h closed-data window and
+  enforced `knownAt <= evaluatedAt` for OI, current/historical funding, and
+  liquidation inputs.
+- Exposed price/OI changes, funding state/change, liquidation metrics, taker
+  imbalance, reason codes, thresholds, missing/stale fields, and coverage.
+- Defined confidence exclusively as data completeness. Critical missing/stale
+  inputs return `INCOMPLETE`; confidence is never direction probability, expected
+  return, trade confidence, or Alpha strength.
+- Preserved real zero versus `null`: full captured liquidation windows can report
+  zero events, while partial/absent history leaves full-window metrics `null` and
+  separately exposes observed partial-window metrics.
+- Cached and persisted state observations centrally. Added cached market summary
+  and symbol state APIs; GET requests do not fetch Binance or recompute the
+  universe.
+- Wired real aligned funding/OI values into the existing deterministic alert
+  cadence while keeping unavailable values `null`.
+- Added deterministic fixtures for all states, missing OI, configurable rules,
+  zero versus null, stale inputs, partial liquidation coverage, funding timing,
+  OI alignment, completeness semantics, and API payloads.
+- `npm run verify`: PASS. Frozen V1 paths unchanged; Primary OOS and sensitivity
+  were not run.
+
 ## In Progress
 
-- Deterministic explanatory state rules combining price, OI, funding, liquidation,
-  and taker flow with configurable thresholds and completeness confidence.
+- Research V2 point-in-time market-structure feature namespace and coverage report.
 
 ## Blockers
 
@@ -132,6 +158,9 @@ must not be rewritten; corrections are appended as new notes.
   research, monitoring, alerts, and multi-venue data.
 - Treat missing market data as `NULL`, never a fabricated zero.
 - Do not modify Frozen V1 specs, outputs, detector semantics, or research hypotheses.
+- Use a 4h default M6 explanation window with conservative thresholds documented in
+  `docs/MARKET_STRUCTURE.md`; do not tune them against future returns.
+- Treat liquidation capture coverage independently from observed zero events.
 
 ## Test Status
 
@@ -147,8 +176,11 @@ must not be rewritten; corrections are appended as new notes.
 | Event history restart/API | PASS | 2026-08-24 |
 | Watchlist/alert persistence and API | PASS | 2026-08-24 |
 | Binance market-structure deterministic/live | PASS | 2026-08-24 |
+| Market-structure state engine/API | PASS | 2026-08-24 |
+| Full `npm run verify` (Milestone 6) | PASS | 2026-08-24 |
 
 ## Next Action
 
-Implement and document deterministic RISK_REBUILD, SHORT_COVERING,
-LEVERAGED_CHASE, FAILED_RECOVERY, and neutral/incomplete state classifications.
+Create the separate Research V2 namespace and produce a point-in-time historical
+coverage report for OI, funding, liquidation, taker flow, and complete M6 states
+before evaluating any predictive outcome.

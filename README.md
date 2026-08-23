@@ -22,6 +22,9 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Persists watchlists plus deterministic alert rules/events with acknowledgement.
 - Collects official Binance OI, funding, live liquidation snapshots, and closed-kline
   taker flow with explicit point-in-time and coverage semantics.
+- Classifies cached market structure as risk rebuild, short covering, leveraged
+  chase, failed recovery, neutral, or incomplete using transparent deterministic
+  rules; completeness confidence is not a trading forecast.
 
 ## Screens / interface
 
@@ -148,7 +151,8 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - Sector taxonomy is static, and many symbols remain in `Other`.
 - Historical delisted-contract eligibility is reconstructed from archive-month availability rather than exact intramonth listing timestamps.
 - The system does not execute trades and does not model slippage or execution costs.
-- Open interest, funding, liquidation data, and arbitrage remain later backend-completion milestones.
+- Multi-exchange relative value, depth/slippage, and arbitrage scanning remain
+  later backend-completion milestones.
 - Recovery-derived factors are descriptive unless independently validated; Frozen V1 did not validate Recovery Slope 2h as Alpha.
 - Research results do not include execution costs unless an artifact explicitly states otherwise.
 
