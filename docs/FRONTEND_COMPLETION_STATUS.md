@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F13 — Live backend integration QA**
+**F14 — Documentation + final audit**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -38,8 +38,8 @@ are appended rather than rewriting prior results.
 | F10 | Unified Symbol Detail | COMPLETE |
 | F11 | Complete EN / zh-TW coverage | COMPLETE |
 | F12 | State handling + 1440/1280 visual polish | COMPLETE |
-| F13 | Live backend integration QA | IN PROGRESS |
-| F14 | Documentation + final audit | PENDING |
+| F13 | Live backend integration QA | COMPLETE |
+| F14 | Documentation + final audit | IN PROGRESS |
 
 ## Verification Policy
 
@@ -221,6 +221,25 @@ Primary OOS and Sensitivity are never run as part of this work.
   DOM overflow metrics, and rendered screenshots — PASS.
 - Diff audit: shared frontend state, responsive CSS, symbol fallback, and ledger only;
   protected paths untouched.
+
+### 2026-08-24 — F13: Live backend integration QA
+
+- Started the full API and web application with `VITE_DATA_SOURCE=live` and verified
+  the health endpoint was ready with all four venues connected and scanner running.
+- Confirmed a fresh 523/523 current-market universe, 100/100 market-structure sample,
+  six of six relative-value pairs, four perpetual feeds, and `GOOD` data quality with
+  all 28 tracked fields available; no collection request error was reported.
+- Verified all thirteen product/context routes at 1440px against the live backend,
+  plus a live `0GUSDT` current-market detail with optional event, structure,
+  positioning, and relative-value regions correctly absent rather than fabricated.
+- Ran public-data relative-value and opportunity smoke checks: both passed; all six
+  relative pairs computed and all six cross-exchange candidates remained factual
+  `THEORETICAL` entries while fees were unconfigured.
+- Browser console inspection found no frontend error output, and DOM measurements
+  found no page-level horizontal overflow on the live route set.
+- Targeted verification: live API resource checks, live rendered route QA,
+  `npm run smoke:relative-value`, and `npm run smoke:opportunities` — PASS.
+- Diff audit: ledger evidence only; protected paths untouched.
 
 ## Blockers
 
