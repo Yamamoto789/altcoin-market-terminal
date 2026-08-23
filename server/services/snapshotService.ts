@@ -7,6 +7,7 @@ import { buildEvent, buildMarketMap, buildOverview } from '../domain/aggregates.
 import { median } from '../domain/statistics.ts'
 import { buildAlwaysOnMarketSnapshot, type AlwaysOnMarketSnapshot } from '../domain/marketState.ts'
 import { evaluateAlertRules } from '../domain/alerts.ts'
+import type { BinanceMarketStructureService } from './marketStructureService.ts'
 import { MarketDataCache } from './marketDataCache.ts'
 import type { StorageRepositories } from '../storage/types.ts'
 
@@ -52,11 +53,13 @@ export class SnapshotService {
     private readonly cache: MarketDataCache,
     private readonly config: RecoveryModelConfig,
     private readonly storage: StorageRepositories | null = null,
+    private readonly marketStructure: BinanceMarketStructureService | null = null,
   ) {}
 
   async start(): Promise<void> {
     try {
       await this.cache.initialize()
+      this.marketStructure?.start()
       await this.rebuild()
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
@@ -73,6 +76,7 @@ export class SnapshotService {
   stop(): void {
     if (this.modelTimer) clearTimeout(this.modelTimer)
     if (this.tickerTimer) clearInterval(this.tickerTimer)
+    this.marketStructure?.stop()
   }
 
   private scheduleModelRefresh(): void {
@@ -99,6 +103,7 @@ export class SnapshotService {
     const previousModel = this.current
     try {
       const cached = this.cache.snapshot()
+      this.marketStructure?.ingestTakerFromCache()
       const market = buildAlwaysOnMarketSnapshot({
         ranking: cached.ranking, candles: cached.candles, tickers: cached.tickers, failures: cached.failures,
       }, this.config)
@@ -237,6 +242,8 @@ export class SnapshotService {
     if (!this.initialized || !this.marketCurrent) throw new ModelNotReadyError()
     return this.marketCurrent
   }
+  getMarketStructureStatus() { return this.marketStructure?.status() ?? null }
+  getMarketStructureSymbol(symbol: string) { return this.marketStructure?.symbol(symbol) ?? null }
   getSnapshot(): CurrentModelSnapshot {
     if (!this.initialized || !this.current) throw new ModelNotReadyError()
     return this.current
@@ -257,6 +264,7 @@ export class SnapshotService {
         enabled: this.storage !== null,
         lastError: this.storageLastError ?? cache.storageLastError,
       },
+      marketStructure: this.marketStructure?.status() ?? null,
     }
   }
 }

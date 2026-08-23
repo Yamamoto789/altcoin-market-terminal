@@ -20,6 +20,8 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Serves durable event archives and the latest overview, rotation, map, and symbol
   snapshots after backend restart.
 - Persists watchlists plus deterministic alert rules/events with acknowledgement.
+- Collects official Binance OI, funding, live liquidation snapshots, and closed-kline
+  taker flow with explicit point-in-time and coverage semantics.
 
 ## Screens / interface
 
@@ -64,6 +66,7 @@ Frozen OOS
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the live/research boundary.
 SQLite configuration, migrations, and continuity semantics are documented in [docs/STORAGE.md](docs/STORAGE.md).
+Binance explanatory feeds are documented in [docs/MARKET_STRUCTURE.md](docs/MARKET_STRUCTURE.md).
 
 ## Core concepts
 

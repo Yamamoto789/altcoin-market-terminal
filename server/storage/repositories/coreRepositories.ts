@@ -279,7 +279,7 @@ export class WatchlistRepository {
 }
 
 export class MarketStructureRepository {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: DatabaseSync, private readonly storage?: StorageDatabase) {}
 
   save(observation: MarketStructureObservation): void {
     this.database.prepare(`
@@ -295,6 +295,11 @@ export class MarketStructureRepository {
       observation.intervalStart, observation.intervalEnd, timestamp(observation.knownAt, 'knownAt'),
       timestamp(observation.ingestedAt, 'ingestedAt'), encode(observation.value), encode(observation.quality),
     )
+  }
+
+  saveMany(observations: MarketStructureObservation[]): void {
+    if (!this.storage) { for (const observation of observations) this.save(observation); return }
+    this.storage.transaction(() => { for (const observation of observations) this.save(observation) })
   }
 
   list(instrumentId: number, type: MarketStructureObservation['observationType'], fromKnownAt: number, toKnownAt: number): MarketStructureObservation[] {
@@ -460,7 +465,7 @@ export function createStorageRepositories(storage: StorageDatabase): StorageRepo
     stressDiagnostics: new StressDiagnosticRepository(database), events: new EventRepository(database),
     eventSnapshots: new EventSnapshotRepository(database), eventSymbols: new EventSymbolRepository(storage),
     watchlists: new WatchlistRepository(storage),
-    marketStructure: new MarketStructureRepository(database), venueHealth: new VenueHealthRepository(database),
+    marketStructure: new MarketStructureRepository(database, storage), venueHealth: new VenueHealthRepository(database),
     opportunities: new OpportunityRepository(database), alerts: new AlertRepository(database),
   }
 }

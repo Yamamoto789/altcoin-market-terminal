@@ -89,6 +89,14 @@ stress/event transitions, EMA200 crossings, recovery thresholds, watchlist chang
 and later funding/OI/opportunity thresholds. Re-evaluating the same closed bar is
 idempotent. See [ALERTS.md](ALERTS.md).
 
+### Binance market structure
+
+`BinanceMarketStructureService` centrally collects a bounded liquidity-ranked subset
+of official OI and funding REST data, captures the official all-market liquidation
+stream from startup onward, and persists closed-candle taker flow. It owns refresh
+timers, WebSocket reconnect, coverage, and cached API state. See
+[MARKET_STRUCTURE.md](MARKET_STRUCTURE.md).
+
 ## Research pipeline
 
 ```text

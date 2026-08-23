@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 5 — Binance Market-Structure Data**
+**Milestone 6 — Market-Structure State Engine**
 
 ## Completed
 
@@ -93,12 +93,30 @@ must not be rewritten; corrections are appended as new notes.
 - No notification provider, webhook credential, or order execution was added.
 - Deterministic alert/API/storage tests and full `npm run verify`: PASS.
 
+### 2026-08-24 — Milestone 5: Binance market-structure data
+
+- Verified current official Binance contracts: OI history is 15m period-end data
+  with latest-one-month availability; funding history is ascending by funding time;
+  current funding/mark/index includes next funding time; adjusted interval metadata
+  is separate; all-market liquidations publish only the latest per symbol per 1000ms
+  and now merge UM/CM with `st` source identity.
+- Added bounded centralized collection for liquidity-ranked OI/funding coverage,
+  persisted timestamp-safe observations, and cached structure APIs.
+- Added official live liquidation capture with reconnect backoff, UM-only filtering,
+  explicit `liquidationCoverageFrom`, 1m/15m aggregation, and no historical backfill.
+- Added universe-wide closed-kline taker buy/sell ratio and imbalance without raw
+  aggTrade downloads.
+- Added point-in-time OI/funding alignment helpers and explicit exchange timestamp,
+  interval start/end, `knownAt`, and `ingestedAt` semantics.
+- `npm run verify`: PASS.
+- `npm run smoke:market-structure`: PASS — BTC OI/funding schemas and timestamps
+  valid, current funding interval observed as 8h, official liquidation stream
+  connected; no liquidation event was required or fabricated.
+
 ## In Progress
 
-- Official Binance public OI and funding collection/alignment.
-- Live official liquidation capture with explicit coverage start and no fabricated
-  historical backfill.
-- Closed-candle taker/aggressor metrics and market-structure APIs.
+- Deterministic explanatory state rules combining price, OI, funding, liquidation,
+  and taker flow with configurable thresholds and completeness confidence.
 
 ## Blockers
 
@@ -128,8 +146,9 @@ must not be rewritten; corrections are appended as new notes.
 | Live no-event market backend | PASS | 2026-08-24 |
 | Event history restart/API | PASS | 2026-08-24 |
 | Watchlist/alert persistence and API | PASS | 2026-08-24 |
+| Binance market-structure deterministic/live | PASS | 2026-08-24 |
 
 ## Next Action
 
-Implement timestamp-safe Binance OI, funding, liquidation, and taker-flow data
-using official public sources and explicit coverage/quality metadata.
+Implement and document deterministic RISK_REBUILD, SHORT_COVERING,
+LEVERAGED_CHASE, FAILED_RECOVERY, and neutral/incomplete state classifications.

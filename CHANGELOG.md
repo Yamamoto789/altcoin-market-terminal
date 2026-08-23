@@ -20,6 +20,8 @@
   the existing backward-compatible POST contract.
 - Durable alert-rule and alert-event core with CRUD, acknowledgement, idempotent
   crossing evaluation, watchlist entry/exit triggers, and preserved audit events.
+- Official Binance OI, funding, live-liquidation, and closed-kline taker-flow
+  normalization, bounded centralized collection, persistence, and cached APIs.
 
 ## v0.1.1 — No-event UX and bilingual UI
 

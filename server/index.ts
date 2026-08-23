@@ -5,6 +5,7 @@ import { registerRoutes } from './api/routes.ts'
 import { MarketDataCache } from './services/marketDataCache.ts'
 import { SnapshotService } from './services/snapshotService.ts'
 import { StorageDatabase, StorageInitializationError, createStorageRepositories, storageConfigFromEnv } from './storage/index.ts'
+import { BinanceMarketStructureService, marketStructureConfigFromEnv } from './services/marketStructureService.ts'
 
 const port = Number(process.env.API_PORT ?? 8787)
 const host = process.env.API_HOST ?? '127.0.0.1'
@@ -19,7 +20,9 @@ try {
   console.error(`[storage] disabled: ${message}`)
 }
 const repositories = database ? createStorageRepositories(database) : null
-const service = new SnapshotService(new MarketDataCache(client, modelConfig, repositories), modelConfig, repositories)
+const cache = new MarketDataCache(client, modelConfig, repositories)
+const marketStructure = new BinanceMarketStructureService(client, cache, repositories, marketStructureConfigFromEnv())
+const service = new SnapshotService(cache, modelConfig, repositories, marketStructure)
 
 await registerRoutes(app, service, repositories)
 

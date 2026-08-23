@@ -1,4 +1,7 @@
-import type { BinanceExchangeInfo, BinanceTicker, MarketCandle, RawKline } from './types.ts'
+import type {
+  BinanceExchangeInfo, BinanceFundingInfoRow, BinanceFundingRateRow, BinanceOpenInterestRow,
+  BinancePremiumIndexRow, BinanceTicker, MarketCandle, RawKline,
+} from './types.ts'
 
 export interface BinanceClientOptions {
   baseUrl?: string
@@ -54,6 +57,30 @@ export class BinanceClient {
 
   tickers24h(): Promise<BinanceTicker[]> {
     return this.request('/fapi/v1/ticker/24hr')
+  }
+
+  openInterestHistory(symbol: string, options: { period?: '15m'; limit?: number; startTime?: number; endTime?: number } = {}): Promise<BinanceOpenInterestRow[]> {
+    const params: Record<string, string | number> = { symbol, period: options.period ?? '15m', limit: options.limit ?? 30 }
+    if (options.startTime !== undefined) params.startTime = options.startTime
+    if (options.endTime !== undefined) params.endTime = options.endTime
+    return this.request('/futures/data/openInterestHist', params)
+  }
+
+  fundingRateHistory(symbol?: string, options: { limit?: number; startTime?: number; endTime?: number } = {}): Promise<BinanceFundingRateRow[]> {
+    const params: Record<string, string | number> = { limit: options.limit ?? 100 }
+    if (symbol) params.symbol = symbol
+    if (options.startTime !== undefined) params.startTime = options.startTime
+    if (options.endTime !== undefined) params.endTime = options.endTime
+    return this.request('/fapi/v1/fundingRate', params)
+  }
+
+  async premiumIndexes(symbol?: string): Promise<BinancePremiumIndexRow[]> {
+    const result = await this.request<BinancePremiumIndexRow | BinancePremiumIndexRow[]>('/fapi/v1/premiumIndex', symbol ? { symbol } : {})
+    return Array.isArray(result) ? result : [result]
+  }
+
+  fundingInfo(): Promise<BinanceFundingInfoRow[]> {
+    return this.request('/fapi/v1/fundingInfo')
   }
 
   async klines(symbol: string, interval: '15m', input: number | { limit?: number; startTime?: number; endTime?: number }): Promise<MarketCandle[]> {

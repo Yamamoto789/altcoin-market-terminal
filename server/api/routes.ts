@@ -90,6 +90,19 @@ export async function registerRoutes(app: FastifyInstance, service: SnapshotServ
       return wrap(snapshot.stress, snapshot.computedAt, snapshot.coverage)
     } catch (error) { return sendError(reply, error) }
   })
+  app.get('/api/market-structure/status', async (_request, reply) => {
+    const status = service.getMarketStructureStatus()
+    if (!status) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
+    const computedAt = Math.max(status.lastOiSuccessAt ?? 0, status.lastFundingSuccessAt ?? 0, status.lastLiquidationAt ?? 0)
+    return wrap(status, computedAt || Date.now())
+  })
+  app.get<{ Params: { symbol: string } }>('/api/market-structure/:symbol', async (request, reply) => {
+    const data = service.getMarketStructureSymbol(request.params.symbol)
+    if (!data) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
+    const computedAt = Math.max(data.openInterest.at(-1)?.knownAt ?? 0, data.fundingHistory.at(-1)?.knownAt ?? 0,
+      data.currentFunding?.knownAt ?? 0, data.takerFlow?.knownAt ?? 0, data.liquidations.raw.at(-1)?.knownAt ?? 0)
+    return wrap(data, computedAt || Date.now())
+  })
   app.get('/api/events/active', async (_request, reply) => {
     if (!service.isInitialized()) return reply.code(503).send({ error: { code: 'MODEL_NOT_READY', message: 'The model is starting.' } })
     const active = service.getActiveEvent()

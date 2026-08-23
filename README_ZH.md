@@ -20,6 +20,8 @@
 - Backend restart 後仍可讀取 durable event archive，以及各 event 最新的 overview、
   rotation、map 與 symbol snapshots。
 - 保存 watchlists 與 deterministic alert rules/events，並支援 acknowledgement。
+- 收集 Binance 官方 OI、Funding、live liquidation snapshots 與 closed-kline
+  taker flow，並提供明確的 point-in-time／coverage semantics。
 
 ## 畫面與介面
 
@@ -64,6 +66,7 @@ Frozen OOS
 
 Live terminal 與 research pipeline 的邊界請參閱 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 SQLite 設定、migrations 與 restart continuity 請參閱 [docs/STORAGE.md](docs/STORAGE.md)。
+Binance explanatory feeds 請參閱 [docs/MARKET_STRUCTURE.md](docs/MARKET_STRUCTURE.md)。
 
 ## 核心概念
 
