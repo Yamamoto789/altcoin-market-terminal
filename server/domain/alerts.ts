@@ -29,6 +29,7 @@ export interface AlertEvaluationContext {
   symbols: AlertSymbolState[]
   previousSymbols: AlertSymbolState[]
   opportunities: AlertOpportunityState[]
+  previousOpportunities?: AlertOpportunityState[]
 }
 
 const numericParameter = (rule: AlertRule, key: string): number | null => {
@@ -67,9 +68,13 @@ export function evaluateAlertRules(rules: AlertRule[], context: AlertEvaluationC
     if (rule.type === 'CROSS_EXCHANGE_OPPORTUNITY') {
       const threshold = numericParameter(rule, 'netEdgePctGte')
       if (threshold === null) continue
+      const previous = new Map((context.previousOpportunities ?? []).map((opportunity) => [opportunity.id, opportunity]))
+      const actionableOnly = rule.parameters.actionableOnly !== false
       for (const opportunity of context.opportunities) {
         if (rule.symbol && opportunity.symbol !== rule.symbol) continue
-        if (opportunity.netEdgePct !== null && opportunity.netEdgePct >= threshold) {
+        const previousEdge = previous.get(opportunity.id)?.netEdgePct ?? null
+        if ((!actionableOnly || opportunity.actionable) && opportunity.netEdgePct !== null && opportunity.netEdgePct >= threshold
+          && (previousEdge === null || previousEdge < threshold)) {
           events.push(eventFor(rule, context, opportunity.id, { opportunityId: opportunity.id, netEdgePct: opportunity.netEdgePct, actionable: opportunity.actionable }))
         }
       }

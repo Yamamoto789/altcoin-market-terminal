@@ -34,7 +34,10 @@ The contracts in `handoff/types.ts` define the data shapes consumed by Overview,
 
 ### Fastify API
 
-`server/api/` exposes snapshots, event views, symbol detail, maps, health state, and the reserved unimplemented modules. API handlers read the latest completed snapshot; they do not contact Binance or recompute the full universe per request.
+`server/api/` exposes typed snapshot envelopes, event views, symbol detail, maps,
+health, normalized venues/instruments, market-structure resources, relative value,
+and opportunity scans. API handlers read completed snapshots; they do not contact
+exchanges or recompute the full universe per request. See [API.md](API.md).
 
 ### Snapshot service
 
@@ -110,6 +113,17 @@ ticker, top-of-book, funding, OI, mark/index, depth, and health types. Binance, 
 Bybit, and Hyperliquid use the same injectable HTTP transport while retaining their
 source-specific symbol, contract, multiplier, funding-interval, and unit semantics.
 See [VENUES.md](VENUES.md).
+
+### Multi-venue feeds and opportunities
+
+`MultiVenueFeedManager` owns isolated REST/stream runtimes and publishes one cached
+venue snapshot. `relativeValue.ts` performs same-unit fair-value and bid/ask pair
+math. `depthModel.ts` walks bounded normalized books using explicit contract units.
+`OpportunityService` recomputes scanner rows from memory, persists changed states,
+and feeds threshold-crossing alerts. Unknown fees or missing/stale inputs remain
+theoretical. No module contains order placement or private account operations. See
+[STREAMING.md](STREAMING.md), [RELATIVE_VALUE.md](RELATIVE_VALUE.md), and
+[ARBITRAGE.md](ARBITRAGE.md).
 
 ## Research pipeline
 

@@ -147,6 +147,15 @@ export class MultiVenueFeedManager {
     return { computedAt, venues, feeds }
   }
 
+  instruments(venue?: VenueId): NormalizedInstrument[] {
+    return this.runtimes.filter((runtime) => venue === undefined || runtime.adapter.venue === venue)
+      .flatMap((runtime) => runtime.instruments).sort((a, b) => a.id.localeCompare(b.id))
+  }
+
+  capabilities() {
+    return Object.fromEntries(this.runtimes.map((runtime) => [runtime.adapter.venue, { ...runtime.adapter.capabilities }]))
+  }
+
   private async refreshVenue(runtime: VenueRuntime): Promise<void> {
     try {
       if (runtime.instruments.length === 0) {

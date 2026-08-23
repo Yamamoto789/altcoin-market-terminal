@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type {
-  MarketEvent, OverviewSnapshot, RecoveryAsset, RotationQuery, Sector, Snapshot,
+  MarketEvent, OverviewSnapshot, RecoveryAsset, RotationQuery, Sector,
   SymbolDetail, UniverseCoverage,
 } from '../../handoff/types.ts'
 import { buildMarketMap, filterRotation } from '../domain/aggregates.ts'
@@ -12,6 +12,8 @@ import type { AlertRule, AlertRuleType, VenueId } from '../storage/types.ts'
 import type { MultiVenueFeedManager } from '../venues/feedManager.ts'
 import { buildRelativeValueSnapshot } from '../domain/relativeValue.ts'
 import { parseOpportunityKind, type OpportunityService } from '../services/opportunityService.ts'
+import { VENUE_IDS, type ApiSnapshot, type Paginated } from './contracts.ts'
+import type { MarketType } from '../venues/types.ts'
 
 const staleAfterMs = 20 * 60_000
 const ALERT_RULE_TYPES = new Set<AlertRuleType>([
@@ -19,8 +21,19 @@ const ALERT_RULE_TYPES = new Set<AlertRuleType>([
   'WATCHLIST_CONDITION', 'FUNDING_EXTREME', 'OI_REGIME_CHANGE', 'CROSS_EXCHANGE_OPPORTUNITY',
 ])
 
-function wrap<T>(data: T, computedAt: number, coverage?: UniverseCoverage): Snapshot<T> {
+function wrap<T, Coverage = UniverseCoverage>(data: T, computedAt: number, coverage?: Coverage): ApiSnapshot<T, Coverage> {
   return { data, computedAt, stale: Date.now() - computedAt > staleAfterMs, ...(coverage ? { coverage } : {}) }
+}
+
+const venueId = (value: string): VenueId | null => {
+  const normalized = value.toUpperCase()
+  return (VENUE_IDS as readonly string[]).includes(normalized) ? normalized as VenueId : null
+}
+
+const boundedInteger = (value: string | undefined, fallback: number, maximum: number): number | null => {
+  if (value === undefined) return fallback
+  const parsed = Number(value)
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? Math.min(maximum, parsed) : null
 }
 
 function sendError(reply: FastifyReply, error: unknown) {
@@ -62,7 +75,23 @@ export async function registerRoutes(
     reply.code(503).send({ error: { code: 'STORAGE_UNAVAILABLE', message: 'Durable storage is unavailable.' } })
     return null
   }
-  app.get('/api/health', async () => service.status())
+  const structureComputedAt = (data: NonNullable<ReturnType<SnapshotService['getMarketStructureSymbol']>>) => Math.max(
+    data.openInterest.at(-1)?.knownAt ?? 0, data.fundingHistory.at(-1)?.knownAt ?? 0,
+    data.currentFunding?.knownAt ?? 0, data.takerFlow?.knownAt ?? 0, data.liquidations.raw.at(-1)?.knownAt ?? 0,
+    data.state?.evaluatedAt ?? 0,
+  ) || Date.now()
+  const systemHealth = () => ({
+    ...service.status(),
+    venues: venueFeeds?.snapshot().venues ?? [],
+    opportunities: opportunities?.status() ?? null,
+  })
+  app.get('/api/health', async () => systemHealth())
+  app.get('/api/system/health', async () => systemHealth())
+  app.get('/api/venues', async (_request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    const snapshot = venueFeeds.snapshot()
+    return wrap({ capabilities: venueFeeds.capabilities(), health: snapshot.venues }, snapshot.computedAt)
+  })
   app.get('/api/venues/status', async (_request, reply) => {
     if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
     const snapshot = venueFeeds.snapshot()
@@ -73,13 +102,65 @@ export async function registerRoutes(
     const snapshot = venueFeeds.snapshot()
     return wrap(snapshot.feeds, snapshot.computedAt)
   })
+  app.get<{ Params: { venue: string } }>('/api/venues/:venue/health', async (request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    const venue = venueId(request.params.venue)
+    if (!venue) return reply.code(400).send({ error: { code: 'INVALID_VENUE', message: `Expected one of ${VENUE_IDS.join(', ')}.` } })
+    const snapshot = venueFeeds.snapshot()
+    const status = snapshot.venues.find((row) => row.venue === venue)
+    if (!status) return reply.code(404).send({ error: { code: 'VENUE_NOT_FOUND', message: 'Venue is not configured.' } })
+    return wrap(status, snapshot.computedAt)
+  })
+  app.get<{ Params: { venue: string }; Querystring: { limit?: string; offset?: string; base?: string; marketType?: MarketType } }>(
+    '/api/venues/:venue/instruments', async (request, reply) => {
+      if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+      const venue = venueId(request.params.venue)
+      if (!venue) return reply.code(400).send({ error: { code: 'INVALID_VENUE', message: `Expected one of ${VENUE_IDS.join(', ')}.` } })
+      const offset = boundedInteger(request.query.offset, 0, Number.MAX_SAFE_INTEGER)
+      const limit = boundedInteger(request.query.limit, 100, 1_000)
+      if (offset === null || limit === null) return reply.code(400).send({ error: { code: 'INVALID_PAGINATION', message: 'limit and offset must be non-negative integers.' } })
+      const base = request.query.base?.toUpperCase()
+      const marketType = request.query.marketType?.toUpperCase() as MarketType | undefined
+      if (marketType && !['SPOT', 'PERPETUAL', 'FUTURE'].includes(marketType)) return reply.code(400).send({ error: { code: 'INVALID_MARKET_TYPE', message: 'Expected SPOT, PERPETUAL, or FUTURE.' } })
+      const matched = venueFeeds.instruments(venue).filter((instrument) => (!base || instrument.base === base) && (!marketType || instrument.marketType === marketType))
+      const page: Paginated<(typeof matched)[number]> = { rows: matched.slice(offset, offset + limit), matched: matched.length, offset, limit }
+      return wrap(page, venueFeeds.snapshot().computedAt)
+    },
+  )
+  app.get<{ Querystring: { venue?: string; limit?: string; offset?: string; base?: string; marketType?: MarketType } }>('/api/instruments', async (request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    const parsedVenue = request.query.venue === undefined ? undefined : venueId(request.query.venue)
+    if (request.query.venue !== undefined && !parsedVenue) return reply.code(400).send({ error: { code: 'INVALID_VENUE', message: `Expected one of ${VENUE_IDS.join(', ')}.` } })
+    const venue = parsedVenue ?? undefined
+    const offset = boundedInteger(request.query.offset, 0, Number.MAX_SAFE_INTEGER)
+    const limit = boundedInteger(request.query.limit, 100, 1_000)
+    if (offset === null || limit === null) return reply.code(400).send({ error: { code: 'INVALID_PAGINATION', message: 'limit and offset must be non-negative integers.' } })
+    const base = request.query.base?.toUpperCase()
+    const marketType = request.query.marketType?.toUpperCase() as MarketType | undefined
+    if (marketType && !['SPOT', 'PERPETUAL', 'FUTURE'].includes(marketType)) return reply.code(400).send({ error: { code: 'INVALID_MARKET_TYPE', message: 'Expected SPOT, PERPETUAL, or FUTURE.' } })
+    const matched = venueFeeds.instruments(venue).filter((instrument) => (!base || instrument.base === base) && (!marketType || instrument.marketType === marketType))
+    return wrap({ rows: matched.slice(offset, offset + limit), matched: matched.length, offset, limit }, venueFeeds.snapshot().computedAt)
+  })
   app.get('/api/relative-value', async (_request, reply) => {
     if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
     return buildRelativeValueSnapshot(venueFeeds.snapshot())
   })
+  app.get<{ Params: { asset: string } }>('/api/relative-value/:asset', async (request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    const asset = request.params.asset.toUpperCase()
+    const snapshot = buildRelativeValueSnapshot(venueFeeds.snapshot())
+    const comparisons = snapshot.comparisons.filter((row) => row.asset === asset)
+    if (comparisons.length === 0) return reply.code(404).send({ error: { code: 'ASSET_NOT_FOUND', message: 'No relative-value pair is cached for this asset.' } })
+    return { ...snapshot, fairValues: snapshot.fairValues.filter((row) => row.asset === asset), comparisons,
+      coverage: { ...snapshot.coverage, assets: 1, computedPairs: comparisons.length, executablePairs: comparisons.filter((row) => row.executableInputs).length } }
+  })
   app.get('/api/opportunities/status', async (_request, reply) => {
     if (!opportunities) return reply.code(503).send({ error: { code: 'OPPORTUNITY_SCANNER_UNAVAILABLE', message: 'Opportunity scanner is unavailable.' } })
     return opportunities.status()
+  })
+  app.get('/api/opportunities', async (_request, reply) => {
+    if (!opportunities) return reply.code(503).send({ error: { code: 'OPPORTUNITY_SCANNER_UNAVAILABLE', message: 'Opportunity scanner is unavailable.' } })
+    return opportunities.snapshot()
   })
   app.get('/api/market/status', async (_request, reply) => {
     try {
@@ -128,13 +209,44 @@ export async function registerRoutes(
     if (!data) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
     return wrap(data, data.computedAt ?? Date.now())
   })
+  app.get<{ Params: { symbol: string } }>('/api/market-structure/:symbol/open-interest', async (request, reply) => {
+    if (!service.getMarketStructureStatus()) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
+    const data = service.getMarketStructureSymbol(request.params.symbol)
+    if (!data) return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'No market-structure state exists for this symbol.' } })
+    const computedAt = data.openInterest.at(-1)?.knownAt ?? structureComputedAt(data)
+    return { ...wrap(data.openInterest, computedAt, { observations: data.openInterest.length }), quality: { missing: data.openInterest.length === 0, zeroMeaning: 'MEASURED_ZERO_ONLY' } }
+  })
+  app.get<{ Params: { symbol: string } }>('/api/market-structure/:symbol/funding', async (request, reply) => {
+    if (!service.getMarketStructureStatus()) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
+    const data = service.getMarketStructureSymbol(request.params.symbol)
+    if (!data) return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'No market-structure state exists for this symbol.' } })
+    const computedAt = Math.max(data.currentFunding?.knownAt ?? 0, data.fundingHistory.at(-1)?.knownAt ?? 0) || structureComputedAt(data)
+    return { ...wrap({ current: data.currentFunding, history: data.fundingHistory }, computedAt,
+      { historyObservations: data.fundingHistory.length, currentAvailable: data.currentFunding !== null }),
+      quality: { missing: data.currentFunding === null && data.fundingHistory.length === 0, futureRatesForwardFilled: false } }
+  })
+  app.get<{ Params: { symbol: string } }>('/api/market-structure/:symbol/liquidations', async (request, reply) => {
+    if (!service.getMarketStructureStatus()) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
+    const data = service.getMarketStructureSymbol(request.params.symbol)
+    if (!data) return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'No market-structure state exists for this symbol.' } })
+    const computedAt = data.liquidations.raw.at(-1)?.knownAt ?? structureComputedAt(data)
+    return { ...wrap(data.liquidations, computedAt, {
+      historicalAvailable: false, historicalCoverageFrom: data.liquidations.historicalCoverageFrom,
+      observations: data.liquidations.raw.length,
+    }), quality: { observedZero: data.liquidations.raw.length === 0 && data.liquidations.historicalCoverageFrom !== null,
+      unavailableBeforeCoverage: true } }
+  })
+  app.get<{ Params: { symbol: string } }>('/api/market-structure/:symbol/taker-flow', async (request, reply) => {
+    if (!service.getMarketStructureStatus()) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
+    const data = service.getMarketStructureSymbol(request.params.symbol)
+    if (!data) return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'No market-structure state exists for this symbol.' } })
+    const computedAt = data.takerFlow?.knownAt ?? structureComputedAt(data)
+    return { ...wrap(data.takerFlow, computedAt, { available: data.takerFlow !== null }), quality: { source: 'CLOSED_15M_CANDLE_TAKER_FIELDS', missing: data.takerFlow === null } }
+  })
   app.get<{ Params: { symbol: string } }>('/api/market-structure/:symbol', async (request, reply) => {
     const data = service.getMarketStructureSymbol(request.params.symbol)
     if (!data) return reply.code(503).send({ error: { code: 'MARKET_STRUCTURE_UNAVAILABLE', message: 'Market-structure collection is unavailable.' } })
-    const computedAt = Math.max(data.openInterest.at(-1)?.knownAt ?? 0, data.fundingHistory.at(-1)?.knownAt ?? 0,
-      data.currentFunding?.knownAt ?? 0, data.takerFlow?.knownAt ?? 0, data.liquidations.raw.at(-1)?.knownAt ?? 0,
-      data.state?.evaluatedAt ?? 0)
-    return wrap(data, computedAt || Date.now())
+    return wrap(data, structureComputedAt(data))
   })
   app.get('/api/events/active', async (_request, reply) => {
     if (!service.isInitialized()) return reply.code(503).send({ error: { code: 'MODEL_NOT_READY', message: 'The model is starting.' } })
@@ -273,6 +385,10 @@ export async function registerRoutes(
     const kind = parseOpportunityKind(request.params.kind)
     if (!kind) return reply.code(400).send({ error: { code: 'INVALID_OPPORTUNITY_KIND', message: 'Expected CROSS_EXCHANGE, FUNDING, or BASIS.' } })
     const snapshot = opportunities.snapshot()
-    return wrap(opportunities.list(kind) as unknown[], snapshot.computedAt || Date.now())
+    return {
+      ...wrap(opportunities.list(kind) as unknown[], snapshot.computedAt || Date.now(), snapshot.coverage),
+      stale: snapshot.stale,
+      quality: { classificationMeaning: 'EXECUTABLE_INPUT_QUALITY_NOT_GUARANTEED_PROFIT' },
+    }
   })
 }

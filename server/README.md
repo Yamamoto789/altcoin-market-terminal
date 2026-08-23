@@ -1,6 +1,7 @@
 # Recovery backend notes
 
-The analytical snapshot uses only closed 15-minute Binance USD-M Futures candles. HTTP requests read the current atomic in-memory snapshot and never contact Binance.
+The analytical snapshot uses only closed 15-minute Binance USD-M Futures candles.
+HTTP requests read completed in-memory snapshots and never contact an exchange.
 
 Durable state uses built-in `node:sqlite` with startup migrations and WAL. The default database path is `.data/deleveraging-monitor.sqlite`; override it with `DATABASE_PATH`. Collection persists instruments and closed candles, snapshot publication persists events and current snapshot families, and the watchlist is transactional and restart-safe. A storage failure is reported separately in `/api/health` and does not discard the last in-memory snapshot. See `docs/STORAGE.md`.
 
@@ -11,7 +12,8 @@ Event lifecycle records and the latest overview, rotation, map, and symbol-detai
 Watchlists and alert rules/events are durable. Snapshot publication evaluates
 stress, new-event, EMA200-crossing, recovery-threshold, funding, and OI rules;
 watchlist writes evaluate entry/exit rules transactionally. Opportunity rules
-remain dormant on `null` inputs until the scanner ships. No notification provider
+evaluate actionable net-edge threshold crossings from the cached scanner and do
+not repeat on every refresh. No notification provider
 or execution credential is required. See `docs/ALERTS.md`.
 
 Market-structure states are deterministic descriptive labels calculated from a
@@ -64,6 +66,14 @@ persisted as explicit coverage intervals so restarts cannot fabricate zero event
 and Hyperliquid. Instrument identity retains market/contract type, multiplier,
 tick/step, funding interval, and quantity/OI units. Capability calls return explicit
 `SUPPORTED` or `UNSUPPORTED`; spot funding/OI is never synthesized.
+
+Independent public WebSocket connections provide top-of-book data with reconnect,
+heartbeat, subscription restore, staleness, and failure isolation. Slower funding,
+OI, mark/index, and bounded depth use centralized REST refreshes. The relative-value
+and opportunity services calculate from that cache. Unknown account fees keep rows
+theoretical; the backend never fabricates fee tiers or order-book capacity. See
+`docs/STREAMING.md`, `docs/RELATIVE_VALUE.md`, `docs/ARBITRAGE.md`, and
+`docs/API.md`.
 
 Paginated 15-minute history is incrementally stored in `.cache/research/binance/15m`; reproducible reports are written to `research/output`. Validation slices on `candle.closeTime <= evaluationAt`, so future lows, milestones, EMA interactions, ranks, and recovery maxima cannot leak into an earlier snapshot.
 

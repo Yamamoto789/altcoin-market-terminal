@@ -11,14 +11,15 @@ provider, trading credential, or execution endpoint is part of this module.
 - `WATCHLIST_CONDITION` with `parameters.condition = ENTER | LEAVE`
 - `FUNDING_EXTREME` with `parameters.absoluteRateGte`
 - `OI_REGIME_CHANGE` with `parameters.absoluteChangePctGte`
-- `CROSS_EXCHANGE_OPPORTUNITY` with `parameters.netEdgePctGte`
+- `CROSS_EXCHANGE_OPPORTUNITY` with `parameters.netEdgePctGte` and optional
+  `parameters.actionableOnly` (default `true`)
 
 Market stress/new event, EMA crossings, event-relative recovery thresholds, current
 funding extremes, and aligned OI changes are evaluated after each atomic market
 snapshot. Watchlist entry/exit rules are evaluated inside the transactional
-watchlist write. Cross-exchange rules use the same deterministic evaluator but
-cannot trigger until the opportunity scanner provides real values. Unavailable
-values remain `null`.
+watchlist write. Cross-exchange rules consume cached scanner rows and trigger only
+when net edge crosses from below to at/above the threshold. By default a theoretical
+row cannot alert. Unavailable values remain `null`.
 
 Event IDs are deterministic for `(rule, evaluation timestamp, trigger key)`, so a
 rebuild of the same closed bar cannot append a duplicate alert.

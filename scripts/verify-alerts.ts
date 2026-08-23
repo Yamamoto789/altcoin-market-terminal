@@ -34,6 +34,14 @@ const evaluated = evaluateAlertRules(rules, context)
 assert.equal(evaluated.length, 7)
 assert.equal(new Set(evaluated.map((event) => event.id)).size, 7)
 assert.deepEqual(evaluateAlertRules(rules, context).map((event) => event.id), evaluated.map((event) => event.id))
+assert.equal(evaluateAlertRules([rules.at(-1)!], {
+  ...context,
+  previousOpportunities: [{ ...context.opportunities[0], netEdgePct: 0.25 }],
+}).length, 0, 'opportunity alert should trigger on threshold crossing, not every refresh')
+assert.equal(evaluateAlertRules([rules.at(-1)!], {
+  ...context,
+  opportunities: [{ ...context.opportunities[0], actionable: false }],
+}).length, 0, 'theoretical opportunity should not alert by default')
 
 const directory = mkdtempSync(path.join(tmpdir(), 'deleveraging-alerts-'))
 try {

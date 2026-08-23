@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 13 — API Completion**
+**Milestone 14 — Data Quality**
 
 ## Completed
 
@@ -262,11 +262,27 @@ must not be rewritten; corrections are appended as new notes.
 - Deterministic depth tests cover partial levels, insufficient books, base-valued
   and quote-valued contract multipliers, and unknown multiplier semantics.
 
+### 2026-08-24 — Milestone 13: API completion
+
+- Added typed API envelope/error/pagination contracts and additive combined system
+  health with venue and opportunity status while preserving `/api/health` fields.
+- Added cached venue capability, per-venue health, all/venue instrument pagination,
+  filtering and validation, plus per-asset relative-value and full scanner routes.
+- Added explicit OI, funding, liquidation, and taker-flow market-structure
+  subresources with computed time, coverage, quality, and zero/null semantics.
+- Opportunity endpoints now return scanner coverage and classification meaning;
+  invalid venue/kind/market type/pagination inputs return stable error codes.
+- Wired actionable cross-exchange net-edge threshold crossings into durable alerts;
+  default `actionableOnly=true` prevents theoretical alerts and previous-state
+  comparison prevents one alert per scanner refresh.
+- Added `docs/API.md` and updated architecture/backend/alert documentation.
+- `npm run test:api`: PASS for health, venue, instruments, structure subresources,
+  relative value, and opportunity contracts; existing v0.1.1 routes remain.
+
 ## In Progress
 
-- Complete and validate the typed API surface, consistent snapshot/error metadata,
-  venue/instrument/data-quality endpoints, market-structure subresources, and
-  backward-compatible frontend contracts.
+- Consolidate first-class freshness, source capability, failure, coverage-range,
+  missing-versus-zero, and timestamp-alignment metadata across the cached APIs.
 
 ## Blockers
 
@@ -316,9 +332,10 @@ must not be rewritten; corrections are appended as new notes.
 | `npm run smoke:relative-value` | PASS | 2026-08-24 |
 | Opportunity/depth deterministic tests and API | PASS | 2026-08-24 |
 | `npm run smoke:opportunities` | PASS | 2026-08-24 |
+| Completed API surface and validation | PASS | 2026-08-24 |
 
 ## Next Action
 
-Audit and complete the API contract family with typed schemas where practical,
-consistent errors/snapshot metadata, explicit quality/coverage, and no break to the
-existing v0.1.1 frontend repository interface.
+Create one consolidated data-quality snapshot and shared freshness/alignment
+semantics, preserving a strict distinction between measured zero and unavailable
+`null` throughout storage and API serialization.

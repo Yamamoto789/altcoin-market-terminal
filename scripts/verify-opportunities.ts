@@ -112,7 +112,17 @@ assert.equal(staleDepth.crossExchange[0].classification, 'THEORETICAL')
 assert.ok(staleDepth.crossExchange[0].riskFlags.includes('DEPTH_STALE'))
 
 const persisted: unknown[] = []
-const storage = { opportunities: { save: (value: unknown) => persisted.push(value) } } as StorageRepositories
+const alertEvents: unknown[] = []
+const storage = {
+  opportunities: { save: (value: unknown) => persisted.push(value) },
+  alerts: {
+    listRules: () => [{
+      id: 'opportunity-alert', type: 'CROSS_EXCHANGE_OPPORTUNITY', enabled: true, symbol: null, venue: null,
+      parameters: { netEdgePctGte: 1.5 }, createdAt: now - 1, updatedAt: now - 1,
+    }],
+    recordEvent: (value: unknown) => alertEvents.push(value),
+  },
+} as StorageRepositories
 const manager = { snapshot: () => market } as MultiVenueFeedManager
 const service = new OpportunityService(manager, storage, configured, 60_000)
 service.rebuild()
@@ -120,6 +130,7 @@ assert.ok(persisted.length >= 4)
 const persistedOnce = persisted.length
 service.rebuild()
 assert.equal(persisted.length, persistedOnce, 'unchanged opportunities should not rewrite durable state')
+assert.equal(alertEvents.length, 1, 'opportunity alert should fire once on threshold crossing')
 
 const app = Fastify()
 await registerRoutes(app, {} as SnapshotService, null, manager, service)

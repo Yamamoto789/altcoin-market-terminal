@@ -6,6 +6,7 @@ import {
 } from '../domain/opportunityScanner.ts'
 import type { StorageRepositories } from '../storage/types.ts'
 import type { MultiVenueFeedManager } from '../venues/feedManager.ts'
+import { evaluateAlertRules, type AlertOpportunityState } from '../domain/alerts.ts'
 
 export type OpportunityKind = 'CROSS_EXCHANGE' | 'FUNDING' | 'BASIS'
 
@@ -41,9 +42,11 @@ export class OpportunityService {
 
   rebuild(): OpportunityScanSnapshot {
     try {
+      const previousOpportunities = this.alertOpportunities(this.current)
       const feeds = this.venueFeeds.snapshot()
       this.current = scanOpportunities(buildRelativeValueSnapshot(feeds), feeds, this.config)
       this.persistChanged()
+      this.evaluateAlerts(previousOpportunities)
       this.lastError = null
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
@@ -93,6 +96,25 @@ export class OpportunityService {
         stale: this.current.stale, payload: row, quality: { riskFlags: row.riskFlags },
       })
     }
+  }
+
+  private alertOpportunities(snapshot: OpportunityScanSnapshot): AlertOpportunityState[] {
+    return snapshot.crossExchange.map((row) => ({
+      id: row.id, symbol: row.symbol, venueA: row.venueA, venueB: row.venueB,
+      netEdgePct: row.netEdgePct, actionable: row.classification === 'ACTIONABLE',
+    }))
+  }
+
+  private evaluateAlerts(previousOpportunities: AlertOpportunityState[]): void {
+    if (!this.storage || this.current.computedAt === 0) return
+    const events = evaluateAlertRules(this.storage.alerts.listRules(true), {
+      evaluatedAt: this.current.computedAt,
+      activeEventId: null, previousActiveEventId: null,
+      marketStressActive: false, previousMarketStressActive: false,
+      symbols: [], previousSymbols: [],
+      opportunities: this.alertOpportunities(this.current), previousOpportunities,
+    })
+    for (const event of events) this.storage.alerts.recordEvent(event)
   }
 }
 
