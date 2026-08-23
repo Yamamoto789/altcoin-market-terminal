@@ -104,8 +104,8 @@ export interface TerminalRepositoryMethods {
   getAlertEvents(status?: AlertEvent['status']): Promise<Snapshot<AlertEvent[]>>
   acknowledgeAlert(id: string): Promise<Snapshot<AlertEvent>>
   getVenueStatus(): Promise<Snapshot<VenueStatus[]>>
-  getDataQuality(): Promise<DataQualitySnapshot>
-  getOperations(): Promise<OperationsSnapshot>
+  getDataQuality(): Promise<Snapshot<DataQualitySnapshot>>
+  getOperations(): Promise<Snapshot<OperationsSnapshot>>
   listEventArchive(limit?: number): Promise<Snapshot<MarketEvent[]>>
 }
 

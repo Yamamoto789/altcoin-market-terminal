@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F9 — Venue Health + Operations**
+**F10 — Unified Symbol Detail**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -34,8 +34,8 @@ are appended rather than rewriting prior results.
 | F6 | Funding Comparison | COMPLETE |
 | F7 | Arbitrage Scanner + opportunity detail + depth/slippage | COMPLETE |
 | F8 | Watchlist + Alerts | COMPLETE |
-| F9 | Venue Health + Operations | IN PROGRESS |
-| F10 | Unified Symbol Detail | PENDING |
+| F9 | Venue Health + Operations | COMPLETE |
+| F10 | Unified Symbol Detail | IN PROGRESS |
 | F11 | Complete EN / zh-TW coverage | PENDING |
 | F12 | State handling + 1440/1280 visual polish | PENDING |
 | F13 | Live backend integration QA | PENDING |
@@ -163,6 +163,20 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, deterministic alert CRUD/crossing/watchlist
   and acknowledgement contract, frontend-state contract, and production build — PASS.
 - Diff audit: frontend pages/routes and ledger only; protected paths untouched.
+
+### 2026-08-24 — F9: Venue Health + Operations
+
+- Added Venue Health with live cached connection cards, instrument counts, failure
+  counts, nine-capability matrix, data-quality coverage, and historical limitations.
+- Added Operations with process uptime/memory/shutdown state, collection and scanner
+  telemetry, request/circuit rows, storage maintenance, and security semantics.
+- Adapted raw data-quality and operations responses into retained snapshot results at
+  the repository boundary; GET polling remains cached and never triggers venue calls.
+- Preserved explicit `SUPPORTED`, `UNSUPPORTED`, `MISSING`, null/zero, and
+  `FUTURE_TIMESTAMP` semantics.
+- Targeted verification: typecheck, lint, deterministic venue normalization,
+  data-quality/future-clock contract, observability/redaction contract, and build — PASS.
+- Diff audit: frontend data/pages/routes and ledger only; protected paths untouched.
 
 ## Blockers
 

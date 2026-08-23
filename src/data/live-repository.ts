@@ -131,8 +131,14 @@ export class LiveRotationRepository implements RotationRepository {
   }
   acknowledgeAlert(id: string) { return this.request<TerminalSnapshot<AlertEvent>>(`/alerts/events/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }) }
   getVenueStatus() { return this.request<TerminalSnapshot<VenueStatus[]>>('/venues/status') }
-  getDataQuality() { return this.request<DataQualitySnapshot>('/data-quality') }
-  getOperations() { return this.request<OperationsSnapshot>('/system/operations') }
+  async getDataQuality() {
+    const data = await this.request<DataQualitySnapshot>('/data-quality')
+    return { data, computedAt: data.computedAt, stale: data.status === 'UNAVAILABLE' }
+  }
+  async getOperations() {
+    const data = await this.request<OperationsSnapshot>('/system/operations')
+    return { data, computedAt: data.computedAt, stale: false }
+  }
   listEventArchive(limit = 100) { return this.listEvents(limit) }
 
   subscribeFeedStatus(cb: (status: FeedStatus) => void): () => void {
