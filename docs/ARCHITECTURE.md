@@ -1,0 +1,89 @@
+# Architecture
+
+Binance Deleveraging Monitor has two deliberately separate execution paths. The live terminal builds one atomic market snapshot for interactive monitoring; the research pipeline replays historical information under point-in-time constraints. Research commands never participate in an HTTP request or scheduled live refresh.
+
+## Live terminal
+
+```text
+Public Binance USD-M Futures REST data
+                  ↓
+         Binance adapter/client
+                  ↓
+       MarketDataCache (15m candles,
+        tickers, universe, failures)
+                  ↓
+       Domain analysis and anchors
+                  ↓
+       SnapshotService atomic state
+                  ↓
+             Fastify API
+                  ↓
+       LiveRotationRepository seam
+                  ↓
+            React terminal
+```
+
+### Frontend
+
+`src/` contains the React terminal. Pages obtain data only through the `RotationRepository` boundary in `src/data/repository.tsx`; components do not import the Binance client or backend implementation. `LiveRotationRepository` implements HTTP-backed reads, while the deterministic mock repository supports interface and repository verification.
+
+### Repository boundary
+
+The contracts in `handoff/types.ts` define the data shapes consumed by Overview, Rotation, Symbol Detail, and Market Map. This seam keeps view logic independent from whether the source is mock data or the live Fastify API.
+
+### Fastify API
+
+`server/api/` exposes snapshots, event views, symbol detail, maps, health state, and the reserved unimplemented modules. API handlers read the latest completed snapshot; they do not contact Binance or recompute the full universe per request.
+
+### Snapshot service
+
+`server/services/snapshotService.ts` coordinates the model cadence. A completed rebuild replaces the previous state atomically. Partial symbol failures remain coverage metadata rather than blanking the terminal.
+
+### Binance adapter
+
+`server/binance/` discovers currently trading USDT perpetual contracts and loads public ticker/kline data. `MarketDataCache` owns bounded requests and the in-memory series used by the live analysis.
+
+### Domain analysis
+
+`server/domain/` contains the event detector, FOMO/wick/structural anchors, recovery geometry, EMA structure, relative metrics, robust statistics, and aggregate builders. Domain calculations operate on closed 15-minute candles.
+
+## Research pipeline
+
+```text
+Public Binance historical data
+                ↓
+   Local cache (ignored by Git)
+                ↓
+HistoricalFeatureMatrix
+  timestamp × symbol-local features
+                ↓
+Point-in-time liquidity ranking
+                ↓
+Cross-sectional stress diagnostics
+                ↓
+Event replay and event-time universe
+                ↓
+Factor validation and event-equal aggregation
+                ↓
+Frozen specification and OOS artifacts
+```
+
+### Research subsystem
+
+`server/research/` and `scripts/research*.ts` are offline-only. They reconstruct historical contract availability, enforce closed-bar information boundaries, select event-time universes, validate factors at frozen evaluation/forward horizons, and emit reproducible reports.
+
+### Historical feature matrix
+
+`HistoricalFeatureMatrix` precomputes reusable symbol-local rolling drawdown and historical liquidity values once. At each timestamp, the expensive eligible cross-section is sorted once and exact prefix slices produce Top50, Top100, Top200, and all-eligible diagnostics. The old implementation remains a deterministic regression oracle. Universe-dependent stress statistics and factor validation are still recomputed from the correct selected slice.
+
+### Frozen research process
+
+`research/specs/frozen-v1.json` fixes the detector, point-in-time universe, recovery geometry, factors, hypotheses, horizons, and classification rules. `run-start.json` records the spec and original source-tree hashes before OOS evaluation. The compact protected artifacts under `research/output/oos/frozen-v1/` are audit records and must not be reformatted or regenerated during repository maintenance.
+
+## Boundary guarantees
+
+- Live requests never launch research jobs.
+- `npm run verify` does not download market history or run OOS/sensitivity suites.
+- Historical caches and raw feature/observation tables are local and ignored.
+- Frozen V1 outputs remain independent of later performance refactors.
+- No execution, order placement, or account credential path exists in v0.1.0.

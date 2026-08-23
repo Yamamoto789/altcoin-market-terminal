@@ -1,0 +1,784 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)}
+    .dn{color:var(--down-hi)}
+    .fl{color:var(--ink-2)}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-strong{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-recovering{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-crash{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-weak{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-severe{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-cap{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-extreme{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:14px 14px 6px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .f.qon{color:var(--ink-hi);background:#1B2530;border-color:#3C4C5E}
+    .sel-ctl{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid var(--rule-2);background:#0D1116;cursor:pointer;border-radius:1px}
+    .sel-ctl:hover{border-color:#34404E}
+
+    table.rt{table-layout:fixed;width:1104px;border-collapse:collapse}
+    table.rt th{position:sticky;top:0;z-index:2;background:#10141A;font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:0 7px;height:30px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap;cursor:pointer;user-select:none}
+    table.rt th:hover{color:var(--ink-hi);background:#151B22}
+    table.rt th.l{text-align:left}
+    table.rt th.act{color:var(--accent)}
+    table.rt td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 7px;height:26px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+    table.rt td.l{text-align:left}
+    table.rt tr{cursor:pointer}
+    table.rt tr:hover td{background:#11161C}
+    table.rt tr.sel td{background:#141C25;border-bottom-color:#22303C}
+    table.rt tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+    .mg{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--rule)}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+    input.q{background:#0D1116;border:1px solid var(--rule-2);color:var(--ink-hi);font:400 11px/1 var(--f-mono);padding:0 8px 0 26px;height:26px;width:190px;border-radius:1px;outline:none}
+    input.q:focus{border-color:var(--accent)}
+    input.q::placeholder{color:var(--ink-3)}
+    .btn{display:flex;align-items:center;justify-content:center;gap:6px;height:28px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .btn.pri:hover{filter:brightness(1.12)}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1060px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ TOP BAR ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 16px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi)">Rotation</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px;cursor:pointer">
+      <span class="lbl">Event</span>
+      <span class="n" style="font-size:11px;color:var(--ink)">EVT-2608-21A</span>
+      <svg width="8" height="5" viewBox="0 0 8 5"><path d="M0.5 0.5 L4 4 L7.5 0.5" stroke="#848D9B" fill="none"></path></svg>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:8px">
+      <span class="lbl">Regime</span>
+      <span class="b b-trend" style="font-size:9px">ROTATION</span>
+      <span class="n" style="font-size:10px;color:var(--ink-3)">6h 52m</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+      <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+      <span class="n" style="font-size:10.5px;color:var(--ink-2)">binance-futures · 18ms</span>
+    </div>
+    <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+      <span class="n" style="font-size:11px;color:var(--ink-hi)">22 Aug 19:32:04 UTC</span>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+
+    <!-- ═══ NAV RAIL ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:10px">Event Analytics</div>
+      <sc-for list="{{navA}}" as="i" hint-placeholder-count="3">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="n" style="font-size:9px;color:var(--ink-3)">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div class="grp">Alpha Engines</div>
+      <sc-for list="{{navB}}" as="i" hint-placeholder-count="2">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="b b-mild" style="font-size:7.5px;padding:2px 3px">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div class="grp">Workspace</div>
+      <sc-for list="{{navC}}" as="i" hint-placeholder-count="2">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="n" style="font-size:9px;color:var(--ink-3)">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div style="flex-grow:1"></div>
+      <div style="border-top:1px solid var(--rule);padding:10px 12px">
+        <div class="lbl" style="margin-bottom:8px">Saved Screens</div>
+        <sc-for list="{{saved}}" as="s" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;cursor:pointer">
+            <span style="font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{s.k}}</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{s.n}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- ═══ CONTENT ═══ -->
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0">
+
+      <!-- ── FILTER BAR (sticky) ── -->
+      <div style="flex-shrink:0;background:var(--panel-2);border-bottom:1px solid var(--rule-2)">
+        <div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--rule)">
+          <div style="position:relative;display:flex;align-items:center">
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="none" style="position:absolute;left:8px;pointer-events:none">
+              <circle cx="4.5" cy="4.5" r="3.6" stroke="#565E6A"></circle>
+              <path d="M7.3 7.3 L10.2 10.2" stroke="#565E6A" stroke-linecap="round"></path>
+            </svg>
+            <input class="q" type="text" placeholder="Search symbol  /" value="{{q}}" onChange="{{onSearch}}">
+          </div>
+          <div style="width:1px;height:18px;background:var(--rule-2)"></div>
+          <span class="lbl">Sector</span>
+          <div style="display:flex;gap:4px">
+            <sc-for list="{{sectorChips}}" as="c" hint-placeholder-count="8">
+              <div class="{{c.cls}}" onClick="{{c.pick}}">{{c.k}}</div>
+            </sc-for>
+          </div>
+          <div style="flex-grow:1"></div>
+          <sc-for list="{{dropdowns}}" as="d" hint-placeholder-count="4">
+            <div class="sel-ctl">
+              <span class="lbl">{{d.k}}</span>
+              <span class="n" style="font-size:10.5px;color:var(--ink)">{{d.v}}</span>
+              <svg width="8" height="5" viewBox="0 0 8 5"><path d="M0.5 0.5 L4 4 L7.5 0.5" stroke="#848D9B" fill="none"></path></svg>
+            </div>
+          </sc-for>
+          <div class="sel-ctl" style="border-style:dashed">
+            <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 2h10M0 5h10M0 8h6" stroke="#848D9B"></path></svg>
+            <span class="lbl">Columns</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 14px">
+          <span class="lbl">Quick</span>
+          <div style="display:flex;gap:4px">
+            <sc-for list="{{quickChips}}" as="c" hint-placeholder-count="8">
+              <div class="{{c.cls}}" onClick="{{c.pick}}">
+                <span>{{c.k}}</span>
+                <span class="n" style="margin-left:6px;color:{{c.nc}}">{{c.n}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex-grow:1"></div>
+          <span class="n" style="font-size:10.5px;color:var(--ink-2)">{{matchLine}}</span>
+          <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+          <span class="n" style="font-size:10.5px;color:var(--ink-3)">sorted by</span>
+          <span class="n" style="font-size:10.5px;color:var(--accent)">{{sortLabel}}</span>
+        </div>
+      </div>
+
+      <!-- ── TABLE + SPLIT PANEL ── -->
+      <div style="flex-grow:1;display:flex;min-height:0">
+
+        <div style="width:1104px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column;min-height:0">
+          <div style="flex-grow:1;overflow:auto;min-height:0">
+            <table class="rt">
+              <thead>
+                <tr>
+                  <sc-for list="{{cols}}" as="c" hint-placeholder-count="16">
+                    <th class="{{c.cls}}" style="width:{{c.w}}px" onClick="{{c.sort}}" title="{{c.tip}}">{{c.label}}{{c.ind}}</th>
+                  </sc-for>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{rows}}" as="r" hint-placeholder-count="24">
+                  <tr class="{{r.trCls}}" onClick="{{r.pick}}">
+                    <td class="l" style="color:#565E6A;font-size:10px">{{r.rank}}</td>
+                    <td class="l">
+                      <div style="display:flex;align-items:baseline;gap:5px">
+                        <span style="color:var(--ink-hi);font-weight:500;font-size:11.5px">{{r.sym}}</span>
+                        <span style="color:#454D58;font-size:8.5px;letter-spacing:.05em">{{r.sec}}</span>
+                      </div>
+                    </td>
+                    <td style="color:var(--ink-hi)">{{r.price}}</td>
+                    <td class="{{r.ch24Cls}}">{{r.ch24}}</td>
+                    <td class="dn">{{r.dd}}</td>
+                    <td style="color:{{r.recC}};font-weight:500">{{r.rec}}</td>
+                    <td style="color:var(--ink-2)">{{r.pct}}</td>
+                    <td style="color:{{r.t80C}}">{{r.t80}}</td>
+                    <td class="{{r.alphaCls}}" style="font-weight:500">{{r.alpha}}</td>
+                    <td class="{{r.alphaCls}}" style="opacity:.8">{{r.alphaZ}}</td>
+                    <td class="{{r.srsCls}}">{{r.srs}}</td>
+                    <td class="{{r.volCls}}">{{r.volZ}}</td>
+                    <td>
+                      <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
+                        <svg width="34" height="7"><rect x="0" y="0" width="34" height="7" fill="#141920"></rect><rect x="0" y="0" width="{{r.takerW}}" height="7" fill="{{r.takerC}}"></rect><rect x="17" y="0" width="1" height="7" fill="#2B333E"></rect></svg>
+                        <span style="color:{{r.takerC}}">{{r.taker}}</span>
+                      </div>
+                    </td>
+                    <td><span class="b {{r.crashCls}}">{{r.crash}}</span></td>
+                    <td><span class="b {{r.recStCls}}">{{r.recSt}}</span></td>
+                    <td><span class="b {{r.emaCls}}">{{r.ema}}</span></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div style="height:30px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+            <sc-for list="{{footer}}" as="f" hint-placeholder-count="6">
+              <div style="padding:0 14px;height:100%;display:flex;align-items:center;gap:7px;border-right:1px solid var(--rule)">
+                <span class="lbl">{{f.k}}</span>
+                <span class="n {{f.cls}}" style="font-size:11px;color:var(--ink-hi)">{{f.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+
+        <!-- ── SPLIT DETAIL PANEL ── -->
+        <div style="flex-grow:1;background:var(--panel);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden">
+          <div class="ph">
+            <span class="pt">Symbol Inspector</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="n" style="font-size:9px;color:var(--ink-3)">J / K</span>
+              <span class="n" style="font-size:9px;color:var(--ink-3)">↵ full detail</span>
+            </div>
+          </div>
+
+          <div style="padding:12px 12px 10px;border-bottom:1px solid var(--rule)">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between">
+              <div>
+                <div style="display:flex;align-items:baseline;gap:8px">
+                  <span class="n" style="font-size:19px;font-weight:600;color:var(--ink-hi);letter-spacing:.01em">{{d.sym}}</span>
+                  <span class="n" style="font-size:10px;color:var(--ink-3)">{{d.sec}} · PERP</span>
+                </div>
+                <div style="display:flex;align-items:baseline;gap:9px;margin-top:7px">
+                  <span class="n" style="font-size:16px;color:var(--ink-hi)">{{d.price}}</span>
+                  <span class="n {{d.ch24Cls}}" style="font-size:12px">{{d.ch24}}</span>
+                  <span class="n" style="font-size:10px;color:var(--ink-3)">24h</span>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+                <span class="b {{d.emaCls}}" style="font-size:10px;padding:4px 6px">{{d.ema}}</span>
+                <span class="n" style="font-size:9.5px;color:var(--ink-3)">Rotation #{{d.rank}} / 284</span>
+                <span class="n" style="font-size:9.5px;color:var(--ink-3)">Sector #{{d.secRank}} / {{d.secN}}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- recovery path -->
+          <div style="padding:11px 12px;border-bottom:1px solid var(--rule)">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+              <span class="lbl">Recovery Path</span>
+              <span class="n" style="font-size:10px;color:{{d.recC}}">{{d.rec}} of crash range</span>
+            </div>
+            <svg width="376" height="52" style="display:block">
+              <rect x="0" y="16" width="376" height="9" fill="#141920"></rect>
+              <rect x="0" y="16" width="{{d.recW}}" height="9" fill="{{d.recC}}"></rect>
+              <sc-for list="{{d.levels}}" as="l" hint-placeholder-count="4">
+                <g>
+                  <line x1="{{l.x}}" y1="10" x2="{{l.x}}" y2="31" stroke="{{l.c}}"></line>
+                  <text x="{{l.x}}" y="7" text-anchor="middle" fill="{{l.c}}" font-family="IBM Plex Mono,monospace" font-size="8.5">{{l.k}}</text>
+                  <text x="{{l.x}}" y="42" text-anchor="middle" fill="{{l.tc}}" font-family="IBM Plex Mono,monospace" font-size="9">{{l.t}}</text>
+                </g>
+              </sc-for>
+              <text x="0" y="52" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="8.5">CRASH LOW {{d.slPx}}</text>
+              <text x="376" y="52" text-anchor="end" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="8.5">FOMO HIGH {{d.fhPx}}</text>
+            </svg>
+          </div>
+
+          <!-- four metric groups -->
+          <div style="flex-grow:1;overflow:auto;min-height:0">
+            <sc-for list="{{d.groups}}" as="g" hint-placeholder-count="4">
+              <div class="mg">
+                <div style="display:flex;align-items:center;gap:7px;padding:8px 12px 6px;background:#0E1217">
+                  <span style="width:2px;height:9px;background:{{g.c}};display:block"></span>
+                  <span class="lbl" style="color:{{g.c}}">{{g.k}}</span>
+                </div>
+                <sc-for list="{{g.rows}}" as="m" hint-placeholder-count="5">
+                  <div class="mr">
+                    <span class="mk">{{m.k}}</span>
+                    <span class="mv" style="color:{{m.c}}">{{m.v}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-for>
+
+            <div class="mg">
+              <div style="display:flex;align-items:center;gap:7px;padding:8px 12px 6px;background:#0E1217">
+                <span style="width:2px;height:9px;background:#5B93C4;display:block"></span>
+                <span class="lbl" style="color:#5B93C4">Relative Strength · from crash low = 100</span>
+              </div>
+              <div style="padding:8px 12px 10px">
+                <svg width="376" height="96" style="display:block">
+                  <line x1="0" y1="{{d.rsBaseY}}" x2="376" y2="{{d.rsBaseY}}" stroke="#232B35" stroke-dasharray="2 3"></line>
+                  <text x="2" y="{{d.rsBaseTy}}" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="8.5">100</text>
+                  <path d="{{d.rsSector}}" fill="none" stroke="#5B6470" stroke-width="1.2"></path>
+                  <path d="{{d.rsEth}}" fill="none" stroke="#7A6FA8" stroke-width="1.2"></path>
+                  <path d="{{d.rsBtc}}" fill="none" stroke="#B8925A" stroke-width="1.2"></path>
+                  <path d="{{d.rsSym}}" fill="none" stroke="{{d.recC}}" stroke-width="1.8"></path>
+                </svg>
+                <div style="display:flex;gap:12px;margin-top:7px;flex-wrap:wrap">
+                  <sc-for list="{{d.rsLegend}}" as="l" hint-placeholder-count="4">
+                    <div style="display:flex;align-items:center;gap:5px">
+                      <span style="width:10px;height:2px;background:{{l.c}};display:block"></span>
+                      <span class="n" style="font-size:9px;color:var(--ink-2)">{{l.k}}</span>
+                      <span class="n" style="font-size:9px;color:{{l.vc}}">{{l.v}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="flex-shrink:0;border-top:1px solid var(--rule-2);padding:10px 12px;display:flex;gap:7px">
+            <div class="btn pri" style="flex-grow:1">Open Symbol Detail</div>
+            <div class="btn" style="width:96px" onClick="{{toggleWatch}}">{{watchLabel}}</div>
+            <div class="btn" style="width:38px">+</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <sc-for list="{{status}}" as="s" hint-placeholder-count="5">
+      <div style="padding:0 13px;height:100%;display:flex;align-items:center;gap:6px;border-right:1px solid var(--rule)">
+        <span class="lbl">{{s.k}}</span>
+        <span class="n" style="font-size:10px;color:var(--ink-2)">{{s.v}}</span>
+      </div>
+    </sc-for>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 13px;display:flex;align-items:center;gap:12px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="5">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span class="n" style="font-size:9px;color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 4px;background:#141920">{{k.k}}</span>
+          <span style="font:400 9.5px/1 var(--f-sans);color:var(--ink-3)">{{k.v}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"density":{"editor":"enum","options":["compact","comfortable"],"default":"compact","section":"Table"},"$preview":{"width":1680,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props)
+    this.state = { sector: 'All', quick: '', sortKey: 'rank', dir: 1, sel: 'ACE', q: '', watch: ['SUI', 'TAO', 'ACE', 'PENDLE', 'INJ', 'WIF', 'BONK'] }
+  }
+
+  data() {
+    // sym, sector, price, ch24, drawdown, recovery, recoveryPercentile, t80h,
+    // alpha, alphaZ, sectorRS, volumeZ, takerBuy, emaState, crashState, recoveryState, liq$m, universeRank
+    return [
+      ['ACE', 'AI', 0.30119, 14.2, -31.4, 103, 98.4, 9.5, 17.4, 2.7, 11.2, 2.4, 61, 'LEADER', 'SEVERE', 'NEW_HIGH', 184, 1],
+      ['TAO', 'AI', 342.7, 8.9, -28.9, 101, 97.1, 11.8, 13.9, 2.3, 8.4, 2.0, 60, 'LEADER', 'CRASH', 'NEW_HIGH', 410, 2],
+      ['PENDLE', 'DeFi', 4.612, 7.4, -25.1, 99, 95.8, 12.6, 10.7, 2.0, 12.1, 1.8, 59, 'LEADER', 'CRASH', 'NEW_HIGH', 98, 3],
+      ['SUI', 'L1', 3.412, 6.8, -24.6, 96, 94.2, 14.2, 9.8, 1.9, 6.1, 1.7, 58, 'TREND_RECOVERED', 'CRASH', 'STRONG', 940, 5],
+      ['BONK', 'Meme', 0.00002184, 5.8, -32.4, 91, 88.1, 16.4, 7.6, 1.5, 9.8, 1.6, 58, 'TREND_RECOVERED', 'SEVERE', 'STRONG', 342, 8],
+      ['INJ', 'DeFi', 21.44, 5.2, -26.3, 88, 84.6, 17.1, 6.9, 1.4, 7.7, 1.5, 57, 'TREND_RECOVERED', 'CRASH', 'STRONG', 224, 11],
+      ['JUP', 'DeFi', 0.9124, 1.1, -19.8, 84, 79.2, 15.9, 5.2, 1.1, 6.4, 1.0, 56, 'TREND_RECOVERED', 'MILD', 'STRONG', 132, 16],
+      ['FET', 'AI', 1.372, 3.9, -30.2, 79, 74.8, 19.8, 4.1, 0.9, -1.4, 1.1, 56, 'RECLAIM', 'SEVERE', 'RECOVERING', 316, 22],
+      ['RENDER', 'AI', 6.284, 2.7, -27.8, 74, 69.4, 23.3, 2.6, 0.5, -2.8, 0.7, 54, 'RECLAIM', 'CRASH', 'RECOVERING', 178, 29],
+      ['WIF', 'Meme', 1.842, 4.6, -34.1, 72, 66.9, 21.6, 3.4, 0.7, 5.8, 1.2, 55, 'RECLAIM', 'SEVERE', 'RECOVERING', 512, 34],
+      ['LDO', 'DeFi', 1.482, 2.2, -22.9, 71, 64.7, 24.8, 1.4, 0.3, 2.8, 0.6, 52, 'RECLAIM', 'CRASH', 'RECOVERING', 118, 41],
+      ['ARB', 'L2', 0.4127, 2.1, -22.4, 68, 61.3, 26.4, 1.2, 0.3, -0.8, 0.4, 52, 'RECLAIM', 'CRASH', 'RECOVERING', 288, 48],
+      ['ORDI', 'Other', 32.18, 3.1, -28.4, 66, 58.8, 28.7, 1.8, 0.4, 3.4, 0.9, 53, 'BOUNCE', 'CRASH', 'RECOVERING', 156, 57],
+      ['PEPE', 'Meme', 0.00000982, 1.8, -29.7, 63, 54.2, 31.2, 0.4, 0.1, 2.2, 0.8, 53, 'BOUNCE', 'CRASH', 'RECOVERING', 688, 68],
+      ['OP', 'L2', 1.284, 1.4, -23.8, 59, 48.7, null, -1.9, -0.4, -3.1, 0.1, 49, 'TESTING_EMA200', 'CRASH', 'RECOVERING', 196, 94],
+      ['APT', 'L1', 8.914, 0.6, -21.2, 57, 45.1, null, -2.4, -0.5, -1.9, 0.2, 50, 'TESTING_EMA200', 'CRASH', 'RECOVERING', 204, 108],
+      ['IMX', 'Gaming', 1.184, 0.4, -24.4, 52, 38.6, null, -3.8, -0.8, 1.1, 0.0, 48, 'EMA200_REJECTED', 'CRASH', 'RECOVERING', 74, 141],
+      ['AXS', 'Gaming', 5.284, -0.9, -26.8, 47, 30.4, null, -5.1, -0.9, -0.6, -0.2, 46, 'EMA200_REJECTED', 'CRASH', 'WEAK', 62, 168],
+      ['NEIRO', 'Meme', 0.001284, -3.1, -38.2, 44, 22.1, null, -6.8, -1.1, -9.4, 0.6, 46, 'EMA200_REJECTED', 'SEVERE', 'WEAK', 232, 197],
+      ['SEI', 'L1', 0.4482, -1.2, -33.6, 41, 19.8, null, -8.2, -1.4, -6.9, -0.3, 44, 'BROKEN', 'SEVERE', 'WEAK', 142, 214],
+      ['GALA', 'Gaming', 0.02418, -1.8, -31.2, 36, 14.2, null, -9.6, -1.7, -4.2, -0.4, 43, 'BROKEN', 'SEVERE', 'WEAK', 88, 236],
+      ['TIA', 'L1', 5.128, -2.4, -35.4, 28, 9.6, null, -12.4, -2.1, -11.8, -0.6, 41, 'BROKEN', 'SEVERE', 'CAPITULATION', 268, 258],
+      ['STRK', 'L2', 0.3128, -2.8, -52.6, 24, 6.4, null, -14.1, -2.4, -13.2, -0.8, 39, 'BROKEN', 'EXTREME', 'CAPITULATION', 96, 271],
+      ['ZK', 'L2', 0.1284, -3.4, -58.4, 18, 3.2, null, -16.8, -2.8, -15.4, -1.1, 38, 'BROKEN', 'EXTREME', 'CAPITULATION', 84, 281]
+    ].map(function (a) {
+      return {
+        sym: a[0], sec: a[1], px: a[2], ch24: a[3], dd: a[4], rec: a[5], pct: a[6], t80: a[7],
+        alpha: a[8], alphaZ: a[9], srs: a[10], volZ: a[11], taker: a[12],
+        ema: a[13], crash: a[14], recSt: a[15], liq: a[16], rank: a[17]
+      }
+    })
+  }
+
+  fmtPx(p) {
+    if (p >= 100) return p.toFixed(2)
+    if (p >= 10) return p.toFixed(3)
+    if (p >= 0.1) return p.toFixed(4)
+    if (p >= 0.01) return p.toFixed(5)
+    if (p >= 0.0001) return p.toFixed(6)
+    return p.toFixed(8)
+  }
+  sgn(v, d, suf) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + (suf || '') }
+  cls(v, t) { return v > t ? 'up' : v < -t ? 'dn' : 'fl' }
+  emaCls(s) {
+    const m = { LEADER: 'b-leader', TREND_RECOVERED: 'b-trend', RECLAIM: 'b-reclaim', TESTING_EMA200: 'b-testing', EMA200_REJECTED: 'b-rejected', BOUNCE: 'b-bounce', BROKEN: 'b-broken' }
+    return m[s] || 'b-mild'
+  }
+  emaShort(s) {
+    const m = { LEADER: 'LEADER', TREND_RECOVERED: 'TREND_REC', RECLAIM: 'RECLAIM', TESTING_EMA200: 'TESTING_200', EMA200_REJECTED: 'EMA200_REJ', BOUNCE: 'BOUNCE', BROKEN: 'BROKEN' }
+    return m[s] || s
+  }
+  crashCls(s) { return { MILD: 'b-mild', CRASH: 'b-crash', SEVERE: 'b-severe', EXTREME: 'b-extreme' }[s] || 'b-mild' }
+  recCls(s) { return { CAPITULATION: 'b-cap', WEAK: 'b-weak', RECOVERING: 'b-recovering', STRONG: 'b-strong', NEW_HIGH: 'b-newhigh' }[s] || 'b-mild' }
+  recColor(v) {
+    if (v >= 100) return '#5FE2B0'
+    if (v >= 80) return '#3EB88C'
+    if (v >= 50) return '#D2AB4E'
+    if (v >= 30) return '#DC8A55'
+    return '#D2665F'
+  }
+  path(pts) {
+    let d = ''
+    for (let i = 0; i < pts.length; i++) d += (i === 0 ? 'M' : 'L') + pts[i][0].toFixed(1) + ' ' + pts[i][1].toFixed(1)
+    return d
+  }
+  curve(end, seed, x0, x1, y0, y1, lo, hi) {
+    let s = seed
+    const rnd = function () { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648 }
+    const pts = []
+    const n = 42
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1)
+      let v = 100 + (end - 100) * (1 - Math.pow(1 - t, 1.7)) + (rnd() - 0.5) * Math.abs(end - 100) * 0.16
+      if (i === 0) v = 100
+      if (i === n - 1) v = end
+      const x = x0 + (x1 - x0) * t
+      const y = y1 - (y1 - y0) * ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo))
+      pts.push([x, y])
+    }
+    return this.path(pts)
+  }
+
+  renderVals() {
+    const self = this
+    const st = this.state || {}
+    const accent = this.props.accent ?? '#C99A3A'
+    const all = this.data()
+
+    // ── filtering ─────────────────────────────────────────
+    const quickDefs = [
+      { k: 'Leaders', f: function (r) { return r.ema === 'LEADER' } },
+      { k: 'Strong Recovery', f: function (r) { return r.rec >= 80 } },
+      { k: 'EMA200 Reclaim', f: function (r) { return r.ema === 'RECLAIM' || r.ema === 'TREND_RECOVERED' } },
+      { k: 'EMA200 Rejected', f: function (r) { return r.ema === 'EMA200_REJECTED' } },
+      { k: 'New High', f: function (r) { return r.recSt === 'NEW_HIGH' } },
+      { k: 'Extreme Crash', f: function (r) { return r.crash === 'EXTREME' } },
+      { k: 'High Alpha', f: function (r) { return r.alphaZ >= 1.5 } },
+      { k: 'Losing Bid', f: function (r) { return r.alphaZ <= -1 } }
+    ]
+    const q = (st.q || '').toUpperCase()
+    let rows = all.filter(function (r) {
+      if (st.sector && st.sector !== 'All' && r.sec !== st.sector) return false
+      if (q && r.sym.indexOf(q) !== 0) return false
+      if (st.quick) {
+        const def = quickDefs.filter(function (d) { return d.k === st.quick })[0]
+        if (def && !def.f(r)) return false
+      }
+      return true
+    })
+
+    // ── sorting ───────────────────────────────────────────
+    const key = st.sortKey || 'rank'
+    const dir = st.dir === undefined ? 1 : st.dir
+    rows = rows.slice().sort(function (a, b) {
+      let av = a[key], bv = b[key]
+      if (key === 'sym' || key === 'sec') return av < bv ? -dir : av > bv ? dir : 0
+      if (av === null) av = dir > 0 ? 1e9 : -1e9
+      if (bv === null) bv = dir > 0 ? 1e9 : -1e9
+      return (av - bv) * dir
+    })
+
+    const selSym = st.sel || (rows[0] && rows[0].sym) || 'ACE'
+    const d0 = all.filter(function (r) { return r.sym === selSym })[0] || all[0]
+
+    // ── columns ───────────────────────────────────────────
+    const colDefs = [
+      ['rank', '#', 42, 'l', 'Rotation rank within the 284-symbol universe'],
+      ['sym', 'Symbol', 96, 'l', 'Binance USDT-M perpetual'],
+      ['px', 'Price', 80, '', 'Last mark price'],
+      ['ch24', '24H', 66, '', 'Rolling 24h change'],
+      ['dd', 'Drawdown', 72, '', 'FOMO high to structural low'],
+      ['rec', 'Recovery', 64, '', 'Retrace of the crash range, structural low = 0%'],
+      ['pct', 'Rec %ile', 60, '', 'Recovery percentile across the universe'],
+      ['t80', 'T80', 56, '', 'Hours from crash low to 80% recovery'],
+      ['alpha', 'Alpha', 64, '', 'Deleveraging alpha vs the universe median path'],
+      ['alphaZ', 'Alpha Z', 58, '', 'Cross-sectional z-score of deleveraging alpha'],
+      ['srs', 'Sector RS', 62, '', 'Relative strength vs sector median'],
+      ['volZ', 'Vol Z', 54, '', 'Volume z-score vs 30d baseline'],
+      ['taker', 'Taker Buy', 78, '', 'Taker buy ratio since crash low'],
+      ['crash', 'Crash', 68, '', 'Crash severity class'],
+      ['recSt', 'Recovery', 84, '', 'Recovery state'],
+      ['ema', 'EMA State', 100, '', 'Trend state vs EMA20 / EMA200']
+    ]
+    const cols = colDefs.map(function (c) {
+      const active = key === c[0]
+      return {
+        k: c[0], label: c[1], w: c[2], tip: c[4],
+        cls: (c[3] === 'l' ? 'l' : '') + (active ? ' act' : ''),
+        ind: active ? (dir > 0 ? ' ▴' : ' ▾') : '',
+        sort: function () { self.setState({ sortKey: c[0], dir: (key === c[0] ? -dir : (c[0] === 'rank' || c[0] === 'sym' ? 1 : -1)) }) }
+      }
+    })
+
+    // ── rows ──────────────────────────────────────────────
+    const outRows = rows.map(function (r) {
+      return {
+        sym: r.sym, sec: r.sec.toUpperCase(),
+        rank: String(r.rank),
+        price: self.fmtPx(r.px),
+        ch24: self.sgn(r.ch24, 1, '%'), ch24Cls: self.cls(r.ch24, 0.05),
+        dd: self.sgn(r.dd, 1, '%'),
+        rec: r.rec + '%', recC: self.recColor(r.rec),
+        pct: r.pct.toFixed(1),
+        t80: r.t80 === null ? '—' : r.t80.toFixed(1) + 'h',
+        t80C: r.t80 === null ? '#454D58' : (r.t80 < 15 ? '#43C892' : r.t80 < 25 ? '#CDD5DF' : '#848D9B'),
+        alpha: self.sgn(r.alpha, 1, '%'), alphaCls: self.cls(r.alpha, 0.05),
+        alphaZ: self.sgn(r.alphaZ, 1, ''),
+        srs: self.sgn(r.srs, 1, '%'), srsCls: self.cls(r.srs, 0.05),
+        volZ: self.sgn(r.volZ, 1, ''), volCls: r.volZ >= 1.5 ? 'up' : r.volZ < 0 ? 'dn' : 'fl',
+        taker: r.taker + '%', takerW: Math.round(r.taker / 100 * 34),
+        takerC: r.taker >= 55 ? '#43C892' : r.taker >= 50 ? '#CDD5DF' : '#DB6660',
+        crash: r.crash, crashCls: self.crashCls(r.crash),
+        recSt: r.recSt === 'NEW_HIGH' ? 'NEW HIGH' : r.recSt, recStCls: self.recCls(r.recSt),
+        ema: self.emaShort(r.ema), emaCls: self.emaCls(r.ema),
+        trCls: r.sym === selSym ? 'sel' : '',
+        pick: function () { self.setState({ sel: r.sym }) }
+      }
+    })
+
+    // ── derived detail for the split panel ────────────────
+    const fh = d0.px / (1 + d0.dd / 100 - (d0.dd / 100) * (d0.rec / 100))
+    const sl = fh * (1 + d0.dd / 100)
+    const wickDd = d0.dd * 1.284
+    const wick = fh * (1 + wickDd / 100)
+    const t80 = d0.t80
+    const t25 = t80 === null ? null : t80 * 0.084
+    const t50 = t80 === null ? null : t80 * 0.295
+    const t100 = t80 === null || d0.rec < 100 ? null : t80 * 1.916
+    const pathEff = Math.max(0.18, Math.min(0.95, 0.42 + d0.rec / 100 * 0.38))
+    const crashZ = (d0.dd / -18.7) * -2.26
+    const vsBtc = d0.alpha * 1.046
+    const vsEth = d0.alpha * 0.787
+    const wickSev = Math.abs(wickDd) >= 40 ? 'EXTREME' : Math.abs(wickDd) >= 30 ? 'SEVERE' : Math.abs(wickDd) >= 22 ? 'CRASH' : 'MILD'
+    const recC = this.recColor(d0.rec)
+    const hh = function (v) { return v === null ? '—' : v.toFixed(1) + 'h' }
+
+    const levels = [25, 50, 80, 100].map(function (L, i) {
+      const reached = d0.rec >= L
+      const times = [t25, t50, t80, t100]
+      return {
+        k: L + '%', x: Math.round(376 * L / 115),
+        c: reached ? '#F1F4F8' : '#39424E',
+        t: hh(times[i]), tc: reached ? '#848D9B' : '#454D58'
+      }
+    })
+
+    const sectorCounts = { All: 284, L1: 48, L2: 26, Meme: 41, DeFi: 52, AI: 34, Gaming: 29, Other: 54 }
+    const groups = [
+      {
+        k: 'Crash', c: '#DB6660', rows: [
+          { k: 'Drawdown', v: self.sgn(d0.dd, 1, '%'), c: '#DB6660' },
+          { k: 'Crash Z', v: crashZ.toFixed(1) + 'σ', c: '#DB6660' },
+          { k: 'Wick low', v: self.fmtPx(wick) + '  (' + self.sgn(wickDd, 1, '%') + ')', c: '#CDD5DF' },
+          { k: 'Structural low', v: self.fmtPx(sl), c: '#CDD5DF' },
+          { k: 'Wick severity', v: wickSev, c: wickSev === 'EXTREME' ? '#D2665F' : '#DC8A55' }
+        ]
+      },
+      {
+        k: 'Recovery', c: recC, rows: [
+          { k: 'Recovery', v: d0.rec + '%', c: recC },
+          { k: 'Percentile', v: d0.pct.toFixed(1) + '%', c: '#CDD5DF' },
+          { k: 'T50', v: hh(t50), c: '#CDD5DF' },
+          { k: 'T80', v: hh(t80), c: '#CDD5DF' },
+          { k: 'Path efficiency', v: pathEff.toFixed(2), c: pathEff >= 0.7 ? '#43C892' : '#CDD5DF' }
+        ]
+      },
+      {
+        k: 'Relative Alpha', c: '#C99A3A', rows: [
+          { k: 'vs BTC', v: self.sgn(vsBtc, 1, '%'), c: vsBtc > 0 ? '#43C892' : '#DB6660' },
+          { k: 'vs ETH', v: self.sgn(vsEth, 1, '%'), c: vsEth > 0 ? '#43C892' : '#DB6660' },
+          { k: 'vs Sector', v: self.sgn(d0.srs, 1, '%'), c: d0.srs > 0 ? '#43C892' : '#DB6660' },
+          { k: 'Deleveraging alpha', v: self.sgn(d0.alpha, 1, '%'), c: d0.alpha > 0 ? '#43C892' : '#DB6660' },
+          { k: 'Alpha Z', v: self.sgn(d0.alphaZ, 1, 'σ'), c: d0.alphaZ > 0 ? '#43C892' : '#DB6660' }
+        ]
+      },
+      {
+        k: 'Flow / Trend', c: '#9B7BE0', rows: [
+          { k: 'Volume Z', v: self.sgn(d0.volZ, 1, 'σ'), c: d0.volZ >= 1.5 ? '#43C892' : '#CDD5DF' },
+          { k: 'Taker buy', v: d0.taker + '%', c: d0.taker >= 55 ? '#43C892' : d0.taker >= 50 ? '#CDD5DF' : '#DB6660' },
+          { k: 'vs EMA20', v: ['LEADER', 'TREND_RECOVERED', 'RECLAIM', 'BOUNCE', 'TESTING_EMA200', 'EMA200_REJECTED'].indexOf(d0.ema) >= 0 ? 'Above' : 'Below', c: d0.ema === 'BROKEN' ? '#DB6660' : '#9B7BE0' },
+          { k: 'vs EMA200', v: ['LEADER', 'TREND_RECOVERED', 'RECLAIM'].indexOf(d0.ema) >= 0 ? 'Above' : 'Below', c: ['LEADER', 'TREND_RECOVERED', 'RECLAIM'].indexOf(d0.ema) >= 0 ? '#E4EAF2' : '#DB6660' },
+          { k: 'State', v: self.emaShort(d0.ema), c: '#F1F4F8' }
+        ]
+      }
+    ]
+
+    const rsHi = Math.max(112, 100 + Math.max(d0.alpha, 0) + 14)
+    const rsLo = Math.min(88, 100 + Math.min(d0.alpha, 0) - 8)
+    const rsBaseY = 88 - (88 - 6) * ((100 - rsLo) / (rsHi - rsLo))
+
+    const watch = st.watch || []
+    const isWatched = watch.indexOf(selSym) >= 0
+
+    // footer aggregates over the filtered set
+    const med = function (arr) {
+      const s = arr.slice().sort(function (a, b) { return a - b })
+      if (!s.length) return 0
+      const m = Math.floor(s.length / 2)
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+    }
+    const aboveEma200 = rows.filter(function (r) { return ['LEADER', 'TREND_RECOVERED', 'RECLAIM'].indexOf(r.ema) >= 0 }).length
+
+    return {
+      accent: accent,
+      q: st.q || '',
+      onSearch: function (e) { self.setState({ q: e.target.value }) },
+
+      navA: [
+        { label: 'Overview', hint: '', cls: 'nav' },
+        { label: 'Rotation', hint: '284', cls: 'nav on' },
+        { label: 'Market Map', hint: '', cls: 'nav' }
+      ],
+      navB: [
+        { label: 'Relative Value', hint: 'Q4', cls: 'nav soon' },
+        { label: 'Arbitrage', hint: 'Q4', cls: 'nav soon' }
+      ],
+      navC: [
+        { label: 'Watchlist', hint: String(watch.length), cls: 'nav' },
+        { label: 'Alerts', hint: '3', cls: 'nav' }
+      ],
+      saved: [
+        { k: 'EMA200 reclaims', n: '11' },
+        { k: 'Extreme crash + bid', n: '6' },
+        { k: 'Meme rotation', n: '9' }
+      ],
+
+      sectorChips: ['All', 'L1', 'L2', 'Meme', 'DeFi', 'AI', 'Gaming', 'Other'].map(function (k) {
+        return { k: k, cls: 'f' + ((st.sector || 'All') === k ? ' on' : ''), pick: function () { self.setState({ sector: k }) } }
+      }),
+      quickChips: quickDefs.map(function (def) {
+        const n = all.filter(def.f).length
+        const on = st.quick === def.k
+        return {
+          k: def.k, n: String(n), nc: on ? '#F1F4F8' : '#565E6A',
+          cls: 'f' + (on ? ' qon' : ''),
+          pick: function () { self.setState({ quick: on ? '' : def.k }) }
+        }
+      }),
+      dropdowns: [
+        { k: 'Liquidity', v: '≥ $60M' },
+        { k: 'Crash', v: 'All' },
+        { k: 'Recovery', v: 'All' },
+        { k: 'EMA', v: 'All' }
+      ],
+
+      cols: cols,
+      rows: outRows,
+      matchLine: rows.length + ' of 284 symbols match',
+      sortLabel: (colDefs.filter(function (c) { return c[0] === key })[0] || colDefs[0])[1] + (dir > 0 ? ' asc' : ' desc'),
+
+      footer: [
+        { k: 'Matched', v: String(rows.length), cls: '' },
+        { k: 'Median recovery', v: med(rows.map(function (r) { return r.rec })).toFixed(1) + '%', cls: '' },
+        { k: 'Median alpha', v: self.sgn(med(rows.map(function (r) { return r.alpha })), 1, '%'), cls: '' },
+        { k: '> EMA200', v: aboveEma200 + ' / ' + rows.length, cls: '' },
+        { k: 'New highs', v: String(rows.filter(function (r) { return r.recSt === 'NEW_HIGH' }).length), cls: '' },
+        { k: 'Universe median', v: '61.4%', cls: '' }
+      ],
+
+      d: {
+        sym: d0.sym + 'USDT', sec: d0.sec,
+        price: self.fmtPx(d0.px),
+        ch24: self.sgn(d0.ch24, 1, '%'), ch24Cls: self.cls(d0.ch24, 0.05),
+        ema: self.emaShort(d0.ema), emaCls: self.emaCls(d0.ema),
+        rank: String(d0.rank),
+        secRank: String(Math.max(1, Math.round(d0.rank * (sectorCounts[d0.sec] || 30) / 284))),
+        secN: String(sectorCounts[d0.sec] || 30),
+        rec: d0.rec + '%', recC: recC,
+        recW: Math.round(376 * Math.min(d0.rec, 115) / 115),
+        levels: levels,
+        slPx: self.fmtPx(sl), fhPx: self.fmtPx(fh),
+        groups: groups,
+        rsBaseY: rsBaseY.toFixed(1), rsBaseTy: (rsBaseY - 3).toFixed(1),
+        rsSym: self.curve(100 + d0.alpha * 1.0, 13, 22, 376, 6, 88, rsLo, rsHi),
+        rsBtc: self.curve(100 - d0.alpha * 0.046 + 0.4, 29, 22, 376, 6, 88, rsLo, rsHi),
+        rsEth: self.curve(100 + d0.alpha * 0.213 - 0.6, 47, 22, 376, 6, 88, rsLo, rsHi),
+        rsSector: self.curve(100 + d0.alpha - d0.srs, 61, 22, 376, 6, 88, rsLo, rsHi),
+        rsLegend: [
+          { k: d0.sym, c: recC, v: self.sgn(d0.alpha, 1, ''), vc: recC },
+          { k: 'BTC', c: '#B8925A', v: '+0.4', vc: '#848D9B' },
+          { k: 'ETH', c: '#7A6FA8', v: self.sgn(d0.alpha * 0.213 - 0.6, 1, ''), vc: '#848D9B' },
+          { k: 'Sector', c: '#5B6470', v: self.sgn(d0.alpha - d0.srs, 1, ''), vc: '#848D9B' }
+        ]
+      },
+      watchLabel: isWatched ? '✓ Watching' : '+ Watchlist',
+      toggleWatch: function () {
+        const w = (self.state.watch || []).slice()
+        const i = w.indexOf(selSym)
+        if (i >= 0) w.splice(i, 1); else w.push(selSym)
+        self.setState({ watch: w })
+      },
+
+      status: [
+        { k: 'Event', v: 'EVT-2608-21A' },
+        { k: 'Interval', v: '15m' },
+        { k: 'Rows', v: rows.length + ' / 284' },
+        { k: 'Last calc', v: '19:32:00 UTC' },
+        { k: 'Next', v: '00:48' }
+      ],
+      keys: [
+        { k: 'J K', v: 'Move' },
+        { k: '↵', v: 'Detail' },
+        { k: 'W', v: 'Watch' },
+        { k: 'S', v: 'Sort' },
+        { k: '/', v: 'Search' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

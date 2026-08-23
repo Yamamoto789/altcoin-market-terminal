@@ -1,0 +1,136 @@
+{
+  "specId": "frozen-v1",
+  "specHash": "ef7a3f576517256a7e88de35ce45ad02682e484bd942da350580773209a35bae",
+  "createdAt": "2026-08-23T07:41:03.114Z",
+  "developmentPeriod": {
+    "from": "2026-02-24T00:00:00.000Z",
+    "to": "2026-08-23T05:00:00.000Z"
+  },
+  "oosPeriod": {
+    "from": "2025-02-24T00:00:00.000Z",
+    "to": "2026-02-23T23:59:59.999Z"
+  },
+  "stressProfile": {
+    "id": "HISTORICAL_BREADTH",
+    "drawdownWindowHours": 6,
+    "medianDrawdownPct": -8,
+    "breadthDown10Pct": 25,
+    "breadthDown15Pct": 8,
+    "breadthDown20Pct": 4,
+    "minimumConditions": 2,
+    "requireBroadCondition": true,
+    "eventMinCoveragePct": 80
+  },
+  "eventOnset": {
+    "maxLookbackBars": 16,
+    "minBreadth10Pct": 10,
+    "minBreadthAccelerationPct": 2,
+    "maxInactiveGapBars": 1,
+    "retrospectiveOnly": true
+  },
+  "eventExit": {
+    "inactiveBars": 4,
+    "cooldownBars": 96
+  },
+  "universe": {
+    "primarySize": 100,
+    "liquidityMetric": "MEDIAN_DAILY_QUOTE_VOLUME",
+    "liquidityLookbackDays": 7,
+    "completedDataOnly": true,
+    "primaryTimingMode": "PRE_ONSET",
+    "timingSensitivityMode": "PRE_DETECTION"
+  },
+  "recoveryGeometry": {
+    "preCrashLookbackHours": 72,
+    "minimumSymbolDrawdownPct": 15,
+    "structuralLowConfirmationBars": 2,
+    "minimumVelocityHours": 1
+  },
+  "ema": {
+    "fastPeriod": 20,
+    "slowPeriod": 200,
+    "testTolerancePct": 1,
+    "rejectionBars": 3,
+    "holdThreshold": 0.75
+  },
+  "evaluationAnchor": "eventDetectedAt",
+  "evaluationHorizons": [2, 4, 6, 12, 24],
+  "forwardHorizons": [6, 12, 24, 48],
+  "factors": [
+    { "label": "Recovery", "key": "recoveryPct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RECOVERY_LEVEL" },
+    { "label": "Max Recovery", "key": "maxRecoveryPct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RECOVERY_LEVEL" },
+    { "label": "Give Back", "key": "giveBackPct", "direction": "LOWER_IS_STRONGER", "dependencyGroup": "RETENTION" },
+    { "label": "Recovery Retention", "key": "recoveryRetention", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RETENTION" },
+    { "label": "Normalized Give Back", "key": "normalizedGiveBack", "direction": "LOWER_IS_STRONGER", "dependencyGroup": "RETENTION", "monotonicDuplicateOf": "recoveryRetention" },
+    { "label": "Recovery Velocity", "key": "recoveryVelocitySinceLow", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RECOVERY_SPEED" },
+    { "label": "Recovery Slope 1h", "key": "recoverySlope1h", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RECOVERY_SLOPE" },
+    { "label": "Recovery Slope 2h", "key": "recoverySlope2h", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RECOVERY_SLOPE" },
+    { "label": "Recovery Slope 4h", "key": "recoverySlope4h", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RECOVERY_SLOPE" },
+    { "label": "T25", "key": "t25Hours", "direction": "LOWER_IS_STRONGER", "dependencyGroup": "RECOVERY_SPEED" },
+    { "label": "T50", "key": "t50Hours", "direction": "LOWER_IS_STRONGER", "dependencyGroup": "RECOVERY_SPEED" },
+    { "label": "T80", "key": "t80Hours", "direction": "LOWER_IS_STRONGER", "dependencyGroup": "RECOVERY_SPEED" },
+    { "label": "Path Efficiency", "key": "pathEfficiency", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "PATH" },
+    { "label": "Excess Recovery", "key": "excessRecoveryPct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RELATIVE_STRENGTH" },
+    { "label": "Alpha Z", "key": "alphaZ", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RELATIVE_STRENGTH" },
+    { "label": "vs BTC", "key": "vsBtcPct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RELATIVE_STRENGTH" },
+    { "label": "vs ETH", "key": "vsEthPct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RELATIVE_STRENGTH" },
+    { "label": "vs Sector", "key": "vsSectorPct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "RELATIVE_STRENGTH" },
+    { "label": "Volume Z", "key": "volumeZ", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "FLOW" },
+    { "label": "Taker Buy", "key": "takerBuyRatio", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "FLOW" },
+    { "label": "EMA200 Hold Ratio", "key": "ema200HoldRatio", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "EMA_HOLD" },
+    { "label": "Distance From EMA200", "key": "distanceFromEma200Pct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "EMA_DISTANCE" },
+    { "label": "Distance From EMA20", "key": "distanceFromEma20Pct", "direction": "HIGHER_IS_STRONGER", "dependencyGroup": "EMA_DISTANCE" }
+  ],
+  "emaResearchCategories": {
+    "REJECTED": "rejectedAt exists or current state is EMA200_REJECTED",
+    "RECLAIM_AND_HOLD": "reclaimedAt exists, hold ratio >= 0.75, and current state is not BROKEN",
+    "RECLAIMED": "reclaimedAt exists without satisfying hold",
+    "TESTING": "testedAt exists or current state is TESTING_EMA200",
+    "NO_TEST": "none of the above"
+  },
+  "primaryHypotheses": [
+    {
+      "id": "H1_RECOVERY_SLOPE_2H",
+      "factor": "recoverySlope2h",
+      "evaluationHours": 4,
+      "forwardHours": 12,
+      "target": "forwardVsBtcPct",
+      "expectedDirection": "HIGHER_IS_STRONGER",
+      "developmentRationale": "median event IC approximately 0.073 with 3 of 3 development events positive"
+    }
+  ],
+  "secondaryHypotheses": [
+    {
+      "id": "H2_RETENTION_AND_EMA_HOLD",
+      "definition": "recoveryRetention >= 0.75 and emaResearchCategory = RECLAIM_AND_HOLD",
+      "evaluationHours": 4,
+      "forwardHours": 12,
+      "target": "forwardVsBtcPct",
+      "expectedDirection": "SELECTED_GREATER_THAN_COMPARISON",
+      "classification": "SECONDARY_EXPLORATORY"
+    }
+  ],
+  "negativeControls": ["recoveryPct", "recoveryRetention", "recoveryVelocitySinceLow", "t25Hours"],
+  "classificationRules": {
+    "sampleSize": {
+      "INSUFFICIENT_DATA": "usableEvents < 5",
+      "VERY_LOW_CONFIDENCE": "usableEvents between 5 and 7",
+      "PRELIMINARY": "usableEvents between 8 and 14",
+      "MEANINGFUL_RESEARCH_SAMPLE": "usableEvents >= 15"
+    },
+    "primaryReplication": {
+      "REPLICATED_PROMISING": "median oriented IC > 0, more positive than negative event ICs, median top-bottom spread > 0, no single-event dependence, and adequate event count",
+      "PARTIAL": "positive direction with inadequate event count or spread consistency",
+      "FAILED_TO_REPLICATE": "median IC <= 0 or clearly inconsistent direction",
+      "INSUFFICIENT_DATA": "usableEvents < 5"
+    },
+    "final": ["ALPHA_CANDIDATE", "DESCRIPTIVE_TERMINAL", "INSUFFICIENT_DATA"]
+  },
+  "riskMetrics": {
+    "forwardCloseMAEPct": "minimum future close return from evaluation close",
+    "forwardCloseMFEPct": "maximum future close return from evaluation close",
+    "forwardCloseMaxDrawdownPct": "maximum peak-to-trough drawdown on the close path",
+    "forwardIntrabarMAEPct": "minimum future candle low return from evaluation close",
+    "forwardIntrabarMFEPct": "maximum future candle high return from evaluation close"
+  }
+}

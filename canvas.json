@@ -1,0 +1,58 @@
+{
+  "pages": [
+    { "id": "page-1", "name": "Screens" },
+    { "id": "page-2", "name": "Foundations" }
+  ],
+  "artboards": [
+    { "file": "Main.dc.html",         "title": "Overview",       "page": "page-1", "x": 0,    "y": 0,    "w": 1680, "h": 1060 },
+    { "file": "Rotation.dc.html",     "title": "Rotation",       "page": "page-1", "x": 1760, "y": 0,    "w": 1680, "h": 1060 },
+    { "file": "SymbolDetail.dc.html", "title": "Symbol Detail",  "page": "page-1", "x": 3520, "y": 0,    "w": 1680, "h": 1060 },
+    { "file": "MarketMap.dc.html",    "title": "Market Map",     "page": "page-1", "x": 0,    "y": 1180, "w": 1680, "h": 1060 },
+    { "file": "Arbitrage.dc.html",    "title": "Arbitrage",      "page": "page-1", "x": 1760, "y": 1180, "w": 1680, "h": 1060 },
+    { "file": "DesignSystem.dc.html", "title": "Design System",  "page": "page-2", "x": 0,    "y": 0,    "w": 1680, "h": 1440 },
+    { "file": "States.dc.html",       "title": "System States",  "page": "page-2", "x": 1760, "y": 0,    "w": 1680, "h": 1280 }
+  ],
+  "annotations": [
+    {
+      "id": "note-overview",
+      "page": "page-1",
+      "x": 0,
+      "y": -172,
+      "w": 460,
+      "text": "OVERVIEW — market-level state.\n\nAnswers \"what regime are we in, and how broad is the recovery\" before any symbol is named. Regime track, breadth, the two distributions and the sector matrix.\n\nEvent clock across every screen: started Aug 21 18:00 UTC, now Aug 22 19:32 UTC."
+    },
+    {
+      "id": "note-rotation",
+      "page": "page-1",
+      "x": 1760,
+      "y": -172,
+      "w": 460,
+      "text": "ROTATION — the primary screen. Fully interactive:\n\n· sector chips filter\n· quick filters (Leaders / EMA200 Reclaim / Rejected / New High / Extreme Crash / High Alpha)\n· click any column header to sort\n· click a row to load the split-view inspector — no modal, no page change\n· the footer strip aggregates the filtered set"
+    },
+    {
+      "id": "note-detail",
+      "page": "page-1",
+      "x": 3520,
+      "y": -172,
+      "w": 460,
+      "text": "SYMBOL DETAIL — 15m candles, EMA20 purple, EMA200 white, recovery levels at 25/50/80/100 and numbered event markers.\n\nThe compare tabs at the top (ACE / NEIRO / TIA) regenerate the whole series, so the marker vocabulary shows EMA200 RECLAIM, EMA200 REJECTED and a failed bounce on real geometry rather than as a legend."
+    },
+    {
+      "id": "note-map",
+      "page": "page-1",
+      "x": 0,
+      "y": 1008,
+      "w": 460,
+      "text": "MARKET MAP — recovery percentile × deleveraging alpha, sized by 24h notional, coloured by EMA state or sector. Click any bubble.\n\nARBITRAGE — navigation and data contract reserved, no logic. The hatch and the SAMPLE STRUCTURE tag mark it as layout, not data."
+    },
+    {
+      "id": "note-foundations",
+      "page": "page-2",
+      "x": 0,
+      "y": -152,
+      "w": 520,
+      "text": "FOUNDATIONS — the contract the React implementation should encode as constants: tokens, type scale, numeric formatting rules, and the four independent state taxonomies (crash / recovery / EMA / regime).\n\nSYSTEM STATES — loading, empty, error and partial behaviour. The rule for a trading terminal: degrade, never blank."
+    }
+  ],
+  "launch": { "view": "canvas", "page": "page-1" }
+}

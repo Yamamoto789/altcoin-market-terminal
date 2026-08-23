@@ -1,0 +1,458 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)}
+    .dn{color:var(--down-hi)}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-plan{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+    .b-build{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-live{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-low{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-med{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-high{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:14px 14px 6px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .f{font:500 10.5px/1 var(--f-mono);letter-spacing:.05em;padding:7px 12px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .hatch{background-image:repeating-linear-gradient(135deg, transparent 0 7px, rgba(138,148,162,0.045) 7px 8px)}
+    table.at{table-layout:fixed;width:1080px;border-collapse:collapse}
+    table.at th{font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);padding:0 8px;height:28px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap}
+    table.at th.l{text-align:left}
+    table.at td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 8px;height:28px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink-2)}
+    table.at td.l{text-align:left}
+    .cr{display:flex;align-items:baseline;gap:8px;padding:5px 12px;border-bottom:1px solid #0F1318}
+    .ck{font:400 10px/1.3 var(--f-mono);color:var(--ink);width:150px;flex-shrink:0}
+    .ct{font:400 9.5px/1.3 var(--f-mono);color:#7A6FA8;width:64px;flex-shrink:0}
+    .cd{font:400 9.5px/1.4 var(--f-sans);color:var(--ink-3);flex-grow:1}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1060px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 16px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi)">Arbitrage</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px"><span class="b b-build" style="font-size:9px">PLANNED · Q4</span></div>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+      <span style="width:5px;height:5px;background:#565E6A;border-radius:50%;display:block"></span>
+      <span class="n" style="font-size:10.5px;color:var(--ink-3)">no venue connections</span>
+    </div>
+    <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+      <span class="n" style="font-size:11px;color:var(--ink-hi)">22 Aug 19:32:04 UTC</span>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:10px">Event Analytics</div>
+      <sc-for list="{{navA}}" as="i" hint-placeholder-count="3">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="n" style="font-size:9px;color:var(--ink-3)">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div class="grp">Alpha Engines</div>
+      <sc-for list="{{navB}}" as="i" hint-placeholder-count="2">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="b b-mild" style="font-size:7.5px;padding:2px 3px">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div class="grp">Workspace</div>
+      <sc-for list="{{navC}}" as="i" hint-placeholder-count="2">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="n" style="font-size:9px;color:var(--ink-3)">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div style="flex-grow:1"></div>
+      <div style="border-top:1px solid var(--rule);padding:11px 12px">
+        <div class="lbl" style="margin-bottom:8px">Venues Required</div>
+        <sc-for list="{{venues}}" as="v" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0">
+            <span class="n" style="font-size:10px;color:var(--ink-2)">{{v.k}}</span>
+            <span class="n" style="font-size:9px;color:var(--ink-3)">{{v.v}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0">
+
+      <!-- module header -->
+      <div style="height:96px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel)">
+        <div style="width:704px;flex-shrink:0;padding:14px 18px;display:flex;flex-direction:column;justify-content:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="lbl">Alpha Engine</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">independent of the rotation model</span>
+          </div>
+          <div style="font:600 19px/1 var(--f-sans);letter-spacing:.03em;color:var(--ink-hi)">CROSS-EXCHANGE · FUNDING · BASIS</div>
+          <div style="font:400 11px/1.5 var(--f-sans);color:var(--ink-2);max-width:620px">Dislocation alpha is priced from venue microstructure, not from the deleveraging event. It stays a separate engine and never feeds the rotation rank.</div>
+        </div>
+        <div style="flex-grow:1;display:flex;align-items:stretch">
+          <sc-for list="{{headStats}}" as="s" hint-placeholder-count="4">
+            <div style="flex-grow:1;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+              <span class="lbl">{{s.k}}</span>
+              <span class="n" style="font-size:17px;line-height:1;color:{{s.c}}">{{s.v}}</span>
+              <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{s.sub}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <!-- sub tabs -->
+      <div style="height:40px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 14px;border-bottom:1px solid var(--rule-2);background:var(--panel-2)">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+          <div class="{{t.cls}}" onClick="{{t.pick}}">{{t.k}}</div>
+        </sc-for>
+        <div style="flex-grow:1"></div>
+        <span class="n" style="font-size:10px;color:var(--ink-3)">{{tabNote}}</span>
+      </div>
+
+      <!-- preview -->
+      <div style="height:480px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);min-height:0">
+        <div class="hatch" style="width:1104px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column;min-width:0">
+          <div class="ph">
+            <span class="pt">{{tab}} · Layout Preview</span>
+            <span class="b b-plan" style="font-size:9px">SAMPLE STRUCTURE — NOT LIVE DATA</span>
+          </div>
+          <div style="padding:0 12px;overflow:auto">
+            <table class="at">
+              <thead>
+                <tr>
+                  <sc-for list="{{cols}}" as="c" hint-placeholder-count="12">
+                    <th class="{{c.cls}}" style="width:{{c.w}}px">{{c.k}}</th>
+                  </sc-for>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+                  <tr>
+                    <sc-for list="{{r.cells}}" as="v" hint-placeholder-count="12">
+                      <td class="{{v.cls}}" style="color:{{v.c}}">{{v.v}}</td>
+                    </sc-for>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div style="flex-grow:1"></div>
+          <div style="border-top:1px solid var(--rule);padding:11px 14px;display:flex;align-items:flex-start;gap:12px">
+            <svg width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0;margin-top:1px">
+              <circle cx="7" cy="7" r="6.2" stroke="#C99A3A" fill="none"></circle>
+              <path d="M7 3.6 V7.8" stroke="#C99A3A" stroke-linecap="round"></path>
+              <circle cx="7" cy="10.2" r="0.8" fill="#C99A3A"></circle>
+            </svg>
+            <div style="font:400 10.5px/1.55 var(--f-sans);color:var(--ink-2)">{{tabWarn}}</div>
+          </div>
+        </div>
+
+        <div style="flex-grow:1;background:var(--panel);display:flex;flex-direction:column;min-width:0">
+          <div class="ph">
+            <span class="pt">Backend Contract Required</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{fieldCount}} fields</span>
+          </div>
+          <div style="overflow:auto;flex-grow:1">
+            <sc-for list="{{fields}}" as="f" hint-placeholder-count="12">
+              <div class="cr">
+                <span class="ck">{{f.k}}</span>
+                <span class="ct">{{f.t}}</span>
+                <span class="cd">{{f.d}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="border-top:1px solid var(--rule);padding:10px 12px;display:flex;flex-direction:column;gap:7px">
+            <div style="display:flex;justify-content:space-between">
+              <span class="lbl">Refresh</span>
+              <span class="n" style="font-size:10.5px;color:var(--ink)">{{refresh}}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between">
+              <span class="lbl">Transport</span>
+              <span class="n" style="font-size:10.5px;color:var(--ink)">{{transport}}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- roadmap -->
+      <div style="flex-grow:1;background:var(--panel);display:flex;flex-direction:column;min-height:0">
+        <div class="ph">
+          <span class="pt">Module Roadmap</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">navigation and data contracts reserved now — logic later</span>
+        </div>
+        <div style="flex-grow:1;display:flex;min-height:0">
+          <sc-for list="{{roadmap}}" as="m" hint-placeholder-count="6">
+            <div style="flex-grow:1;border-right:1px solid var(--rule);padding:14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0">
+              <div style="display:flex;align-items:center;justify-content:space-between">
+                <span class="n" style="font-size:11px;color:var(--ink-hi);letter-spacing:.05em">{{m.k}}</span>
+                <span class="b {{m.cls}}" style="font-size:8px">{{m.status}}</span>
+              </div>
+              <div style="font:400 10px/1.55 var(--f-sans);color:var(--ink-3)">{{m.d}}</div>
+              <div style="margin-top:auto;display:flex;flex-direction:column;gap:5px">
+                <span class="lbl" style="font-size:8px">Needs</span>
+                <sc-for list="{{m.needs}}" as="nd" hint-placeholder-count="3">
+                  <span class="n" style="font-size:9.5px;color:var(--ink-2)">{{nd}}</span>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <sc-for list="{{status}}" as="s" hint-placeholder-count="4">
+      <div style="padding:0 13px;height:100%;display:flex;align-items:center;gap:6px;border-right:1px solid var(--rule)">
+        <span class="lbl">{{s.k}}</span>
+        <span class="n" style="font-size:10px;color:var(--ink-2)">{{s.v}}</span>
+      </div>
+    </sc-for>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 13px">
+      <span class="n" style="font-size:9.5px;color:var(--ink-3)">arbitrage metrics never enter the rotation rank</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props)
+    this.state = { tab: 'Cross Exchange' }
+  }
+
+  spec() {
+    const G = '#8A94A2', W = '#CDD5DF', UP = '#43C892', DN = '#DB6660', A = '#C99A3A'
+    return {
+      'Cross Exchange': {
+        note: 'venue price dislocation · 3 venues',
+        warn: 'Spread alone is not edge. Net edge = gross spread − taker fees both legs − expected slippage at size − funding drift over the expected convergence window. The table must never rank on gross spread.',
+        refresh: '1s book top · 5s recompute',
+        transport: 'WebSocket bookTicker per venue',
+        cols: [['Symbol', 92, 'l'], ['Binance', 92], ['OKX', 92], ['Bybit', 92], ['Spread', 78], ['Spread Z', 76], ['Gross', 72], ['Fees', 68], ['Slip', 68], ['Net Edge', 84], ['Liquidity', 84], ['Conv P', 68], ['Risk', 68]],
+        rows: [
+          ['ACE', '0.3012', '0.3028', '0.3019', '+0.53%', '+2.8σ', '0.53%', '0.10%', '0.08%', '+0.35%', '$184M', '0.78', 'MED'],
+          ['NEIRO', '0.001284', '0.001281', '0.001287', '−0.23%', '−1.4σ', '0.23%', '0.10%', '0.11%', '+0.02%', '$232M', '0.61', 'HIGH'],
+          ['SUI', '3.4120', '3.4139', '3.4126', '+0.06%', '+0.4σ', '0.06%', '0.10%', '0.03%', '−0.07%', '$940M', '0.88', 'LOW'],
+          ['WIF', '1.8420', '1.8462', '1.8433', '+0.23%', '+1.6σ', '0.23%', '0.10%', '0.06%', '+0.07%', '$512M', '0.74', 'MED'],
+          ['STRK', '0.3128', '0.3149', '0.3134', '+0.67%', '+3.1σ', '0.67%', '0.10%', '0.19%', '+0.38%', '$96M', '0.52', 'HIGH'],
+          ['TAO', '342.70', '342.94', '342.81', '+0.07%', '+0.5σ', '0.07%', '0.10%', '0.04%', '−0.07%', '$410M', '0.85', 'LOW']
+        ],
+        colors: [W, W, W, W, null, null, G, G, G, null, G, G, null],
+        fields: [
+          { k: 'symbol', t: 'string', d: 'Canonical symbol, venue-mapped' },
+          { k: 'venuePrices', t: 'Record<Venue, number>', d: 'Mid or best bid/ask per venue, same timestamp' },
+          { k: 'venueTimestamps', t: 'Record<Venue, number>', d: 'Per-venue epoch ms — required to reject stale legs' },
+          { k: 'spreadPct', t: 'number', d: 'Signed, relative to the reference venue' },
+          { k: 'spreadZ', t: 'number', d: 'Z-score of spreadPct over a rolling window' },
+          { k: 'grossEdgePct', t: 'number', d: 'Spread before any cost' },
+          { k: 'takerFeeBps', t: 'number', d: 'Sum of both legs at the account fee tier' },
+          { k: 'expectedSlippagePct', t: 'number', d: 'Modelled from book depth at target notional' },
+          { k: 'netEdgePct', t: 'number', d: 'gross − fees − slippage. The only sortable edge column' },
+          { k: 'liquidityUsd', t: 'number', d: 'Min executable notional across both legs' },
+          { k: 'convergenceProb', t: 'number', d: '0–1, empirical from historical spread mean reversion' },
+          { k: 'riskClass', t: "'LOW'|'MED'|'HIGH'", d: 'Composite: depth, staleness, withdrawal state' }
+        ]
+      },
+      'Funding': {
+        note: 'perpetual funding differential · 8h settlement',
+        warn: 'Funding edge is only realisable if both legs stay open across settlement. Show time-to-next-funding per venue — the venues do not settle on the same clock, and a mismatch turns carry into directional risk.',
+        refresh: '30s snapshot · countdown 1s',
+        transport: 'REST premiumIndex + fundingRate history',
+        cols: [['Symbol', 96, 'l'], ['Binance', 96], ['OKX', 96], ['Bybit', 96], ['Edge', 88], ['Edge Z', 80], ['Next', 92], ['8h Carry', 88], ['Annualised', 96], ['OI Skew', 88], ['Liquidity', 92], ['Risk', 72]],
+        rows: [
+          ['ACE', '+0.112%', '−0.018%', '+0.041%', '0.130%', '+2.6σ', '02:00:00', '0.130%', '142.4%', '+0.34', '$184M', 'MED'],
+          ['NEIRO', '+0.086%', '+0.012%', '+0.058%', '0.074%', '+1.8σ', '02:00:00', '0.074%', '81.0%', '+0.28', '$232M', 'MED'],
+          ['WIF', '+0.041%', '+0.009%', '+0.022%', '0.032%', '+0.9σ', '02:00:00', '0.032%', '35.0%', '+0.11', '$512M', 'LOW'],
+          ['TIA', '−0.064%', '−0.011%', '−0.048%', '0.053%', '+1.4σ', '02:00:00', '0.053%', '58.0%', '−0.22', '$268M', 'MED'],
+          ['ZK', '−0.118%', '−0.024%', '−0.091%', '0.094%', '+2.2σ', '02:00:00', '0.094%', '102.9%', '−0.41', '$84M', 'HIGH'],
+          ['SUI', '+0.014%', '+0.010%', '+0.011%', '0.004%', '+0.1σ', '02:00:00', '0.004%', '4.4%', '+0.03', '$940M', 'LOW']
+        ],
+        colors: [W, null, null, null, A, G, G, A, A, null, G, null],
+        fields: [
+          { k: 'symbol', t: 'string', d: 'Canonical symbol' },
+          { k: 'fundingByVenue', t: 'Record<Venue, number>', d: 'Current funding rate, decimal per interval' },
+          { k: 'intervalHours', t: 'Record<Venue, number>', d: '8 on Binance, may differ elsewhere — never assume' },
+          { k: 'nextFundingTime', t: 'Record<Venue, number>', d: 'Epoch ms per venue' },
+          { k: 'fundingEdge', t: 'number', d: 'abs(long-leg funding − short-leg funding)' },
+          { k: 'fundingEdgeZ', t: 'number', d: 'Z-score over a 30d rolling window' },
+          { k: 'carry8h', t: 'number', d: 'Edge realised over one settlement' },
+          { k: 'annualisedPct', t: 'number', d: 'Compounded, assumes the position is held' },
+          { k: 'openInterestSkew', t: 'number', d: '−1..1, long/short OI imbalance' },
+          { k: 'liquidityUsd', t: 'number', d: 'Executable notional' },
+          { k: 'riskClass', t: "'LOW'|'MED'|'HIGH'", d: 'Composite risk band' }
+        ]
+      },
+      'Basis': {
+        note: 'spot vs perp vs quarterly',
+        warn: 'Basis is a term-structure trade, not a spread trade. Days to expiry drives the annualised number — always surface both the raw basis and the annualised carry, and mark the roll date.',
+        refresh: '5s spot/perp · 60s quarterly',
+        transport: 'WebSocket ticker + delivery contract REST',
+        cols: [['Symbol', 96, 'l'], ['Spot', 100], ['Perp', 100], ['Basis', 88], ['Basis Z', 84], ['Quarterly', 104], ['Q Basis', 92], ['Annualised', 100], ['DTE', 72], ['Liquidity', 96], ['Risk', 76]],
+        rows: [
+          ['ACE', '0.3006', '0.3012', '+0.20%', '+1.9σ', '0.3068', '+2.06%', '+18.4%', '41d', '$184M', 'MED'],
+          ['SUI', '3.4098', '3.4120', '+0.06%', '+0.6σ', '3.4602', '+1.48%', '+13.2%', '41d', '$940M', 'LOW'],
+          ['TAO', '342.52', '342.70', '+0.05%', '+0.4σ', '347.31', '+1.40%', '+12.5%', '41d', '$410M', 'LOW'],
+          ['WIF', '1.8398', '1.8420', '+0.12%', '+1.1σ', '1.8724', '+1.77%', '+15.8%', '41d', '$512M', 'MED'],
+          ['TIA', '5.1342', '5.1280', '−0.12%', '−1.3σ', '5.1096', '−0.48%', '−4.3%', '41d', '$268M', 'HIGH'],
+          ['ZK', '0.12854', '0.12840', '−0.11%', '−1.2σ', '0.12782', '−0.56%', '−5.0%', '41d', '$84M', 'HIGH']
+        ],
+        colors: [W, W, W, null, G, W, null, null, G, G, null],
+        fields: [
+          { k: 'symbol', t: 'string', d: 'Canonical symbol' },
+          { k: 'spotPrice', t: 'number', d: 'Spot mark from the same venue' },
+          { k: 'perpPrice', t: 'number', d: 'Perpetual mark price' },
+          { k: 'basisPct', t: 'number', d: '(perp − spot) / spot' },
+          { k: 'basisZ', t: 'number', d: 'Z-score over a rolling window' },
+          { k: 'quarterlyPrice', t: 'number | null', d: 'null when no delivery contract is listed' },
+          { k: 'quarterlyBasisPct', t: 'number | null', d: '(quarterly − spot) / spot' },
+          { k: 'annualisedPct', t: 'number | null', d: 'Basis annualised by days to expiry' },
+          { k: 'daysToExpiry', t: 'number | null', d: 'Drives the annualised figure' },
+          { k: 'liquidityUsd', t: 'number', d: 'Min executable notional across legs' },
+          { k: 'riskClass', t: "'LOW'|'MED'|'HIGH'", d: 'Composite risk band' }
+        ]
+      }
+    }
+  }
+
+  renderVals() {
+    const self = this
+    const st = this.state || {}
+    const accent = this.props.accent ?? '#C99A3A'
+    const tab = st.tab || 'Cross Exchange'
+    const S = this.spec()[tab]
+
+    const tone = function (v) {
+      if (typeof v !== 'string') return '#848D9B'
+      if (v === 'LOW') return '#3EB88C'
+      if (v === 'MED') return '#D2AB4E'
+      if (v === 'HIGH') return '#D2665F'
+      if (v.indexOf('+') === 0) return '#43C892'
+      if (v.indexOf('−') === 0) return '#DB6660'
+      return '#848D9B'
+    }
+
+    const cols = S.cols.map(function (c) { return { k: c[0], w: c[1], cls: c[2] === 'l' ? 'l' : '' } })
+    const rows = S.rows.map(function (r) {
+      return {
+        cells: r.map(function (v, i) {
+          const fixed = S.colors[i]
+          return { v: v, c: fixed === null ? tone(v) : fixed, cls: S.cols[i][2] === 'l' ? 'l' : '' }
+        })
+      }
+    })
+
+    return {
+      accent: accent,
+      tab: tab,
+      tabNote: S.note,
+      tabWarn: S.warn,
+      refresh: S.refresh,
+      transport: S.transport,
+      cols: cols,
+      rows: rows,
+      fields: S.fields,
+      fieldCount: String(S.fields.length),
+
+      tabs: ['Cross Exchange', 'Funding', 'Basis'].map(function (k) {
+        return { k: k, cls: 'f' + (k === tab ? ' on' : ''), pick: function () { self.setState({ tab: k }) } }
+      }),
+
+      headStats: [
+        { k: 'Status', v: 'NOT WIRED', c: '#D2AB4E', sub: 'UI contract only' },
+        { k: 'Venues planned', v: '3', c: '#F1F4F8', sub: 'Binance · OKX · Bybit' },
+        { k: 'Feeds required', v: '5', c: '#F1F4F8', sub: 'book · funding · OI · spot · delivery' },
+        { k: 'Rotation coupling', v: 'NONE', c: '#3EB88C', sub: 'by design' }
+      ],
+
+      venues: [
+        { k: 'Binance', v: 'primary' },
+        { k: 'OKX', v: 'planned' },
+        { k: 'Bybit', v: 'planned' },
+        { k: 'Binance spot', v: 'basis' }
+      ],
+
+      navA: [
+        { label: 'Overview', hint: '', cls: 'nav' },
+        { label: 'Rotation', hint: '284', cls: 'nav' },
+        { label: 'Market Map', hint: '', cls: 'nav' }
+      ],
+      navB: [
+        { label: 'Relative Value', hint: 'Q4', cls: 'nav soon' },
+        { label: 'Arbitrage', hint: 'Q4', cls: 'nav on' }
+      ],
+      navC: [
+        { label: 'Watchlist', hint: '7', cls: 'nav' },
+        { label: 'Alerts', hint: '3', cls: 'nav' }
+      ],
+
+      roadmap: [
+        { k: 'RELATIVE VALUE', status: 'DESIGN', cls: 'b-build', d: 'Pair construction from rotation output: long the absorbing side, short the losing side, beta-neutralised.', needs: ['pair correlation matrix', 'beta vs BTC', 'borrow / funding cost'] },
+        { k: 'CROSS EXCHANGE', status: 'PLANNED', cls: 'b-plan', d: 'Venue price dislocation with cost-aware net edge and convergence probability.', needs: ['multi-venue book top', 'fee tiers', 'depth at notional'] },
+        { k: 'FUNDING', status: 'PLANNED', cls: 'b-plan', d: 'Funding differential carry across venues, settlement-clock aware.', needs: ['funding by venue', 'settlement times', 'OI skew'] },
+        { k: 'BASIS', status: 'PLANNED', cls: 'b-plan', d: 'Spot / perp / quarterly term structure with annualised carry and roll dates.', needs: ['spot marks', 'delivery contracts', 'days to expiry'] },
+        { k: 'OPEN INTEREST', status: 'PLANNED', cls: 'b-plan', d: 'OI build and unwind alongside price — separates real absorption from short covering.', needs: ['OI history 15m', 'OI value in USD', 'long/short ratio'] },
+        { k: 'LIQUIDATION', status: 'PLANNED', cls: 'b-plan', d: 'Liquidation clusters mapped onto the crash window to size the forced-seller cohort.', needs: ['liquidation stream', 'per-symbol aggregation', 'cascade detection'] }
+      ],
+
+      status: [
+        { k: 'Module', v: 'arbitrage' },
+        { k: 'State', v: 'contract-only' },
+        { k: 'Data sources', v: '0 connected' },
+        { k: 'Target', v: 'Q4' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "recordedAt": "2026-08-23T10:38:46Z",
+  "primary": {
+    "status": "COMPLETED - IMMUTABLE SOURCE OF TRUTH",
+    "universe": "TOP_100",
+    "universeTiming": "PRE_ONSET",
+    "specHash": "ef7a3f576517256a7e88de35ce45ad02682e484bd942da350580773209a35bae",
+    "sourceTreeHashAtRunStart": "147b34309b5af4430e8f8c10e7c7516e078c2d27e944010b37417199a58d62be",
+    "oosRunStartedAt": "2026-08-23T07:56:23.305Z",
+    "eventsDetected": 21,
+    "eventsUsable": 21
+  },
+  "sensitivityRuns": [
+    {
+      "name": "TOP_50",
+      "status": "NOT COMPLETED",
+      "partialEvidenceMayBeInterpreted": false
+    },
+    {
+      "name": "TOP_200",
+      "status": "NOT COMPLETED",
+      "partialEvidenceMayBeInterpreted": false
+    },
+    {
+      "name": "ALL_ELIGIBLE",
+      "status": "NOT COMPLETED",
+      "partialEvidenceMayBeInterpreted": false
+    },
+    {
+      "name": "PRE_DETECTION",
+      "status": "NOT COMPLETED",
+      "partialEvidenceMayBeInterpreted": false
+    }
+  ],
+  "sensitivityConclusion": "NOT COMPLETED",
+  "restartAuthorized": false
+}

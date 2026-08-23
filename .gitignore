@@ -1,0 +1,36 @@
+node_modules/
+dist/
+server-dist/
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
+__MACOSX/
+
+*.log
+
+.cache/
+research/cache/
+coverage/
+.vite/
+
+# Local editor/runtime state and redundant standalone design export.
+.claude/
+altcoin-rotation-intelligence.html
+
+# Research reports are local by default. Keep only the compact Frozen V1
+# integrity artifacts needed to audit the pre-registered OOS result.
+research/output/*
+!research/output/oos/
+research/output/oos/*
+!research/output/oos/frozen-v1/
+research/output/oos/frozen-v1/*
+!research/output/oos/frozen-v1/frozen-spec.json
+!research/output/oos/frozen-v1/run-start.json
+!research/output/oos/frozen-v1/events.csv
+!research/output/oos/frozen-v1/primary-hypothesis.csv
+!research/output/oos/frozen-v1/secondary-hypothesis.csv
+!research/output/oos/frozen-v1/research-summary.json
+!research/output/oos/frozen-v1/sensitivity-status.json

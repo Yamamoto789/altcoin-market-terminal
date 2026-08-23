@@ -1,0 +1,476 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)}
+    .dn{color:var(--down-hi)}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-strong{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-recovering{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-crash{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-weak{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-severe{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-cap{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-extreme{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:14px 14px 6px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .dot{cursor:pointer}
+    .dot:hover{stroke:#F1F4F8;stroke-width:1.5}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+    .btn{display:flex;align-items:center;justify-content:center;gap:6px;height:28px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1060px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 16px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi)">Market Map</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Event</span>
+      <span class="n" style="font-size:11px;color:var(--ink)">EVT-2608-21A</span>
+      <span class="b b-trend" style="font-size:9px;margin-left:4px">ROTATION</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+      <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+      <span class="n" style="font-size:10.5px;color:var(--ink-2)">binance-futures · 18ms</span>
+    </div>
+    <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+      <span class="n" style="font-size:11px;color:var(--ink-hi)">22 Aug 19:32:04 UTC</span>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:10px">Event Analytics</div>
+      <sc-for list="{{navA}}" as="i" hint-placeholder-count="3">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="n" style="font-size:9px;color:var(--ink-3)">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div class="grp">Alpha Engines</div>
+      <sc-for list="{{navB}}" as="i" hint-placeholder-count="2">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="b b-mild" style="font-size:7.5px;padding:2px 3px">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div class="grp">Workspace</div>
+      <sc-for list="{{navC}}" as="i" hint-placeholder-count="2">
+        <div class="{{i.cls}}">
+          <span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span>
+          <span style="flex-grow:1">{{i.label}}</span>
+          <span class="n" style="font-size:9px;color:var(--ink-3)">{{i.hint}}</span>
+        </div>
+      </sc-for>
+      <div style="flex-grow:1"></div>
+      <div style="border-top:1px solid var(--rule);padding:10px 12px">
+        <div class="lbl" style="margin-bottom:8px">Bubble Size</div>
+        <svg width="150" height="52">
+          <circle cx="14" cy="26" r="6" fill="none" stroke="#565E6A"></circle>
+          <circle cx="46" cy="26" r="11" fill="none" stroke="#565E6A"></circle>
+          <circle cx="88" cy="26" r="17" fill="none" stroke="#565E6A"></circle>
+          <text x="14" y="48" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="8.5">50M</text>
+          <text x="46" y="48" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="8.5">250M</text>
+          <text x="88" y="48" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="8.5">900M</text>
+        </svg>
+        <div class="lbl" style="margin:10px 0 6px">24h notional</div>
+      </div>
+    </div>
+
+    <div style="flex-grow:1;display:flex;min-width:0">
+
+      <!-- ═══ SCATTER ═══ -->
+      <div style="width:1104px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column;min-width:0">
+        <div class="ph">
+          <span class="pt">Recovery × Alpha Cross-Section</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{count}} symbols · liquidity ≥ $40M</span>
+        </div>
+        <div style="height:38px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--rule);background:#0D1015">
+          <span class="lbl">Colour by</span>
+          <div style="display:flex;gap:4px">
+            <sc-for list="{{colorModes}}" as="c" hint-placeholder-count="2">
+              <div class="{{c.cls}}" onClick="{{c.pick}}">{{c.k}}</div>
+            </sc-for>
+          </div>
+          <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+          <span class="lbl">Sector</span>
+          <div style="display:flex;gap:4px">
+            <sc-for list="{{sectorChips}}" as="c" hint-placeholder-count="8">
+              <div class="{{c.cls}}" onClick="{{c.pick}}">{{c.k}}</div>
+            </sc-for>
+          </div>
+          <div style="flex-grow:1"></div>
+          <span class="n" style="font-size:10px;color:var(--ink-3)">X recovery percentile · Y deleveraging alpha · size 24h notional</span>
+        </div>
+        <div style="flex-grow:1;padding:0 12px;min-height:0">
+          <svg width="1080" height="920" style="display:block">
+            <!-- quadrant fills -->
+            <rect x="558" y="22" width="506" height="417" fill="rgba(67,200,146,0.030)"></rect>
+            <rect x="52" y="22" width="506" height="417" fill="rgba(91,147,196,0.028)"></rect>
+            <rect x="558" y="439" width="506" height="417" fill="rgba(201,154,58,0.022)"></rect>
+            <rect x="52" y="439" width="506" height="417" fill="rgba(184,79,73,0.028)"></rect>
+            <!-- grid -->
+            <sc-for list="{{grid}}" as="g" hint-placeholder-count="10">
+              <g>
+                <line x1="{{g.x1}}" y1="{{g.y1}}" x2="{{g.x2}}" y2="{{g.y2}}" stroke="{{g.c}}"></line>
+                <text x="{{g.tx}}" y="{{g.ty}}" text-anchor="{{g.anchor}}" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="9">{{g.k}}</text>
+              </g>
+            </sc-for>
+            <!-- quadrant labels -->
+            <sc-for list="{{quadLabels}}" as="q" hint-placeholder-count="4">
+              <g>
+                <text x="{{q.x}}" y="{{q.y}}" text-anchor="{{q.anchor}}" fill="{{q.c}}" font-family="IBM Plex Mono,monospace" font-size="11" font-weight="500" letter-spacing="0.14em">{{q.k}}</text>
+                <text x="{{q.x}}" y="{{q.y2}}" text-anchor="{{q.anchor}}" fill="#454D58" font-family="IBM Plex Mono,monospace" font-size="9">{{q.sub}}</text>
+              </g>
+            </sc-for>
+            <!-- bubbles -->
+            <sc-for list="{{points}}" as="p" hint-placeholder-count="44">
+              <g>
+                <circle class="dot" cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" fill="{{p.fill}}" stroke="{{p.stroke}}" stroke-width="{{p.sw}}" onClick="{{p.pick}}"></circle>
+                <text x="{{p.lx}}" y="{{p.ly}}" text-anchor="middle" fill="{{p.lc}}" font-family="IBM Plex Mono,monospace" font-size="{{p.fs}}" opacity="{{p.lop}}">{{p.k}}</text>
+              </g>
+            </sc-for>
+            <!-- axes -->
+            <line x1="52" y1="856" x2="1064" y2="856" stroke="#232B35"></line>
+            <line x1="52" y1="22" x2="52" y2="856" stroke="#232B35"></line>
+            <text x="558" y="890" text-anchor="middle" fill="#848D9B" font-family="IBM Plex Sans,sans-serif" font-size="10" letter-spacing="0.12em">RECOVERY PERCENTILE</text>
+            <text x="14" y="439" text-anchor="middle" fill="#848D9B" font-family="IBM Plex Sans,sans-serif" font-size="10" letter-spacing="0.12em" transform="rotate(-90 14 439)">DELEVERAGING ALPHA %</text>
+            <text x="1064" y="890" text-anchor="end" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="9">click a bubble to inspect · shift-drag to zoom</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- ═══ SIDE ═══ -->
+      <div style="flex-grow:1;background:var(--panel);display:flex;flex-direction:column;min-width:0;overflow:hidden">
+        <div class="ph">
+          <span class="pt">Quadrant Breakdown</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{count}} symbols</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:1px;background:var(--rule);border-bottom:1px solid var(--rule)">
+          <sc-for list="{{quads}}" as="q" hint-placeholder-count="4">
+            <div style="background:var(--panel);padding:11px 12px;display:flex;flex-direction:column;gap:8px;border-top:2px solid {{q.c}}">
+              <div style="display:flex;align-items:baseline;justify-content:space-between">
+                <span class="n" style="font-size:10px;letter-spacing:.1em;color:{{q.c}}">{{q.k}}</span>
+                <span class="n" style="font-size:16px;color:var(--ink-hi)">{{q.n}}</span>
+              </div>
+              <div style="font:400 9.5px/1.4 var(--f-sans);color:var(--ink-3)">{{q.desc}}</div>
+              <div style="display:flex;gap:12px">
+                <div>
+                  <div class="lbl" style="font-size:8px">Med rec</div>
+                  <div class="n" style="font-size:11px;color:var(--ink);margin-top:3px">{{q.rec}}</div>
+                </div>
+                <div>
+                  <div class="lbl" style="font-size:8px">Med alpha</div>
+                  <div class="n" style="font-size:11px;color:{{q.ac}};margin-top:3px">{{q.alpha}}</div>
+                </div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+
+        <div class="ph" style="border-top:0">
+          <span class="pt">Selected</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{sel.quad}}</span>
+        </div>
+        <div style="padding:12px;border-bottom:1px solid var(--rule)">
+          <div style="display:flex;align-items:baseline;justify-content:space-between">
+            <span class="n" style="font-size:18px;font-weight:600;color:var(--ink-hi)">{{sel.sym}}</span>
+            <span class="b {{sel.emaCls}}" style="font-size:10px;padding:4px 6px">{{sel.ema}}</span>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:10px;margin-top:7px">
+            <span class="n" style="font-size:10px;color:var(--ink-3)">{{sel.sec}}</span>
+            <span class="n" style="font-size:10px;color:var(--ink-3)">24h notional {{sel.liq}}</span>
+          </div>
+        </div>
+        <sc-for list="{{sel.rows}}" as="m" hint-placeholder-count="6">
+          <div class="mr" style="border-bottom:1px solid #0F1318">
+            <span class="mk">{{m.k}}</span>
+            <span class="mv" style="color:{{m.c}}">{{m.v}}</span>
+          </div>
+        </sc-for>
+        <div style="padding:10px 12px;display:flex;gap:7px;border-bottom:1px solid var(--rule)">
+          <div class="btn pri" style="flex-grow:1">Open Symbol Detail</div>
+          <div class="btn" style="width:74px">+ Watch</div>
+        </div>
+
+        <div class="ph">
+          <span class="pt">EMA State Legend</span>
+        </div>
+        <div style="padding:9px 12px;display:flex;flex-direction:column;gap:0;overflow:auto">
+          <sc-for list="{{legend}}" as="l" hint-placeholder-count="7">
+            <div style="display:flex;align-items:center;gap:9px;height:24px">
+              <span style="width:9px;height:9px;border-radius:50%;background:{{l.c}};display:block;flex-shrink:0"></span>
+              <span class="n" style="font-size:10px;color:var(--ink-2);flex-grow:1">{{l.k}}</span>
+              <span class="n" style="font-size:10px;color:var(--ink-3)">{{l.n}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <sc-for list="{{status}}" as="s" hint-placeholder-count="4">
+      <div style="padding:0 13px;height:100%;display:flex;align-items:center;gap:6px;border-right:1px solid var(--rule)">
+        <span class="lbl">{{s.k}}</span>
+        <span class="n" style="font-size:10px;color:var(--ink-2)">{{s.v}}</span>
+      </div>
+    </sc-for>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 13px;display:flex;align-items:center;gap:12px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="3">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span class="n" style="font-size:9px;color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 4px;background:#141920">{{k.k}}</span>
+          <span style="font:400 9.5px/1 var(--f-sans);color:var(--ink-3)">{{k.v}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props)
+    this.state = { sel: 'ACE', colorBy: 'EMA State', sector: 'All' }
+  }
+
+  data() {
+    // sym, sector, recoveryPercentile, deleveragingAlpha, liquidity$M, emaState, recovery%
+    return [
+      ['ACE', 'AI', 98.4, 17.4, 184, 'LEADER', 103], ['TAO', 'AI', 97.1, 13.9, 410, 'LEADER', 101],
+      ['PENDLE', 'DeFi', 95.8, 10.7, 98, 'LEADER', 99], ['SUI', 'L1', 94.2, 9.8, 940, 'TREND_RECOVERED', 96],
+      ['VIRTUAL', 'AI', 90.1, 8.2, 176, 'LEADER', 93], ['BONK', 'Meme', 88.1, 7.6, 342, 'TREND_RECOVERED', 91],
+      ['AAVE', 'DeFi', 86.2, 5.4, 268, 'TREND_RECOVERED', 89], ['INJ', 'DeFi', 84.6, 6.9, 224, 'TREND_RECOVERED', 88],
+      ['TRUMP', 'Meme', 82.4, 4.6, 448, 'TREND_RECOVERED', 86], ['JUP', 'DeFi', 79.2, 5.2, 132, 'TREND_RECOVERED', 84],
+      ['LINK', 'Other', 77.4, -0.9, 420, 'TREND_RECOVERED', 82], ['FET', 'AI', 74.8, 4.1, 316, 'RECLAIM', 79],
+      ['LTC', 'Other', 74.6, -1.8, 296, 'BOUNCE', 79], ['UNI', 'DeFi', 71.8, 0.8, 214, 'RECLAIM', 76],
+      ['RENDER', 'AI', 69.4, 2.6, 178, 'RECLAIM', 74], ['DOGE', 'Meme', 69.2, -0.6, 780, 'BOUNCE', 74],
+      ['WIF', 'Meme', 66.9, 3.4, 512, 'RECLAIM', 72], ['LDO', 'DeFi', 64.7, 1.4, 118, 'RECLAIM', 71],
+      ['AVAX', 'L1', 63.4, -1.4, 310, 'BOUNCE', 69], ['ARB', 'L2', 61.3, 1.2, 288, 'RECLAIM', 68],
+      ['ORDI', 'Other', 58.8, 1.8, 156, 'BOUNCE', 66], ['NEAR', 'L1', 58.1, -0.3, 240, 'BOUNCE', 65],
+      ['DOT', 'L1', 55.2, -1.1, 190, 'TESTING_EMA200', 62], ['PEPE', 'Meme', 54.2, 0.4, 688, 'BOUNCE', 63],
+      ['GRT', 'AI', 51.4, 0.4, 68, 'BOUNCE', 60], ['OP', 'L2', 48.7, -1.9, 196, 'TESTING_EMA200', 59],
+      ['ATOM', 'L1', 47.6, -2.2, 128, 'EMA200_REJECTED', 57], ['APT', 'L1', 45.1, -2.4, 204, 'TESTING_EMA200', 57],
+      ['BLUR', 'Other', 44.1, 3.4, 58, 'RECLAIM', 55], ['ETHFI', 'DeFi', 42.4, 2.8, 86, 'RECLAIM', 54],
+      ['FIL', 'Other', 40.2, -3.1, 104, 'EMA200_REJECTED', 52], ['IMX', 'Gaming', 38.6, -3.8, 74, 'EMA200_REJECTED', 52],
+      ['ENA', 'DeFi', 36.8, 1.9, 164, 'RECLAIM', 50], ['APE', 'Gaming', 33.6, 1.6, 72, 'RECLAIM', 48],
+      ['MANTA', 'L2', 31.2, 1.2, 42, 'BOUNCE', 46], ['AXS', 'Gaming', 30.4, -5.1, 62, 'EMA200_REJECTED', 47],
+      ['SAND', 'Gaming', 26.8, -4.6, 54, 'BROKEN', 44], ['NEIRO', 'Meme', 22.1, -6.8, 232, 'EMA200_REJECTED', 44],
+      ['MANA', 'Gaming', 21.4, -5.2, 46, 'BROKEN', 40], ['SEI', 'L1', 19.8, -8.2, 142, 'BROKEN', 41],
+      ['GALA', 'Gaming', 14.2, -9.6, 88, 'BROKEN', 36], ['TIA', 'L1', 9.6, -12.4, 268, 'BROKEN', 28],
+      ['STRK', 'L2', 6.4, -14.1, 96, 'BROKEN', 24], ['ZK', 'L2', 3.2, -16.8, 84, 'BROKEN', 18]
+    ].map(function (a) {
+      return { sym: a[0], sec: a[1], pct: a[2], alpha: a[3], liq: a[4], ema: a[5], rec: a[6] }
+    })
+  }
+
+  emaColor(s) {
+    return {
+      LEADER: '#5FE2B0', TREND_RECOVERED: '#3EB88C', RECLAIM: '#74ADDA', TESTING_EMA200: '#D2AB4E',
+      EMA200_REJECTED: '#DC8A55', BOUNCE: '#8A94A2', BROKEN: '#D2665F'
+    }[s] || '#8A94A2'
+  }
+  secColor(s) {
+    return { L1: '#5B93C4', L2: '#7A6FA8', Meme: '#C99A3A', DeFi: '#3EB88C', AI: '#5FE2B0', Gaming: '#DC8A55', Other: '#8A94A2' }[s] || '#8A94A2'
+  }
+  emaCls(s) {
+    return { LEADER: 'b-leader', TREND_RECOVERED: 'b-trend', RECLAIM: 'b-reclaim', TESTING_EMA200: 'b-testing', EMA200_REJECTED: 'b-rejected', BOUNCE: 'b-bounce', BROKEN: 'b-broken' }[s] || 'b-mild'
+  }
+  sgn(v, d, suf) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + (suf || '') }
+  med(a) { const s = a.slice().sort(function (x, y) { return x - y }); if (!s.length) return 0; const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
+
+  renderVals() {
+    const self = this
+    const stt = this.state || {}
+    const accent = this.props.accent ?? '#C99A3A'
+    const all = this.data()
+    const sector = stt.sector || 'All'
+    const rows = all.filter(function (r) { return sector === 'All' || r.sec === sector })
+    const colorBy = stt.colorBy || 'EMA State'
+
+    const X0 = 52, X1 = 1064, Y0 = 22, Y1 = 856
+    const xOf = function (p) { return X0 + p / 100 * (X1 - X0) }
+    const yOf = function (a) { return Y1 - (a + 20) / 40 * (Y1 - Y0) }
+
+    const selSym = stt.sel || 'ACE'
+    const sel = all.filter(function (r) { return r.sym === selSym })[0] || all[0]
+
+    const points = rows.map(function (r) {
+      const x = xOf(r.pct), y = yOf(r.alpha)
+      const rad = 5 + Math.sqrt(r.liq / 940) * 15
+      const on = r.sym === selSym
+      const c = colorBy === 'Sector' ? self.secColor(r.sec) : self.emaColor(r.ema)
+      const big = r.liq >= 150 || on
+      return {
+        k: r.sym, x: x.toFixed(1), y: y.toFixed(1), r: rad.toFixed(1),
+        fill: c + (on ? 'E6' : '55'), stroke: on ? '#F1F4F8' : c, sw: on ? '1.8' : '1',
+        lx: x.toFixed(1), ly: (y - rad - 5).toFixed(1),
+        lc: on ? '#F1F4F8' : '#7E8794', fs: on ? '11' : '9.5', lop: big ? '1' : '0.45',
+        pick: function () { self.setState({ sel: r.sym }) }
+      }
+    })
+
+    const grid = []
+    for (let p = 0; p <= 100; p += 25) {
+      grid.push({ x1: xOf(p).toFixed(1), y1: Y0, x2: xOf(p).toFixed(1), y2: Y1, c: p === 50 ? '#39424E' : '#151A20', tx: xOf(p).toFixed(1), ty: 872, k: 'P' + p, anchor: 'middle' })
+    }
+    for (let a = -20; a <= 20; a += 10) {
+      grid.push({ x1: X0, y1: yOf(a).toFixed(1), x2: X1, y2: yOf(a).toFixed(1), c: a === 0 ? '#39424E' : '#151A20', tx: 44, ty: (yOf(a) + 3).toFixed(1), k: self.sgn(a, 0, '%'), anchor: 'end' })
+    }
+
+    const quadOf = function (r) {
+      if (r.pct >= 50 && r.alpha > 0) return 'LEADER'
+      if (r.pct >= 50) return 'MARKET BETA'
+      if (r.alpha > 0) return 'EARLY TURN'
+      return 'LAGGARD'
+    }
+    const quadDefs = [
+      { k: 'EARLY TURN', c: '#5B93C4', desc: 'Lagging the tape but outperforming its own peer group — rotation candidate.' },
+      { k: 'LEADER', c: '#43C892', desc: 'Fast recovery and positive deleveraging alpha. Capital is being absorbed here.' },
+      { k: 'LAGGARD', c: '#DB6660', desc: 'Slow recovery and negative alpha. Bid has left; no structural repair.' },
+      { k: 'MARKET BETA', c: '#C99A3A', desc: 'Recovered with the tape, no idiosyncratic edge. Pure beta exposure.' }
+    ]
+    const quads = quadDefs.map(function (q) {
+      const set = rows.filter(function (r) { return quadOf(r) === q.k })
+      const ma = self.med(set.map(function (r) { return r.alpha }))
+      return {
+        k: q.k, c: q.c, desc: q.desc, n: String(set.length),
+        rec: set.length ? self.med(set.map(function (r) { return r.rec })).toFixed(0) + '%' : '—',
+        alpha: set.length ? self.sgn(ma, 1, '%') : '—',
+        ac: ma > 0 ? '#43C892' : '#DB6660'
+      }
+    })
+
+    const quadLabels = [
+      { k: 'EARLY TURN', sub: 'low recovery · positive alpha', x: 68, y: 44, y2: 60, anchor: 'start', c: '#2E4E68' },
+      { k: 'LEADER', sub: 'high recovery · positive alpha', x: 1048, y: 44, y2: 60, anchor: 'end', c: '#256B52' },
+      { k: 'LAGGARD', sub: 'low recovery · negative alpha', x: 68, y: 828, y2: 844, anchor: 'start', c: '#6B322E' },
+      { k: 'MARKET BETA', sub: 'high recovery · no edge', x: 1048, y: 828, y2: 844, anchor: 'end', c: '#6B5423' }
+    ]
+
+    const emaCounts = {}
+    rows.forEach(function (r) { emaCounts[r.ema] = (emaCounts[r.ema] || 0) + 1 })
+    const legend = ['LEADER', 'TREND_RECOVERED', 'RECLAIM', 'TESTING_EMA200', 'EMA200_REJECTED', 'BOUNCE', 'BROKEN'].map(function (k) {
+      return { k: k, c: self.emaColor(k), n: String(emaCounts[k] || 0) }
+    })
+
+    return {
+      accent: accent,
+      count: String(rows.length),
+
+      navA: [
+        { label: 'Overview', hint: '', cls: 'nav' },
+        { label: 'Rotation', hint: '284', cls: 'nav' },
+        { label: 'Market Map', hint: '', cls: 'nav on' }
+      ],
+      navB: [
+        { label: 'Relative Value', hint: 'Q4', cls: 'nav soon' },
+        { label: 'Arbitrage', hint: 'Q4', cls: 'nav soon' }
+      ],
+      navC: [
+        { label: 'Watchlist', hint: '7', cls: 'nav' },
+        { label: 'Alerts', hint: '3', cls: 'nav' }
+      ],
+
+      colorModes: ['EMA State', 'Sector'].map(function (k) {
+        return { k: k, cls: 'f' + (colorBy === k ? ' on' : ''), pick: function () { self.setState({ colorBy: k }) } }
+      }),
+      sectorChips: ['All', 'L1', 'L2', 'Meme', 'DeFi', 'AI', 'Gaming', 'Other'].map(function (k) {
+        return { k: k, cls: 'f' + (sector === k ? ' on' : ''), pick: function () { self.setState({ sector: k }) } }
+      }),
+
+      points: points, grid: grid, quads: quads, quadLabels: quadLabels, legend: legend,
+
+      sel: {
+        sym: sel.sym + 'USDT', sec: sel.sec, liq: '$' + sel.liq + 'M',
+        ema: sel.ema, emaCls: self.emaCls(sel.ema), quad: quadOf(sel),
+        rows: [
+          { k: 'Recovery percentile', v: sel.pct.toFixed(1), c: '#F1F4F8' },
+          { k: 'Recovery ratio', v: sel.rec + '%', c: sel.rec >= 80 ? '#43C892' : sel.rec >= 50 ? '#D2AB4E' : '#DB6660' },
+          { k: 'Deleveraging alpha', v: self.sgn(sel.alpha, 1, '%'), c: sel.alpha > 0 ? '#43C892' : '#DB6660' },
+          { k: 'Sector', v: sel.sec, c: self.secColor(sel.sec) },
+          { k: '24h notional', v: '$' + sel.liq + 'M', c: '#CDD5DF' },
+          { k: 'Quadrant', v: quadOf(sel), c: '#F1F4F8' }
+        ]
+      },
+
+      status: [
+        { k: 'Event', v: 'EVT-2608-21A' },
+        { k: 'Plotted', v: rows.length + ' / 284' },
+        { k: 'Filter', v: 'liquidity ≥ $40M' },
+        { k: 'Last calc', v: '19:32:00 UTC' }
+      ],
+      keys: [
+        { k: 'Click', v: 'Inspect' },
+        { k: '↵', v: 'Symbol detail' },
+        { k: 'C', v: 'Colour mode' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

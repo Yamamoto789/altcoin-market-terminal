@@ -1,0 +1,438 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up-hi:#43C892; --down-hi:#DB6660; --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-load{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-empty{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-err{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-warn{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-leader{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-broken{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .frame{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden}
+    .cap{height:44px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px}
+    .capk{font:600 11px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)}
+    .capd{font:400 10px/1.4 var(--f-sans);color:var(--ink-3)}
+    .sk{background:#161B22;border-radius:1px;animation:p 1.6s ease-in-out infinite}
+    .sk2{background:#12171D;border-radius:1px;animation:p 1.6s ease-in-out infinite;animation-delay:.35s}
+    @keyframes p{0%,100%{opacity:.55}50%{opacity:1}}
+    .th{font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);padding:0 8px;height:26px;display:flex;align-items:center;border-bottom:1px solid var(--rule-2)}
+    .chip{font:500 10px/1 var(--f-mono);padding:4px 7px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);border-radius:1px;display:inline-flex;align-items:center;gap:6px}
+    .chip.on{border-color:#4A5B6E;color:var(--ink-hi);background:#161D25}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .row{display:flex;align-items:center;height:26px;border-bottom:1px solid #0F1318;padding:0 8px;gap:8px}
+    .mono{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1280px;background:var(--bg);padding:0;display:flex;flex-direction:column;overflow:hidden">
+
+  <div style="height:62px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 24px;gap:14px">
+    <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+      <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+      <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+    </svg>
+    <div>
+      <div style="font:600 13px/1 var(--f-sans);letter-spacing:.16em;color:var(--ink-hi)">SYSTEM STATES</div>
+      <div style="font:400 10px/1.3 var(--f-sans);color:var(--ink-3);margin-top:5px">Loading, empty and error behaviour. A trading terminal degrades — it never goes blank.</div>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;gap:20px">
+      <sc-for list="{{principles}}" as="p" hint-placeholder-count="3">
+        <div style="max-width:270px">
+          <div class="lbl" style="color:{{p.c}}">{{p.k}}</div>
+          <div style="font:400 10px/1.45 var(--f-sans);color:var(--ink-3);margin-top:5px">{{p.d}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;padding:20px 24px;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px;min-height:0">
+
+    <!-- ══ 1 · LOADING ══ -->
+    <div class="frame">
+      <div class="cap">
+        <span class="b b-load">LOADING</span>
+        <span class="capk">Rotation · first paint</span>
+        <span class="capd">Structure renders immediately; only values are deferred. Column headers, filters and chrome are never skeletons.</span>
+      </div>
+      <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0">
+        <div style="display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--rule)">
+          <span class="chip on">All</span>
+          <span class="chip">L1</span><span class="chip">L2</span><span class="chip">Meme</span><span class="chip">DeFi</span>
+          <div style="flex-grow:1"></div>
+          <div class="sk" style="width:98px;height:18px"></div>
+        </div>
+        <div style="display:flex">
+          <sc-for list="{{loadCols}}" as="c" hint-placeholder-count="7">
+            <div class="th" style="width:{{c.w}}px;justify-content:{{c.j}}">{{c.k}}</div>
+          </sc-for>
+        </div>
+        <sc-for list="{{loadRows}}" as="r" hint-placeholder-count="7">
+          <div class="row">
+            <div class="{{r.s}}" style="width:22px;height:8px"></div>
+            <div class="{{r.s}}" style="width:{{r.w1}}px;height:9px"></div>
+            <div style="flex-grow:1"></div>
+            <div class="{{r.s}}" style="width:{{r.w2}}px;height:9px"></div>
+            <div class="{{r.s}}" style="width:{{r.w3}}px;height:9px"></div>
+            <div class="{{r.s}}" style="width:{{r.w4}}px;height:9px"></div>
+            <div class="{{r.s}}" style="width:{{r.w5}}px;height:9px"></div>
+            <div class="{{r.s}}" style="width:66px;height:14px"></div>
+          </div>
+        </sc-for>
+        <div style="margin-top:auto;border-top:1px solid var(--rule);padding:10px 12px">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">
+            <span class="mono" style="color:var(--ink-2);font-size:10.5px">Computing recovery metrics from 15m klines</span>
+            <span class="mono" style="color:var(--ink-hi);font-size:10.5px">187 / 284</span>
+          </div>
+          <svg width="768" height="4"><rect x="0" y="0" width="768" height="4" fill="#161B22"></rect><rect x="0" y="0" width="506" height="4" fill="{{accent}}"></rect></svg>
+          <div style="display:flex;gap:16px;margin-top:9px">
+            <sc-for list="{{loadSteps}}" as="s" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:6px">
+                <span style="width:5px;height:5px;border-radius:50%;background:{{s.c}};display:block"></span>
+                <span class="mono" style="font-size:9.5px;color:{{s.tc}}">{{s.k}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 2 · EMPTY / NO MATCH ══ -->
+    <div class="frame">
+      <div class="cap">
+        <span class="b b-empty">EMPTY</span>
+        <span class="capk">Rotation · no matches</span>
+        <span class="capd">Name the constraint that emptied the set, and offer the single relaxation that would refill it.</span>
+      </div>
+      <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0">
+        <div style="display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--rule)">
+          <span class="lbl">Active</span>
+          <sc-for list="{{activeFilters}}" as="f" hint-placeholder-count="4">
+            <span class="chip on">{{f}}<span style="color:var(--ink-3);cursor:pointer">×</span></span>
+          </sc-for>
+          <div style="flex-grow:1"></div>
+          <span class="mono" style="font-size:10.5px;color:var(--down-hi)">0 of 284</span>
+        </div>
+        <div style="display:flex">
+          <sc-for list="{{loadCols}}" as="c" hint-placeholder-count="7">
+            <div class="th" style="width:{{c.w}}px;justify-content:{{c.j}}">{{c.k}}</div>
+          </sc-for>
+        </div>
+        <div style="flex-grow:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 40px">
+          <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+            <circle cx="14.5" cy="14.5" r="11" stroke="#2F3946" stroke-width="1.3"></circle>
+            <path d="M22.6 22.6 L32 32" stroke="#2F3946" stroke-width="1.3" stroke-linecap="round"></path>
+            <path d="M10 14.5 H19" stroke="#565E6A" stroke-width="1.3" stroke-linecap="round"></path>
+          </svg>
+          <div style="text-align:center">
+            <div style="font:500 13px/1 var(--f-sans);color:var(--ink-hi)">No symbols match all four filters</div>
+            <div style="font:400 11px/1.6 var(--f-sans);color:var(--ink-3);margin-top:8px;max-width:440px">
+              <span class="mono" style="color:var(--ink-2)">Recovery &gt; 80%</span> and <span class="mono" style="color:var(--ink-2)">EMA200 rejected</span> are mutually exclusive in the current event — nothing has recovered 80% while still failing at EMA200.
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <div class="btn pri">Drop “EMA200 rejected” → 67 symbols</div>
+            <div class="btn">Clear all filters</div>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--rule);padding:8px 12px;display:flex;gap:18px">
+          <span class="mono" style="font-size:9.5px;color:var(--ink-3)">Universe 284</span>
+          <span class="mono" style="font-size:9.5px;color:var(--ink-3)">Sector filter passed 34</span>
+          <span class="mono" style="font-size:9.5px;color:var(--ink-3)">Recovery filter passed 12</span>
+          <span class="mono" style="font-size:9.5px;color:var(--down-hi)">EMA filter passed 0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 3 · EMPTY / WATCHLIST ══ -->
+    <div class="frame">
+      <div class="cap">
+        <span class="b b-empty">EMPTY</span>
+        <span class="capk">Watchlist · never used</span>
+        <span class="capd">A first-run empty state seeds itself from what the event already knows, rather than explaining the feature.</span>
+      </div>
+      <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--rule)">
+          <span class="pt">Watchlist</span>
+          <span class="mono" style="font-size:10px;color:var(--ink-3)">0 symbols</span>
+        </div>
+        <div style="padding:22px 20px 14px;text-align:center">
+          <div style="font:500 13px/1 var(--f-sans);color:var(--ink-hi)">Nothing on the watchlist</div>
+          <div style="font:400 11px/1.6 var(--f-sans);color:var(--ink-3);margin-top:8px">Press <span class="mono" style="color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 4px;background:#141920">W</span> on any row in Rotation, or start from the current event leaders.</div>
+        </div>
+        <div style="padding:0 14px">
+          <div class="lbl" style="margin-bottom:8px">Suggested from EVT-2608-21A</div>
+          <sc-for list="{{suggest}}" as="s" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:10px;height:32px;border-bottom:1px solid #0F1318">
+              <span class="mono" style="width:80px;color:var(--ink-hi);font-size:11.5px;font-weight:500">{{s.sym}}</span>
+              <span class="b {{s.cls}}">{{s.state}}</span>
+              <span class="mono" style="font-size:10.5px;color:var(--ink-2)">{{s.why}}</span>
+              <div style="flex-grow:1"></div>
+              <span class="mono" style="font-size:10.5px;color:{{s.c}}">{{s.v}}</span>
+              <div class="btn" style="height:22px;padding:0 9px;font-size:10px">+ Add</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:auto;border-top:1px solid var(--rule);padding:10px 12px;display:flex;gap:8px">
+          <div class="btn pri">Add all four</div>
+          <div class="btn">Open Rotation</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 4 · ERROR / FEED ══ -->
+    <div class="frame" style="border-color:#4C2724">
+      <div class="cap" style="border-bottom-color:#4C2724">
+        <span class="b b-err">ERROR</span>
+        <span class="capk">Feed disconnected</span>
+        <span class="capd">Last good data stays on screen, marked stale with its age. Blanking the table during a reconnect is a trading hazard.</span>
+      </div>
+      <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0">
+        <div style="display:flex;align-items:center;gap:11px;padding:10px 12px;background:#190C0B;border-bottom:1px solid #4C2724">
+          <svg width="15" height="15" viewBox="0 0 15 15" style="flex-shrink:0">
+            <circle cx="7.5" cy="7.5" r="6.6" stroke="#D2665F" fill="none"></circle>
+            <path d="M7.5 4 V8.4" stroke="#D2665F" stroke-linecap="round"></path>
+            <circle cx="7.5" cy="10.9" r="0.85" fill="#D2665F"></circle>
+          </svg>
+          <div style="flex-grow:1">
+            <div style="font:500 11.5px/1 var(--f-sans);color:#E08078">WebSocket disconnected — binance-futures</div>
+            <div class="mono" style="font-size:10px;color:var(--ink-2);margin-top:5px">Last message 19:29:41 UTC · 2m 23s ago · code 1006</div>
+          </div>
+          <span class="mono" style="font-size:10.5px;color:var(--amber)">retry 3 / 8 in 0:12</span>
+          <div class="btn" style="border-color:#4C2724">Reconnect now</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--rule);background:#12100C">
+          <span class="b b-warn">STALE</span>
+          <span class="mono" style="font-size:10px;color:var(--ink-2)">Showing the last complete snapshot. Recovery metrics are frozen at 19:29:41 UTC.</span>
+        </div>
+        <div style="display:flex">
+          <sc-for list="{{loadCols}}" as="c" hint-placeholder-count="7">
+            <div class="th" style="width:{{c.w}}px;justify-content:{{c.j}}">{{c.k}}</div>
+          </sc-for>
+        </div>
+        <div style="opacity:.45">
+          <sc-for list="{{staleRows}}" as="r" hint-placeholder-count="6">
+            <div class="row">
+              <span class="mono" style="width:26px;font-size:10px;color:var(--ink-3)">{{r.rank}}</span>
+              <span class="mono" style="width:74px;color:var(--ink-hi);font-size:11.5px">{{r.sym}}</span>
+              <div style="flex-grow:1"></div>
+              <span class="mono" style="width:78px;text-align:right;color:var(--ink)">{{r.px}}</span>
+              <span class="mono" style="width:62px;text-align:right;color:{{r.c}}">{{r.rec}}</span>
+              <span class="mono" style="width:66px;text-align:right;color:{{r.ac}}">{{r.alpha}}</span>
+              <span class="b {{r.cls}}" style="margin-left:10px">{{r.state}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:auto;border-top:1px solid var(--rule);padding:8px 12px;display:flex;justify-content:space-between">
+          <span class="mono" style="font-size:9.5px;color:var(--ink-3)">Sorting and filtering stay available on the frozen snapshot</span>
+          <span class="mono" style="font-size:9.5px;color:var(--down-hi)">writes disabled</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 5 · EMPTY / NO EVENT ══ -->
+    <div class="frame">
+      <div class="cap">
+        <span class="b b-warn">NO EVENT</span>
+        <span class="capk">Overview · quiet market</span>
+        <span class="capd">The whole model is anchored on a deleveraging event. With no event detected, say so plainly and offer the archive.</span>
+      </div>
+      <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0">
+        <div style="padding:20px 18px 16px;border-bottom:1px solid var(--rule)">
+          <div class="lbl">Market Event</div>
+          <div style="font:600 19px/1 var(--f-sans);letter-spacing:.03em;color:var(--ink-2);margin-top:10px">NO ACTIVE DELEVERAGING EVENT</div>
+          <div style="font:400 11px/1.6 var(--f-sans);color:var(--ink-3);margin-top:10px;max-width:560px">
+            Detection needs a universe-wide drawdown of ≥15% inside a 6h window. Current 6h max drawdown is 4.2% across 284 symbols — well under threshold. Recovery, alpha and rotation rank are undefined until an event opens.
+          </div>
+        </div>
+        <div style="display:flex;border-bottom:1px solid var(--rule)">
+          <sc-for list="{{quiet}}" as="q" hint-placeholder-count="4">
+            <div style="flex-grow:1;padding:12px 14px;border-right:1px solid var(--rule)">
+              <div class="lbl">{{q.k}}</div>
+              <div class="mono" style="font-size:16px;color:{{q.c}};margin-top:8px">{{q.v}}</div>
+              <div class="mono" style="font-size:9.5px;color:var(--ink-3);margin-top:6px">{{q.sub}}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="padding:11px 14px">
+          <div class="lbl" style="margin-bottom:9px">Recent closed events</div>
+          <sc-for list="{{pastEvents}}" as="e" hint-placeholder-count="3">
+            <div style="display:flex;align-items:center;gap:12px;height:30px;border-bottom:1px solid #0F1318;cursor:pointer">
+              <span class="mono" style="width:104px;font-size:10.5px;color:var(--ink-hi)">{{e.id}}</span>
+              <span class="mono" style="width:104px;font-size:10px;color:var(--ink-3)">{{e.date}}</span>
+              <span class="mono" style="width:70px;font-size:10.5px;color:var(--down-hi)">{{e.dd}}</span>
+              <span class="mono" style="width:76px;font-size:10.5px;color:var(--ink-2)">{{e.rec}}</span>
+              <div style="flex-grow:1"></div>
+              <span class="mono" style="font-size:10px;color:var(--ink-3)">{{e.note}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:auto;border-top:1px solid var(--rule);padding:10px 12px;display:flex;gap:8px">
+          <div class="btn pri">Browse event archive</div>
+          <div class="btn">Alert me when an event opens</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 6 · PARTIAL / DEGRADED ══ -->
+    <div class="frame" style="border-color:#4C3E1D">
+      <div class="cap" style="border-bottom-color:#4C3E1D">
+        <span class="b b-warn">PARTIAL</span>
+        <span class="capk">Incomplete universe</span>
+        <span class="capd">Per-symbol failures never fail the page. Excluded symbols are counted, reasoned and reachable.</span>
+      </div>
+      <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0">
+        <div style="display:flex;align-items:center;gap:11px;padding:9px 12px;background:#12100C;border-bottom:1px solid #4C3E1D">
+          <span class="b b-warn">42 EXCLUDED</span>
+          <span class="mono" style="font-size:10.5px;color:var(--ink-2);flex-grow:1">242 of 284 symbols computed. Percentiles are ranked against the computed set only.</span>
+          <span class="mono" style="font-size:10px;color:var(--amber);cursor:pointer">show reasons ▾</span>
+        </div>
+        <sc-for list="{{excluded}}" as="e" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid #0F1318">
+            <span class="mono" style="width:34px;font-size:11px;color:var(--amber);text-align:right">{{e.n}}</span>
+            <span class="mono" style="font-size:10.5px;color:var(--ink-2);width:190px">{{e.k}}</span>
+            <span style="font:400 10px/1.4 var(--f-sans);color:var(--ink-3);flex-grow:1">{{e.d}}</span>
+            <span class="mono" style="font-size:9.5px;color:var(--ink-3)">{{e.syms}}</span>
+          </div>
+        </sc-for>
+        <div style="display:flex;margin-top:6px">
+          <sc-for list="{{loadCols}}" as="c" hint-placeholder-count="7">
+            <div class="th" style="width:{{c.w}}px;justify-content:{{c.j}}">{{c.k}}</div>
+          </sc-for>
+        </div>
+        <sc-for list="{{partialRows}}" as="r" hint-placeholder-count="5">
+          <div class="row">
+            <span class="mono" style="width:26px;font-size:10px;color:var(--ink-3)">{{r.rank}}</span>
+            <span class="mono" style="width:74px;color:{{r.symc}};font-size:11.5px">{{r.sym}}</span>
+            <div style="flex-grow:1"></div>
+            <span class="mono" style="width:78px;text-align:right;color:var(--ink)">{{r.px}}</span>
+            <span class="mono" style="width:62px;text-align:right;color:{{r.c}}">{{r.rec}}</span>
+            <span class="mono" style="width:66px;text-align:right;color:{{r.ac}}">{{r.alpha}}</span>
+            <span class="b {{r.cls}}" style="margin-left:10px">{{r.state}}</span>
+          </div>
+        </sc-for>
+        <div style="margin-top:auto;border-top:1px solid var(--rule);padding:10px 12px;display:flex;gap:8px;align-items:center">
+          <div class="btn">Retry excluded symbols</div>
+          <div class="btn">Download exclusion log</div>
+          <div style="flex-grow:1"></div>
+          <span class="mono" style="font-size:9.5px;color:var(--ink-3)">next full recompute 00:48</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1280}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#C99A3A'
+    return {
+      accent: accent,
+
+      principles: [
+        { k: 'Structure first', c: '#74ADDA', d: 'Chrome, columns and filters paint before any value arrives. Only cells are ever skeletons.' },
+        { k: 'Degrade, never blank', c: '#D2AB4E', d: 'On feed loss the last complete snapshot stays, marked stale with its age.' },
+        { k: 'Name the cause', c: '#DB6660', d: 'Every empty or error state names the constraint and offers the one action that resolves it.' }
+      ],
+
+      loadCols: [
+        { k: '#', w: 30, j: 'flex-start' },
+        { k: 'Symbol', w: 82, j: 'flex-start' },
+        { k: 'Price', w: 130, j: 'flex-end' },
+        { k: 'Recovery', w: 122, j: 'flex-end' },
+        { k: 'Alpha', w: 112, j: 'flex-end' },
+        { k: 'Vol Z', w: 92, j: 'flex-end' },
+        { k: 'EMA State', w: 118, j: 'flex-end' }
+      ],
+      loadRows: [
+        { s: 'sk', w1: 52, w2: 58, w3: 40, w4: 46, w5: 32 },
+        { s: 'sk2', w1: 44, w2: 62, w3: 36, w4: 42, w5: 30 },
+        { s: 'sk', w1: 60, w2: 54, w3: 44, w4: 38, w5: 34 },
+        { s: 'sk2', w1: 40, w2: 66, w3: 38, w4: 48, w5: 28 },
+        { s: 'sk', w1: 56, w2: 50, w3: 42, w4: 40, w5: 33 },
+        { s: 'sk2', w1: 48, w2: 60, w3: 36, w4: 44, w5: 31 },
+        { s: 'sk', w1: 54, w2: 56, w3: 40, w4: 42, w5: 29 }
+      ],
+      loadSteps: [
+        { k: 'klines fetched', c: '#43C892', tc: '#848D9B' },
+        { k: 'event window resolved', c: '#43C892', tc: '#848D9B' },
+        { k: 'recovery metrics 66%', c: '#C99A3A', tc: '#CDD5DF' },
+        { k: 'cross-sectional ranks', c: '#2A323C', tc: '#565E6A' }
+      ],
+
+      activeFilters: ['Sector · AI', 'Recovery > 80%', 'EMA200 rejected', 'Liquidity ≥ $60M'],
+
+      suggest: [
+        { sym: 'ACEUSDT', state: 'LEADER', cls: 'b-leader', why: 'highest alpha in event', v: '+17.4%', c: '#43C892' },
+        { sym: 'TAOUSDT', state: 'LEADER', cls: 'b-leader', why: 'new high, 11.8h to T80', v: '+13.9%', c: '#43C892' },
+        { sym: 'NEIROUSDT', state: 'EMA200_REJ', cls: 'b-broken', why: 'failed at EMA200 twice', v: '−6.8%', c: '#DB6660' },
+        { sym: 'SUIUSDT', state: 'TREND_REC', cls: 'b-trend', why: 'largest liquidity recovering', v: '+9.8%', c: '#43C892' }
+      ],
+
+      staleRows: [
+        { rank: '1', sym: 'ACE', px: '0.3012', rec: '103%', c: '#5FE2B0', alpha: '+17.4%', ac: '#43C892', state: 'LEADER', cls: 'b-leader' },
+        { rank: '2', sym: 'TAO', px: '342.70', rec: '101%', c: '#5FE2B0', alpha: '+13.9%', ac: '#43C892', state: 'LEADER', cls: 'b-leader' },
+        { rank: '3', sym: 'PENDLE', px: '4.6120', rec: '99%', c: '#3EB88C', alpha: '+10.7%', ac: '#43C892', state: 'LEADER', cls: 'b-leader' },
+        { rank: '5', sym: 'SUI', px: '3.4120', rec: '96%', c: '#3EB88C', alpha: '+9.8%', ac: '#43C892', state: 'TREND_REC', cls: 'b-trend' },
+        { rank: '8', sym: 'BONK', px: '0.00002184', rec: '91%', c: '#3EB88C', alpha: '+7.6%', ac: '#43C892', state: 'TREND_REC', cls: 'b-trend' },
+        { rank: '11', sym: 'INJ', px: '21.440', rec: '88%', c: '#3EB88C', alpha: '+6.9%', ac: '#43C892', state: 'TREND_REC', cls: 'b-trend' }
+      ],
+
+      quiet: [
+        { k: '6h max drawdown', v: '4.2%', c: '#CDD5DF', sub: 'threshold 15.0%' },
+        { k: 'Universe', v: '284', c: '#CDD5DF', sub: 'USDT-M perp' },
+        { k: '% > EMA200', v: '71.8%', c: '#43C892', sub: 'healthy tape' },
+        { k: 'Detector', v: 'ARMED', c: '#43C892', sub: 'scanning every 15m' }
+      ],
+      pastEvents: [
+        { id: 'EVT-2608-14C', date: 'Aug 14 · 41h', dd: '−22.4%', rec: '88% median', note: 'fully recovered' },
+        { id: 'EVT-2607-29A', date: 'Jul 29 · 63h', dd: '−31.8%', rec: '54% median', note: 'partial, rolled into trend' },
+        { id: 'EVT-2607-11B', date: 'Jul 11 · 28h', dd: '−17.1%', rec: '96% median', note: 'fully recovered' }
+      ],
+
+      excluded: [
+        { n: '31', k: 'insufficient history', d: 'Fewer than 200 × 15m klines — EMA200 and crash Z cannot be computed', syms: 'newly listed' },
+        { n: '8', k: 'no structural low', d: 'Price never printed a confirmed low inside the event window', syms: 'stablecoin-like' },
+        { n: '3', k: 'kline gap', d: 'Exchange returned a gap > 3 bars; series rejected rather than interpolated', syms: 'ALPACA, DEFI, BTS' }
+      ],
+      partialRows: [
+        { rank: '1', sym: 'ACE', symc: '#F1F4F8', px: '0.3012', rec: '103%', c: '#5FE2B0', alpha: '+17.4%', ac: '#43C892', state: 'LEADER', cls: 'b-leader' },
+        { rank: '2', sym: 'TAO', symc: '#F1F4F8', px: '342.70', rec: '101%', c: '#5FE2B0', alpha: '+13.9%', ac: '#43C892', state: 'LEADER', cls: 'b-leader' },
+        { rank: '—', sym: 'GRASS', symc: '#565E6A', px: '1.2840', rec: '—', c: '#454D58', alpha: '—', ac: '#454D58', state: 'NO DATA', cls: 'b-empty' },
+        { rank: '3', sym: 'PENDLE', symc: '#F1F4F8', px: '4.6120', rec: '99%', c: '#3EB88C', alpha: '+10.7%', ac: '#43C892', state: 'LEADER', cls: 'b-leader' },
+        { rank: '—', sym: 'ALPACA', symc: '#565E6A', px: '0.4218', rec: '—', c: '#454D58', alpha: '—', ac: '#454D58', state: 'KLINE GAP', cls: 'b-empty' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

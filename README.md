@@ -1,0 +1,149 @@
+# Binance Deleveraging Monitor
+
+A Binance USDT-M Futures research terminal for detecting broad altcoin deleveraging events and comparing post-crash recovery and market structure across the perpetual-futures universe.
+
+The application may still use the original product name, **Altcoin Rotation Intelligence**, in parts of the interface. This repository is a research and monitoring system, not a validated trading strategy and not an execution engine.
+
+## What it does
+
+- Detects market-wide stress from cross-sectional drawdown and crash breadth.
+- Measures FOMO high, wick low, confirmed structural low, recovery, milestones, and recovery speed.
+- Tracks EMA20/EMA200 structure, including tests, reclaims, holds, and rejections.
+- Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.
+- Presents Overview, Rotation, Symbol Detail, and Market Map views.
+- Supports historical event replay, point-in-time universe construction, event-equal factor validation, and frozen out-of-sample research.
+
+## Screens / interface
+
+- **Overview** — event state, breadth, distributions, sector structure, and extremes.
+- **Rotation** — sortable cross-sectional recovery and relative-strength scanner.
+- **Symbol Detail** — 15-minute candles, anchors, milestones, EMA structure, and relative paths.
+- **Market Map** — recovery percentile versus relative performance across the universe.
+
+The original interface references are retained as `*.dc.html`, `canvas.json`, and the documents under `handoff/`. No screenshots are fabricated or embedded in this release.
+
+## Architecture
+
+```text
+Binance Futures
+      ↓
+Market Data Cache
+      ↓
+Analysis Engine
+      ↓
+Atomic Snapshot
+      ↓
+Fastify API
+      ↓
+RotationRepository
+      ↓
+React Terminal
+```
+
+```text
+Binance Historical Data
+      ↓
+Research Cache
+      ↓
+Point-in-Time Universe
+      ↓
+Event Replay
+      ↓
+Factor Validation
+      ↓
+Frozen OOS
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the live/research boundary.
+
+## Core concepts
+
+- **Event onset** is a retrospective estimate of when broad deterioration began.
+- **Event detection** is the closed-bar timestamp when configured breadth/stress conditions first became knowable.
+- **Stress peak** preserves independent median, tail, and severe-breadth peaks.
+- **FOMO High** is the highest pre-event high in the configured lookback.
+- **Wick Low** is the lowest post-onset intrabar low; it is descriptive and is not the recovery anchor.
+- **Structural Low** is the lowest post-onset close confirmed by subsequent closes above it.
+- **Recovery** measures progress from the structural low back toward the FOMO high.
+- **EMA200 interaction** distinguishes testing, reclaiming, holding, and rejecting the slow trend level.
+
+## Current research result
+
+**The project is a monitoring and research system, not a validated trading strategy.**
+
+The first pre-registered Frozen V1 OOS test used a Top-100, pre-onset point-in-time universe. The development-sample Recovery Slope 2h hypothesis did not replicate:
+
+```text
+Usable OOS events:         21
+Median event IC:           -0.0824
+Median top-bottom spread:  -1.291%
+Primary result:            FAILED_TO_REPLICATE
+```
+
+The secondary retention/EMA-hold hypothesis also failed. These negative results do not invalidate the terminal's descriptive use for monitoring market state, recovery geometry, and cross-sectional structure; they do mean that the tested predictive Alpha claim is unsupported.
+
+See [docs/RESEARCH.md](docs/RESEARCH.md) and the immutable artifacts under `research/output/oos/frozen-v1/`.
+
+## Installation
+
+Requires a current Node.js release compatible with the lockfile.
+
+```bash
+npm ci
+```
+
+No Binance credentials are required. The backend uses public USD-M Futures endpoints.
+
+## Development
+
+Run the API and web application together:
+
+```bash
+npm run dev
+```
+
+Or separately:
+
+```bash
+npm run dev:web
+npm run dev:api
+```
+
+Copy `.env.example` to `.env` only when local overrides are needed. `.env` files are ignored.
+
+## Verification
+
+```bash
+npm run verify
+```
+
+This runs frontend/backend type checks, lint, deterministic repository tests, model tests, the legacy-versus-feature-matrix research regression, and a production build. It does not download historical data or run the Frozen OOS/sensitivity suites.
+
+## Data source
+
+The live backend uses public Binance USD-M Futures exchange information, ticker, and 15-minute kline data. Historical research can use public Binance historical data archives. This project is not affiliated with or endorsed by Binance.
+
+Local market-data caches, historical contract caches, build output, dependencies, and large raw research rows are excluded from Git. Development reports can be regenerated with the explicit `research:*` commands in `package.json`. The long-running Frozen OOS command is intentionally excluded from `npm run verify`; run it only in a disposable clone or separate output workflow because the checked-in Frozen V1 artifacts are immutable.
+
+## Research
+
+The development period and OOS period are separated by the frozen specification at `research/specs/frozen-v1.json`. Historical universes use only information available before the relevant event anchor. Evaluation begins at `eventDetectedAt`, and event-equal aggregates prevent a single crash with many symbols from masquerading as many independent macro observations.
+
+The repository retains compact Frozen V1 artifacts. Large factor-observation tables, full stress diagnostics, historical candles, and caches remain local-only.
+
+## Limitations
+
+- Sector taxonomy is static, and many symbols remain in `Other`.
+- Historical delisted-contract eligibility is reconstructed from archive-month availability rather than exact intramonth listing timestamps.
+- The system does not execute trades and does not model slippage or execution costs.
+- Open interest, funding, liquidation data, and arbitrage are not implemented in v0.1.0.
+- Recovery-derived factors are descriptive unless independently validated; Frozen V1 did not validate Recovery Slope 2h as Alpha.
+- Research results do not include execution costs unless an artifact explicitly states otherwise.
+
+## Roadmap
+
+- **v0.1** — Research MVP.
+- **v0.2** — Market-structure explanatory data.
+- **v0.3** — Multi-exchange research.
+
+No profitability claim is implied by this roadmap.

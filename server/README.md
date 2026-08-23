@@ -1,0 +1,42 @@
+# Recovery backend notes
+
+The analytical snapshot uses only closed 15-minute Binance USD-M Futures candles. HTTP requests read the current atomic in-memory snapshot and never contact Binance.
+
+Sector metadata is a maintained static map in `config/sectors.ts`; unknown bases are `Other`. Sector relative strength requires at least two aligned computed peers. When fewer exist, `vsSectorPct` is neutral (`0`) and the chart's sector curve is flat at `100`, rather than inventing precision.
+
+`volumeZ` is provisional. It robustly compares the recovery-window mean quote volume with equal-length rolling windows in the cached pre-event history. It returns neutral `0` when fewer than two equal-length baseline windows are available.
+
+The default detector can legitimately report no active event. It emits robust cross-sectional diagnostics on every eligible closed bar and opens an episode only when at least two explicitly configured median/breadth conditions are true with at least 80% universe coverage. Four consecutive inactive bars terminate an episode. `eventDetectedAt` is the first closed-bar `knownAt` when the signal could exist. `eventOnsetAt` is a transparent retrospective breadth-deterioration estimate and is never a trading timestamp. Thin bars may be diagnosed but cannot open an event or redefine a peak.
+
+Median, P10 tail, and severe-breadth stress peaks are preserved independently. The legacy canonical `stressPeakAt` uses the severe-breadth peak; it is not a hidden weighted score. Every diagnostic preserves `barOpenAt`, `barCloseAt`, and `knownAt`.
+
+`EVENT_START_AT` activates the same downstream engine for a known onset. `EVENT_STRESS_PEAK_AT` may also be supplied; when it is absent, the detector derives the peak from the subsequent episode. FOMO high is always searched before the event start, while wick and confirmed structural lows are searched after it.
+
+EMA current state and historical EMA interactions are intentionally separate. A test requires an approach from below into the configured tolerance or a below-to-above cross. A reclaim requires `previous close <= previous EMA200` and `current close > current EMA200`. Rejection is recorded historically after a genuine reclaim followed by the configured consecutive closes below; current rejection is true only while the tail remains below. Current states use this first-match order:
+
+```text
+LEADER           close > FOMO high and close > EMA20 > EMA200
+TREND_RECOVERED  close > EMA20 > EMA200
+HOLDING_EMA200   EMA200 < close <= EMA20 and EMA20 > EMA200
+RECLAIM          close > EMA200 and EMA20 <= EMA200
+EMA200_REJECTED  current tail still satisfies confirmed rejection
+TESTING_EMA200   close is within tolerance below EMA200
+BOUNCE           close > EMA20 and close < EMA200
+BROKEN           otherwise
+```
+
+Research commands are isolated from the live snapshot cache:
+
+```bash
+npm run diagnose:events -- --from 2026-07-01 --to 2026-08-01 --format csv
+npm run validate:factors -- --event-start 2026-07-15T00:00:00Z --evaluation-hours 2,4,6,12,24 --forward-hours 6,12,24,48
+npm run research:download -- --from=2026-02-24 --to=2026-08-23
+npm run research:events -- --from=2026-02-24 --to=2026-08-23 --universe=100
+npm run research:validate -- --from=2026-02-24 --to=2026-08-23 --universe=100
+```
+
+Paginated 15-minute history is incrementally stored in `.cache/research/binance/15m`; reproducible reports are written to `research/output`. Validation slices on `candle.closeTime <= evaluationAt`, so future lows, milestones, EMA interactions, ranks, and recovery maxima cannot leak into an earlier snapshot.
+
+Multi-event research ranks the point-in-time universe using the median of seven pre-onset daily quote-volume totals. Listing history, continuous EMA/FOMO warm-up, and liquidity must all exist before onset. Evaluation horizons begin at `eventDetectedAt`, events receive equal aggregate weight, and a 24-hour research cooldown prevents one selloff from being counted repeatedly. `HISTORICAL_BREADTH` is a research-only, fixed profile (`median=-8`, breadth10=25, breadth15=8, breadth20=4, minimumConditions=2`) that also requires median or breadth10 to qualify, preventing nested tail breadth conditions from opening a tail-only event. It does not change live detection. Use `--stress-profile=PHASE2_LIVE` for sensitivity checks.
+
+Research outputs distinguish MAE from true drawdown: `forwardMAEPct` is the worst return from evaluation price, while `forwardMaxDrawdownPct` is the worst peak-to-trough decline along the forward closed-price path. EMA reports expose separately named hit rates versus the universe median, BTC, ETH, and sector.

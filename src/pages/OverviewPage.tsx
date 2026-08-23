@@ -1,0 +1,550 @@
+/**
+ * Overview — universe level. Answers "which market are we in, and how broad
+ * is the recovery" before any symbol is named.
+ */
+
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AppShell } from '@/components/shell/AppShell'
+import {
+  Badge,
+  ErrorBanner,
+  Label,
+  Panel,
+  PanelHeader,
+  MiniBar,
+  SkeletonRow,
+  StatCell,
+  StaleRibbon,
+} from '@/components/primitives'
+import { BreadthTimeline, DistributionHistogram } from '@/components/charts/Statistical'
+import { useActiveEvent, useOverview, useWatchlist } from '@/data/hooks'
+import { useClock } from '@/data/repository'
+import {
+  INK,
+  REGIME_ORDER,
+  emaClass,
+  emaShort,
+  recoveryColor,
+  regimeClass,
+  regimeInk,
+  regimeLabel,
+} from '@/design/state'
+import {
+  DASH,
+  deltaPp,
+  duration,
+  pct,
+  signedPct,
+  utcDate,
+  utcStamp,
+  utcTime,
+} from '@/design/format'
+import type { BreadthMetric, MarketEvent, RecoveryAsset, SectorAggregate } from '@contracts/types'
+
+/* ── event header ──────────────────────────────────────────────────── */
+
+function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
+  return (
+    <div className="flex h-[108px] shrink-0 border-b border-rule-2 bg-panel">
+      <div className="flex w-[520px] shrink-0 flex-col justify-center gap-2 px-[18px] py-[13px]">
+        <div className="flex items-center gap-[10px]">
+          <Label>Market Event</Label>
+          <span className="n text-[9.5px] text-ink-3">
+            {event.id} · {event.interval} · USDT-M PERP
+          </span>
+        </div>
+        <div className="font-sans text-[21px] leading-none font-semibold tracking-[0.03em] text-ink-hi">
+          ALTCOIN DELEVERAGING EVENT
+        </div>
+        <div className="flex items-center gap-[11px]">
+          <Badge
+            variant={regimeClass(event.regime)}
+            style={{ fontSize: 11, padding: '5px 9px', letterSpacing: '0.14em', fontWeight: 600 }}
+          >
+            {regimeLabel(event.regime)}
+          </Badge>
+          <span className="n text-[10.5px] text-ink-2">
+            regime since {utcStamp(event.regimeSince)} UTC · {duration(now - event.regimeSince)}
+          </span>
+          <span className="n text-[10.5px] text-ink-3">
+            phase {REGIME_ORDER.indexOf(event.regime) + 1} / {REGIME_ORDER.length}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-1 items-stretch">
+        <StatCell label="Started" value={utcDate(event.startedAt)} sub={`${utcTime(event.startedAt)} UTC`} />
+        <StatCell label="Universe" value={event.universeSize} sub="USDT-M perp" />
+        <StatCell
+          label="Median Drawdown"
+          value={signedPct(event.medianDrawdownPct)}
+          sub="peak to structural low"
+          color={INK.down}
+        />
+        <StatCell
+          label="Severe Crash"
+          value={event.severeCrashCount}
+          sub={`${((event.severeCrashCount / event.universeSize) * 100).toFixed(1)}% of universe`}
+        />
+        <StatCell
+          label="Median Recovery"
+          value={pct(event.medianRecoveryPct, 1)}
+          sub={`IQR ${(event.recoveryP75Pct - event.recoveryP25Pct).toFixed(1)}pp`}
+        />
+        <StatCell
+          label="New Highs"
+          value={event.newHighCount}
+          sub="FOMO high broken"
+          color={INK.up}
+        />
+      </div>
+    </div>
+  )
+}
+
+/* ── regime track ──────────────────────────────────────────────────── */
+
+function RegimeTrack({ event, now }: { event: MarketEvent; now: number }) {
+  const byRegime = useMemo(
+    () => new Map(event.phases.map((p) => [p.regime, p])),
+    [event.phases],
+  )
+  return (
+    <div className="flex h-[62px] shrink-0 border-b border-rule-2 bg-panel-2">
+      <div className="flex w-24 shrink-0 items-center border-r border-rule px-[14px]">
+        <Label className="leading-[1.4]">
+          Regime
+          <br />
+          Path
+        </Label>
+      </div>
+      {REGIME_ORDER.map((regime) => {
+        const phase = byRegime.get(regime)
+        const active = event.regime === regime && phase?.endedAt === null
+        const [bar, fg] = regimeInk(regime, active)
+        const note = !phase
+          ? 'not triggered'
+          : phase.endedAt === null
+            ? `current · ${duration(now - phase.startedAt)}`
+            : duration(phase.endedAt - phase.startedAt)
+        return (
+          <div
+            key={regime}
+            className="relative flex flex-1 flex-col justify-center gap-[6px] border-r border-rule px-3"
+          >
+            <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: bar }} />
+            <div className="flex items-center gap-[6px]">
+              <span
+                className="n text-[10px] leading-none font-semibold tracking-[0.1em]"
+                style={{ color: fg }}
+              >
+                {regimeLabel(regime)}
+              </span>
+              {active ? (
+                <span className="block h-1 w-1 rounded-full" style={{ background: fg }} />
+              ) : null}
+            </div>
+            <span className="n text-[9.5px] text-ink-3">
+              {phase ? utcStamp(phase.startedAt) : DASH}
+            </span>
+            <span className="n text-[9.5px] text-ink-3">{note}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ── breadth ───────────────────────────────────────────────────────── */
+
+const BREADTH_INK: Record<BreadthMetric['key'], string> = {
+  ABOVE_EMA200: INK.blue,
+  ABOVE_EMA20: INK.ema20,
+  RECOVERY_GT_50: INK.up,
+  RECOVERY_GT_80: '#2E9E77',
+  NEW_HIGH: '#5FE2B0',
+  BELOW_CRASH_MIDPOINT: INK.orange,
+}
+
+function BreadthPanel({ metrics }: { metrics: BreadthMetric[] }) {
+  return (
+    <Panel
+      title="Market Breadth"
+      note={`${metrics[0]?.universeSize ?? 0} symbols · Δ vs 1h`}
+      className="w-[604px] shrink-0 border-r border-rule-2"
+    >
+      <div className="flex flex-col px-3 py-[10px]">
+        {metrics.map((b) => {
+          // A falling "below crash midpoint" is an improvement, so its delta
+          // is coloured by meaning, not by sign.
+          const good = b.inverted ? b.delta1hPp < 0 : b.delta1hPp > 0
+          return (
+            <div
+              key={b.key}
+              className="flex h-[34px] items-center gap-3 border-b border-[#10141A]"
+            >
+              <span className="w-[158px] font-sans text-[11px] leading-none text-ink">
+                {b.label}
+              </span>
+              <span className="n w-[52px] text-right text-[13px] text-ink-hi">
+                {pct(b.pct, 1)}
+              </span>
+              <MiniBar
+                width={228}
+                height={10}
+                value={b.pct}
+                color={BREADTH_INK[b.key] ?? INK.dim}
+                midpoint
+              />
+              <span className="n w-[52px] text-right text-[10.5px] text-ink-3">
+                {b.count} / {b.universeSize}
+              </span>
+              <span
+                className="n w-12 text-right text-[10.5px]"
+                style={{ color: good ? INK.up : INK.down }}
+              >
+                {deltaPp(b.delta1hPp)}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </Panel>
+  )
+}
+
+/* ── sector matrix ─────────────────────────────────────────────────── */
+
+const SECTOR_TREND: Record<SectorAggregate['trend'], { label: string; cls: string }> = {
+  ROTATING_IN: { label: 'ROTATING IN', cls: 'b-leader' },
+  IN_LINE: { label: 'IN LINE', cls: 'b-mild' },
+  LAGGING: { label: 'LAGGING', cls: 'b-rejected' },
+  ROTATING_OUT: { label: 'ROTATING OUT', cls: 'b-broken' },
+}
+
+function SectorMatrix({ sectors }: { sectors: SectorAggregate[] }) {
+  return (
+    <Panel
+      title="Sector Recovery Matrix"
+      note="median recovery · breadth · sector alpha"
+      className="w-[904px] shrink-0 border-r border-rule-2"
+    >
+      <div className="flex px-[14px] pt-[6px]">
+        <Label className="w-24">Sector</Label>
+        <Label className="w-10 text-right">N</Label>
+        <Label className="w-[250px] pr-2 text-right">Median Recovery</Label>
+        <Label className="w-[210px] pr-2 text-right">% &gt; EMA200</Label>
+        <Label className="w-[74px] text-right">Alpha</Label>
+        <Label className="w-[88px] text-right">Leaders</Label>
+        <Label className="flex-1 text-right">Trend</Label>
+      </div>
+      {sectors.map((s) => {
+        const trend = SECTOR_TREND[s.trend]
+        return (
+          <div
+            key={s.sector}
+            className="flex h-[26px] items-center border-t border-[#10141A] px-[14px]"
+          >
+            <span className="w-24 font-sans text-[11px] leading-none font-medium text-ink-hi">
+              {s.sector}
+            </span>
+            <span className="n w-10 text-right text-[10.5px] text-ink-3">{s.count}</span>
+            <div className="flex w-[250px] items-center justify-end gap-2 pr-2">
+              <MiniBar
+                width={150}
+                value={s.medianRecoveryPct}
+                color={recoveryColor(s.medianRecoveryPct)}
+              />
+              <span className="n w-11 text-right text-[11px] text-ink">
+                {pct(s.medianRecoveryPct, 1)}
+              </span>
+            </div>
+            <div className="flex w-[210px] items-center justify-end gap-2 pr-2">
+              <MiniBar width={110} value={s.aboveEma200Pct} color={INK.blue} />
+              <span className="n w-11 text-right text-[11px] text-ink-2">
+                {pct(s.aboveEma200Pct, 1)}
+              </span>
+            </div>
+            <span
+              className="n w-[74px] text-right text-[11px]"
+              style={{ color: s.medianAlphaPct > 0 ? INK.up : INK.down }}
+            >
+              {signedPct(s.medianAlphaPct)}
+            </span>
+            <span className="n w-[88px] text-right text-[10.5px] text-ink-2">
+              {s.leaderCount} / {s.count}
+            </span>
+            <span className="flex-1 text-right">
+              <Badge variant={trend.cls}>{trend.label}</Badge>
+            </span>
+          </div>
+        )
+      })}
+    </Panel>
+  )
+}
+
+/* ── rotation extremes ─────────────────────────────────────────────── */
+
+function ExtremeList({
+  title,
+  ink,
+  rows,
+  onOpen,
+}: {
+  title: string
+  ink: string
+  rows: RecoveryAsset[]
+  onOpen: (symbol: string) => void
+}) {
+  return (
+    <div className="flex w-1/2 flex-col border-r border-rule last:border-r-0">
+      <div className="flex items-center gap-[7px] px-3 pt-[9px] pb-[6px]">
+        <span className="block h-[10px] w-[2px]" style={{ background: ink }} />
+        <Label style={{ color: ink }}>{title}</Label>
+      </div>
+      {rows.map((a) => (
+        <button
+          key={a.symbol}
+          type="button"
+          onClick={() => onOpen(a.symbol)}
+          className="flex h-[30px] items-center gap-2 border-t border-[#10141A] px-3 text-left hover:bg-[#11161C]"
+        >
+          <span className="n w-4 text-[9.5px] text-ink-3">{a.rotationRank}</span>
+          <span className="n w-[62px] text-[11.5px] font-medium text-ink-hi">{a.symbol}</span>
+          <span
+            className="n w-[52px] text-right text-[11px]"
+            style={{ color: a.relative.deleveragingAlphaPct > 0 ? INK.up : INK.down }}
+          >
+            {signedPct(a.relative.deleveragingAlphaPct)}
+          </span>
+          <span className="n w-[46px] text-right text-[11px] text-ink-2">
+            {pct(a.recovery.recoveryPct)}
+          </span>
+          <span className="ml-auto">
+            <Badge variant={emaClass(a.trend.state)}>{emaShort(a.trend.state)}</Badge>
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ── page ──────────────────────────────────────────────────────────── */
+
+export default function OverviewPage() {
+  const navigate = useNavigate()
+  const { data: event, snapshot: eventSnap, loading: eventLoading } = useActiveEvent()
+  const { data, snapshot, loading, error } = useOverview(event?.id)
+  const { symbols: watchlist } = useWatchlist()
+  const clock = useClock(eventSnap?.computedAt ?? null)
+  const now = clock ?? eventSnap?.computedAt ?? 0
+
+  const openSymbol = (symbol: string) => navigate(`/symbol/${symbol}`)
+
+  return (
+    <AppShell
+      module="Overview"
+      watchCount={watchlist.length}
+      status={[
+        { key: 'Event', value: event?.id ?? DASH },
+        { key: 'Interval', value: event?.interval ?? DASH },
+        { key: 'Universe', value: event ? `${event.universeSize} USDT-M perp` : DASH },
+        { key: 'Last calc', value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : DASH },
+      ]}
+      keys={[
+        { key: 'R', action: 'Rotation' },
+        { key: 'M', action: 'Market Map' },
+        { key: '/', action: 'Search symbol' },
+        { key: 'W', action: 'Watchlist' },
+      ]}
+    >
+      {error && !data ? (
+        <ErrorBanner title="Overview could not be computed" detail={error.message} />
+      ) : null}
+      {snapshot?.stale ? <StaleRibbon since={`${utcTime(snapshot.computedAt)} UTC`} /> : null}
+
+      {eventLoading || loading || !event || !data ? (
+        <OverviewSkeleton />
+      ) : (
+        <>
+          <EventHeader event={event} now={now} />
+          <RegimeTrack event={event} now={now} />
+
+          <div className="flex h-[300px] shrink-0 border-b border-rule-2">
+            <BreadthPanel metrics={data.breadth.metrics} />
+            <Panel
+              title="Recovery Distribution"
+              note={`median ${pct(data.recoveryDistribution.median, 1)}`}
+              className="min-w-[420px] flex-1 border-r border-rule-2"
+            >
+              <div className="flex-1 px-[14px] pt-[6px]">
+                <DistributionHistogram
+                  distribution={data.recoveryDistribution}
+                  kind="recovery"
+                  medianLabel={`MEDIAN ${pct(data.recoveryDistribution.median, 1)}`}
+                />
+              </div>
+              <div className="flex gap-[14px] px-[14px] pb-[10px]">
+                <span className="n text-[9.5px] text-ink-3">
+                  P25 {pct(data.recoveryDistribution.p25, 1)}
+                </span>
+                <span className="n text-[9.5px] text-ink-3">
+                  P75 {pct(data.recoveryDistribution.p75, 1)}
+                </span>
+                <span className="n text-[9.5px]" style={{ color: INK.amber }}>
+                  IQR {(data.recoveryDistribution.p75 - data.recoveryDistribution.p25).toFixed(1)}pp
+                  — wide
+                </span>
+              </div>
+            </Panel>
+            <Panel
+              title="Crash Severity Distribution"
+              note={`median ${signedPct(data.crashDistribution.median)}`}
+              className="min-w-[420px] flex-1"
+            >
+              <div className="flex-1 px-[14px] pt-[6px]">
+                <DistributionHistogram
+                  distribution={data.crashDistribution}
+                  kind="crash"
+                  medianLabel={`MEDIAN ${signedPct(data.crashDistribution.median)}`}
+                />
+              </div>
+              <div className="flex gap-[14px] px-[14px] pb-[10px]">
+                <span className="n text-[9.5px] text-ink-3">
+                  Severe+ {event.severeCrashCount} sym (
+                  {((event.severeCrashCount / event.universeSize) * 100).toFixed(1)}%)
+                </span>
+                <span className="n text-[9.5px] text-ink-3">
+                  Worst {signedPct(Math.min(...data.bottomAlpha.map((a) => a.crash.drawdownPct)))}
+                </span>
+              </div>
+            </Panel>
+          </div>
+
+          <div className="flex h-[300px] shrink-0 border-b border-rule-2">
+            <Panel
+              className="w-[754px] shrink-0 border-r border-rule-2"
+              title="Breadth Timeline · 48h"
+              right={
+                <div className="flex gap-[14px]">
+                  {[
+                    { k: '> EMA20', c: INK.ema20 },
+                    { k: '> EMA200', c: INK.ema200 },
+                    { k: 'Recovery > 50%', c: INK.up },
+                  ].map((l) => (
+                    <div key={l.k} className="flex items-center gap-[6px]">
+                      <span className="block h-[2px] w-3" style={{ background: l.c }} />
+                      <span className="n text-[9.5px] text-ink-2">{l.k}</span>
+                    </div>
+                  ))}
+                </div>
+              }
+            >
+              <div className="flex-1 px-2 py-2">
+                <BreadthTimeline points={data.breadth.timeline} phases={event.phases} />
+              </div>
+            </Panel>
+            <Panel
+              title="Rotation Extremes"
+              note="ranked by deleveraging alpha"
+              className="min-w-0 flex-1"
+            >
+              <div className="flex min-h-0 flex-1">
+                <ExtremeList
+                  title="Absorbing Bid"
+                  ink={INK.up}
+                  rows={data.topAlpha}
+                  onOpen={openSymbol}
+                />
+                <ExtremeList
+                  title="Losing Bid"
+                  ink={INK.down}
+                  rows={data.bottomAlpha}
+                  onOpen={openSymbol}
+                />
+              </div>
+            </Panel>
+          </div>
+
+          <div className="flex min-h-0 flex-1">
+            <SectorMatrix sectors={data.sectors} />
+            <Panel
+              title="Event Phase Log"
+              note={`${event.phases.length} transitions`}
+              className="min-w-0 flex-1"
+            >
+              <div className="min-h-0 flex-1 overflow-auto">
+                {[...event.phases].reverse().map((p) => {
+                  const [, ink] = regimeInk(p.regime, true)
+                  return (
+                    <div
+                      key={p.regime + p.startedAt}
+                      className="flex gap-[10px] border-b border-[#10141A] px-[14px] py-[7px]"
+                    >
+                      <span className="n w-[84px] shrink-0 text-[9.5px] text-ink-3">
+                        {utcStamp(p.startedAt)}
+                      </span>
+                      <span className="block w-[3px] shrink-0" style={{ background: ink }} />
+                      <div className="min-w-0">
+                        <div
+                          className="n text-[10.5px] leading-[1.2] font-medium tracking-[0.06em]"
+                          style={{ color: ink }}
+                        >
+                          {p.headline}
+                        </div>
+                        <div className="mt-[3px] font-sans text-[10.5px] leading-[1.45] text-ink-2">
+                          {p.detail}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </Panel>
+          </div>
+        </>
+      )}
+    </AppShell>
+  )
+}
+
+function OverviewSkeleton() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-[108px] shrink-0 items-center gap-6 border-b border-rule-2 bg-panel px-[18px]">
+        <div className="sk h-[21px] w-[300px]" />
+        <div className="ml-auto flex gap-8">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <div className="sk h-[8px] w-[64px]" />
+              <div className="sk2 h-[18px] w-[52px]" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="h-[62px] shrink-0 border-b border-rule-2 bg-panel-2" />
+      <div className="flex h-[300px] shrink-0 border-b border-rule-2">
+        <div className="w-[604px] border-r border-rule-2 bg-panel">
+          <PanelHeader title="Market Breadth" />
+          <div className="px-3 py-[10px]">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <SkeletonRow key={i} widths={[150, 44, 220, 40]} alt={i % 2 === 1} />
+            ))}
+          </div>
+        </div>
+        <div className="flex-1 border-r border-rule-2 bg-panel">
+          <PanelHeader title="Recovery Distribution" />
+        </div>
+        <div className="flex-1 bg-panel">
+          <PanelHeader title="Crash Severity Distribution" />
+        </div>
+      </div>
+      <div className="flex flex-1 items-center justify-center">
+        <span className="n text-[10.5px] text-ink-3">
+          Computing recovery metrics from 15m klines…
+        </span>
+      </div>
+    </div>
+  )
+}

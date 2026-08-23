@@ -1,0 +1,147 @@
+import type {
+  MarketEvent, OverviewSnapshot, RecoveryAsset, SymbolDetail, UniverseCoverage,
+} from '../../handoff/types.ts'
+import type { RecoveryModelConfig } from '../config/model.ts'
+import { analyzeRecoveryUniverse, NoActiveEventError } from '../domain/analysis.ts'
+import { buildEvent, buildMarketMap, buildOverview } from '../domain/aggregates.ts'
+import { median } from '../domain/statistics.ts'
+import { MarketDataCache } from './marketDataCache.ts'
+
+export interface CurrentModelSnapshot {
+  event: MarketEvent
+  assets: RecoveryAsset[]
+  overview: OverviewSnapshot
+  marketMap: ReturnType<typeof buildMarketMap>
+  details: Map<string, SymbolDetail>
+  coverage: UniverseCoverage
+  computedAt: number
+  diagnostics: {
+    discovered: number
+    requested: number
+    computed: number
+    excluded: number
+    requestCount: number
+    durationMs: number
+    detectorMedianDrawdownPct: number
+    eventStartDiagnostic: import('../domain/eventDetector.ts').MarketStressDiagnostic
+    stressPeakDiagnostic: import('../domain/eventDetector.ts').MarketStressDiagnostic
+    manualEvent: boolean
+  }
+}
+
+export class ModelNotReadyError extends Error {
+  code = 'MODEL_NOT_READY'
+  constructor() { super('The first Binance model snapshot is still being built.') }
+}
+
+export class SnapshotService {
+  private current: CurrentModelSnapshot | null = null
+  private initialized = false
+  private building = false
+  private lastError: string | null = null
+  private noEventCandidate: { at: number; medianDrawdownPct: number } | null = null
+  private modelTimer: NodeJS.Timeout | null = null
+  private tickerTimer: NodeJS.Timeout | null = null
+
+  constructor(private readonly cache: MarketDataCache, private readonly config: RecoveryModelConfig) {}
+
+  async start(): Promise<void> {
+    try {
+      await this.cache.initialize()
+      await this.rebuild()
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error)
+      console.error(`[snapshot] startup failed: ${this.lastError}`)
+    } finally {
+      this.initialized = true
+      this.scheduleModelRefresh()
+      this.tickerTimer = setInterval(() => void this.cache.refreshTickers().catch((error: unknown) => {
+        this.lastError = error instanceof Error ? error.message : String(error)
+      }), this.config.tickerRefreshMs)
+    }
+  }
+
+  stop(): void {
+    if (this.modelTimer) clearTimeout(this.modelTimer)
+    if (this.tickerTimer) clearInterval(this.tickerTimer)
+  }
+
+  private scheduleModelRefresh(): void {
+    const now = Date.now()
+    const nextBoundary = Math.floor(now / this.config.intervalMs) * this.config.intervalMs + this.config.intervalMs
+    this.modelTimer = setTimeout(async () => {
+      try {
+        await this.cache.refreshIncremental()
+        await this.rebuild()
+      } catch (error) {
+        this.lastError = error instanceof Error ? error.message : String(error)
+        console.error(`[snapshot] refresh failed: ${this.lastError}`)
+      } finally {
+        this.scheduleModelRefresh()
+      }
+    }, nextBoundary - now + this.config.refreshDelayMs)
+  }
+
+  async rebuild(): Promise<CurrentModelSnapshot | null> {
+    if (this.building) return this.current
+    this.building = true
+    const started = Date.now()
+    try {
+      const cached = this.cache.snapshot()
+      const analysis = analyzeRecoveryUniverse({ ranking: cached.ranking, candles: cached.candles, tickers: cached.tickers, failures: cached.failures }, this.config)
+      const event = buildEvent(analysis.eventStart, analysis.stressPeakAt, analysis.assets, analysis.details, this.config, analysis.eventDetectedAt)
+      const computedAt = Math.max(...analysis.assets.map((asset) => asset.updatedAt), Date.now())
+      const next: CurrentModelSnapshot = {
+        event, assets: analysis.assets, overview: buildOverview(event, analysis.assets, analysis.details),
+        marketMap: buildMarketMap(analysis.assets), details: analysis.details, coverage: analysis.coverage, computedAt,
+        diagnostics: {
+          discovered: cached.ranking.length, requested: analysis.coverage.requested, computed: analysis.coverage.computed,
+          excluded: analysis.coverage.requested - analysis.coverage.computed, requestCount: cached.requestCount,
+          durationMs: Date.now() - started, detectorMedianDrawdownPct: analysis.detectedMedianDrawdownPct, manualEvent: analysis.manualEvent,
+          eventStartDiagnostic: analysis.eventStartDiagnostic, stressPeakDiagnostic: analysis.stressPeakDiagnostic,
+        },
+      }
+      this.current = next
+      this.lastError = null
+      this.noEventCandidate = null
+      console.log('[snapshot]', JSON.stringify({
+        event: event.id, requestedSymbols: next.diagnostics.requested, computedSymbols: next.diagnostics.computed,
+        excludedSymbols: next.diagnostics.excluded, modelDurationMs: next.diagnostics.durationMs,
+        binanceRequests: next.diagnostics.requestCount, snapshotTimestamp: next.computedAt,
+        medianDrawdown: event.medianDrawdownPct, medianRecovery: median(next.assets.map((asset) => asset.recovery.recoveryPct)),
+      }))
+      return next
+    } catch (error) {
+      if (error instanceof NoActiveEventError) {
+        this.current = null
+        this.lastError = null
+        this.noEventCandidate = error.worstCandidate
+        return null
+      }
+      throw error
+    } finally {
+      this.building = false
+    }
+  }
+
+  isInitialized(): boolean { return this.initialized }
+  getActiveEvent(): MarketEvent | null { return this.current?.event.status === 'ACTIVE' ? this.current.event : null }
+  getSnapshot(): CurrentModelSnapshot {
+    if (!this.initialized || !this.current) throw new ModelNotReadyError()
+    return this.current
+  }
+  status() {
+    const cache = this.cache.snapshot()
+    return {
+      ok: this.initialized && this.lastError === null,
+      ready: this.initialized,
+      modelReady: this.current !== null,
+      building: this.building,
+      lastError: this.lastError,
+      computedAt: this.current?.computedAt ?? null,
+      diagnostics: this.current?.diagnostics ?? null,
+      universe: { discovered: cache.ranking.length, loaded: cache.candles.size, failed: cache.failures.size, requests: cache.requestCount },
+      noEventCandidate: this.noEventCandidate,
+    }
+  }
+}

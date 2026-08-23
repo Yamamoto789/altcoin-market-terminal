@@ -1,0 +1,584 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .p{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .ph{display:flex;align-items:baseline;justify-content:space-between;height:30px;padding:0 12px;border-bottom:1px solid var(--rule-2);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2);align-self:center}
+    .pn{font:400 9.5px/1 var(--f-mono);color:var(--ink-3);align-self:center}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-strong{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-recovering{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-crash{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-weak{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-severe{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-cap{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-extreme{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-fomo{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .b-delev{color:#DB6660;border-color:#4C2724;background:#1D0E0D}
+    .b-early{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-broad{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rot{color:#43C892;border-color:#1B4938;background:#0A1C17}
+    .b-risk{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .sw{display:flex;align-items:center;gap:10px;height:30px;padding:0 12px;border-bottom:1px solid #0F1318}
+    .swb{width:26px;height:16px;border:1px solid #1E252E;flex-shrink:0}
+    .swk{font:400 10.5px/1 var(--f-mono);color:var(--ink-hi);width:82px}
+    .swh{font:400 10px/1 var(--f-mono);color:var(--ink-3);width:64px}
+    .swd{font:400 10px/1.3 var(--f-sans);color:var(--ink-2);flex-grow:1;text-align:right}
+    .sv{display:flex;align-items:baseline;gap:12px;padding:9px 12px;border-bottom:1px solid #0F1318}
+    .svk{font:400 9.5px/1.3 var(--f-mono);color:var(--ink-3);width:96px;flex-shrink:0}
+    .svd{font:400 9.5px/1.45 var(--f-sans);color:var(--ink-2);flex-grow:1;text-align:right}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1440px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden">
+
+  <div style="height:78px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 24px;gap:16px">
+    <svg width="21" height="21" viewBox="0 0 21 21" fill="none">
+      <rect x="0.5" y="0.5" width="20" height="20" stroke="{{accent}}"></rect>
+      <path d="M4 15.5 L7.5 10.5 L11 12.5 L17 5" stroke="{{accent}}" stroke-width="1.3" stroke-linecap="square"></path>
+    </svg>
+    <div>
+      <div style="font:600 14px/1 var(--f-sans);letter-spacing:.16em;color:var(--ink-hi)">DESIGN SYSTEM</div>
+      <div style="font:400 10.5px/1.3 var(--f-sans);color:var(--ink-3);margin-top:6px">Altcoin Rotation Intelligence · terminal density, semantic colour, no decoration that does not carry data.</div>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;gap:26px">
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="4">
+        <div style="max-width:230px">
+          <div class="lbl">{{r.k}}</div>
+          <div style="font:400 10px/1.45 var(--f-sans);color:var(--ink-3);margin-top:5px">{{r.d}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;padding:18px 24px;display:flex;flex-direction:column;gap:14px;min-height:0">
+
+    <!-- ROW 1 · colour -->
+    <div style="height:294px;flex-shrink:0;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:14px">
+      <div class="p">
+        <div class="ph"><span class="pt">Surfaces &amp; Rules</span><span class="pn">near-black, cool</span></div>
+        <sc-for list="{{surfaces}}" as="s" hint-placeholder-count="7">
+          <div class="sw">
+            <span class="swb" style="background:{{s.c}}"></span>
+            <span class="swk">{{s.k}}</span>
+            <span class="swh">{{s.c}}</span>
+            <span class="swd">{{s.d}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div class="p">
+        <div class="ph"><span class="pt">Ink Scale</span><span class="pn">five steps, no more</span></div>
+        <sc-for list="{{inks}}" as="s" hint-placeholder-count="5">
+          <div class="sw">
+            <span class="swb" style="background:{{s.c}}"></span>
+            <span class="swk">{{s.k}}</span>
+            <span class="swh">{{s.c}}</span>
+            <span class="swd">{{s.d}}</span>
+          </div>
+        </sc-for>
+        <div style="padding:11px 12px;border-top:1px solid var(--rule)">
+          <div class="lbl" style="margin-bottom:8px">Contrast pairing</div>
+          <div style="display:flex;gap:8px;align-items:baseline">
+            <span class="n" style="font-size:17px;color:var(--ink-hi)">103%</span>
+            <span style="font:400 10px/1 var(--f-sans);color:var(--ink-2)">value</span>
+            <span class="lbl" style="margin-left:8px">RECOVERY</span>
+          </div>
+          <div style="font:400 10px/1.5 var(--f-sans);color:var(--ink-3);margin-top:8px">A value never shares its ink step with its own label — the eye separates them by weight and colour before it reads either.</div>
+        </div>
+      </div>
+      <div class="p">
+        <div class="ph"><span class="pt">Semantic &amp; Directional</span><span class="pn">muted, never neon</span></div>
+        <sc-for list="{{semantic}}" as="s" hint-placeholder-count="7">
+          <div class="sw">
+            <span class="swb" style="background:{{s.c}}"></span>
+            <span class="swk">{{s.k}}</span>
+            <span class="swh">{{s.c}}</span>
+            <span class="swd">{{s.d}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- ROW 2 · type + numerics + chart -->
+    <div style="height:322px;flex-shrink:0;display:flex;gap:14px">
+      <div class="p" style="width:560px;flex-shrink:0">
+        <div class="ph"><span class="pt">Typography</span><span class="pn">IBM Plex Sans · IBM Plex Mono</span></div>
+        <div style="padding:10px 12px;display:flex;gap:14px;border-bottom:1px solid var(--rule)">
+          <div style="flex-grow:1">
+            <div class="lbl">Sans — labels, prose, navigation</div>
+            <div style="font:400 15px/1.2 var(--f-sans);color:var(--ink);margin-top:7px">Deleveraging alpha</div>
+          </div>
+          <div style="flex-grow:1">
+            <div class="lbl">Mono — every number, ticker, state</div>
+            <div class="n" style="font-size:15px;line-height:1.2;color:var(--ink);margin-top:7px">ACEUSDT +17.4%</div>
+          </div>
+        </div>
+        <sc-for list="{{typeScale}}" as="t" hint-placeholder-count="8">
+          <div style="display:flex;align-items:baseline;gap:12px;padding:6px 12px;border-bottom:1px solid #0F1318">
+            <span style="width:96px;flex-shrink:0;font:500 8.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)">{{t.k}}</span>
+            <span style="{{t.style}}">{{t.sample}}</span>
+            <div style="flex-grow:1"></div>
+            <span class="n" style="font-size:9px;color:var(--ink-3);white-space:nowrap">{{t.spec}}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div class="p" style="width:474px;flex-shrink:0">
+        <div class="ph"><span class="pt">Numeric &amp; Density Rules</span><span class="pn">non-negotiable</span></div>
+        <div style="overflow:hidden">
+          <sc-for list="{{numRules}}" as="r" hint-placeholder-count="8">
+            <div class="sv">
+              <span class="svk">{{r.k}}</span>
+              <span class="svd">{{r.d}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:auto;border-top:1px solid var(--rule);padding:10px 12px;display:flex;gap:18px">
+          <sc-for list="{{density}}" as="d" hint-placeholder-count="4">
+            <div>
+              <div class="lbl" style="font-size:8px">{{d.k}}</div>
+              <div class="n" style="font-size:12px;color:var(--ink-hi);margin-top:5px">{{d.v}}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div class="p" style="flex-grow:1">
+        <div class="ph"><span class="pt">Chart Conventions</span><span class="pn">15m · purple EMA20 · white EMA200</span></div>
+        <div style="padding:10px 12px">
+          <svg width="536" height="150" style="display:block">
+            <rect x="0" y="0" width="536" height="150" fill="#0D1116"></rect>
+            <sc-for list="{{demoLevels}}" as="l" hint-placeholder-count="6">
+              <g>
+                <line x1="0" y1="{{l.y}}" x2="466" y2="{{l.y}}" stroke="{{l.c}}" stroke-dasharray="{{l.dash}}" opacity="0.85"></line>
+                <text x="472" y="{{l.ty}}" fill="{{l.c}}" font-family="IBM Plex Mono,monospace" font-size="8.5">{{l.k}}</text>
+              </g>
+            </sc-for>
+            <path d="{{demo.wickDn}}" stroke="#8E4640" fill="none"></path>
+            <path d="{{demo.wickUp}}" stroke="#2A7C5E" fill="none"></path>
+            <path d="{{demo.bodyDn}}" fill="#B84F49"></path>
+            <path d="{{demo.bodyUp}}" fill="#2E9E77"></path>
+            <path d="{{demo.ema200}}" fill="none" stroke="#E4EAF2" stroke-width="1.4"></path>
+            <path d="{{demo.ema20}}" fill="none" stroke="#9B7BE0" stroke-width="1.4"></path>
+          </svg>
+        </div>
+        <div style="padding:0 12px 10px">
+          <sc-for list="{{chartRules}}" as="c" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:9px;height:22px">
+              <span style="width:16px;height:2px;background:{{c.c}};display:block;flex-shrink:0"></span>
+              <span class="n" style="font-size:9.5px;color:var(--ink-2);width:104px">{{c.k}}</span>
+              <span style="font:400 9.5px/1.3 var(--f-sans);color:var(--ink-3);flex-grow:1">{{c.d}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 3 · state vocabulary -->
+    <div style="height:340px;flex-shrink:0" class="p">
+      <div class="ph">
+        <span class="pt">State Vocabulary</span>
+        <span class="pn">four independent axes — deliberately no single composite score</span>
+      </div>
+      <div style="flex-grow:1;display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));min-height:0">
+        <sc-for list="{{taxonomies}}" as="t" hint-placeholder-count="4">
+          <div style="border-right:1px solid var(--rule);display:flex;flex-direction:column;min-width:0">
+            <div style="padding:10px 13px 8px;border-bottom:1px solid var(--rule);background:#0E1217">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="width:2px;height:10px;background:{{t.c}};display:block"></span>
+                <span class="lbl" style="color:{{t.c}}">{{t.k}}</span>
+              </div>
+              <div style="font:400 9.5px/1.45 var(--f-sans);color:var(--ink-3);margin-top:7px">{{t.d}}</div>
+            </div>
+            <sc-for list="{{t.items}}" as="i" hint-placeholder-count="7">
+              <div style="padding:7px 13px;border-bottom:1px solid #0F1318;display:flex;flex-direction:column;gap:5px">
+                <span class="b {{i.cls}}" style="align-self:flex-start">{{i.k}}</span>
+                <span style="font:400 9.5px/1.4 var(--f-mono);color:var(--ink-2)">{{i.d}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- ROW 4 · anatomy + layout -->
+    <div style="flex-grow:1;display:flex;gap:14px;min-height:0">
+      <div class="p" style="width:860px;flex-shrink:0">
+        <div class="ph"><span class="pt">Component Anatomy</span><span class="pn">every primitive used in the product</span></div>
+        <div style="flex-grow:1;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));min-height:0">
+          <div style="border-right:1px solid var(--rule);padding:12px 14px;display:flex;flex-direction:column;gap:14px">
+            <div>
+              <div class="lbl" style="margin-bottom:8px">Table row · 26px compact</div>
+              <div style="border:1px solid var(--rule-2)">
+                <div style="display:flex;align-items:center;height:26px;padding:0 7px;gap:7px;background:#10141A;border-bottom:1px solid var(--rule-2)">
+                  <span class="lbl" style="width:26px">#</span><span class="lbl" style="width:74px">Symbol</span>
+                  <div style="flex-grow:1"></div>
+                  <span class="lbl" style="width:56px;text-align:right">Recovery</span>
+                  <span class="lbl" style="width:56px;text-align:right">Alpha</span>
+                  <span class="lbl" style="width:72px;text-align:right">EMA State</span>
+                </div>
+                <div style="display:flex;align-items:center;height:26px;padding:0 7px;gap:7px;background:#141C25;box-shadow:inset 2px 0 0 var(--accent)">
+                  <span class="n" style="width:26px;font-size:10px;color:var(--ink-3)">1</span>
+                  <span class="n" style="width:74px;font-size:11.5px;color:var(--ink-hi);font-weight:500">ACE</span>
+                  <div style="flex-grow:1"></div>
+                  <span class="n" style="width:56px;text-align:right;font-size:11px;color:#5FE2B0;font-weight:500">103%</span>
+                  <span class="n" style="width:56px;text-align:right;font-size:11px;color:#43C892">+17.4%</span>
+                  <span style="width:72px;text-align:right"><span class="b b-leader">LEADER</span></span>
+                </div>
+                <div style="display:flex;align-items:center;height:26px;padding:0 7px;gap:7px;border-top:1px solid #0F1318">
+                  <span class="n" style="width:26px;font-size:10px;color:var(--ink-3)">197</span>
+                  <span class="n" style="width:74px;font-size:11.5px;color:var(--ink-hi);font-weight:500">NEIRO</span>
+                  <div style="flex-grow:1"></div>
+                  <span class="n" style="width:56px;text-align:right;font-size:11px;color:#D2665F;font-weight:500">44%</span>
+                  <span class="n" style="width:56px;text-align:right;font-size:11px;color:#DB6660">−6.8%</span>
+                  <span style="width:72px;text-align:right"><span class="b b-rejected">EMA200_REJ</span></span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="lbl" style="margin-bottom:8px">Metric row · inspector</div>
+              <div style="border:1px solid var(--rule-2)">
+                <div style="display:flex;align-items:center;gap:7px;padding:8px 12px 6px;background:#0E1217">
+                  <span style="width:2px;height:9px;background:#C99A3A;display:block"></span>
+                  <span class="lbl" style="color:#C99A3A">Relative Alpha</span>
+                </div>
+                <sc-for list="{{demoMetrics}}" as="m" hint-placeholder-count="3">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;padding:5.5px 12px">
+                    <span style="font:400 10px/1 var(--f-sans);color:var(--ink-2)">{{m.k}}</span>
+                    <span class="n" style="font-size:11.5px;font-weight:500;color:{{m.c}}">{{m.v}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:14px">
+            <div>
+              <div class="lbl" style="margin-bottom:8px">Controls</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                <span style="font:500 10px/1 var(--f-mono);padding:5px 8px;border:1px solid #232B35;background:#0D1116;color:var(--ink-2)">Sector</span>
+                <span style="font:500 10px/1 var(--f-mono);padding:5px 8px;border:1px solid var(--accent);background:var(--accent);color:#080A0D;font-weight:600">All</span>
+                <span style="font:500 10px/1 var(--f-mono);padding:5px 8px;border:1px solid #3C4C5E;background:#1B2530;color:var(--ink-hi)">Leaders <span style="color:#F1F4F8">3</span></span>
+                <span style="display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid #232B35;background:#0D1116">
+                  <span class="lbl">Liquidity</span><span class="n" style="font-size:10.5px;color:var(--ink)">≥ $60M</span>
+                  <svg width="8" height="5" viewBox="0 0 8 5"><path d="M0.5 0.5 L4 4 L7.5 0.5" stroke="#848D9B" fill="none"></path></svg>
+                </span>
+                <span style="display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 11px;border:1px solid var(--accent);background:var(--accent);color:#080A0D;font:600 10.5px/1 var(--f-sans)">Open Detail</span>
+                <span style="display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 11px;border:1px solid #232B35;background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans)">+ Watchlist</span>
+                <span class="n" style="font-size:9px;color:var(--ink-2);border:1px solid #232B35;padding:2px 5px;background:#141920">W</span>
+              </div>
+            </div>
+            <div>
+              <div class="lbl" style="margin-bottom:8px">Shell · desktop-first</div>
+              <svg width="380" height="126" style="display:block">
+                <rect x="0.5" y="0.5" width="379" height="125" fill="#0B0E12" stroke="#232B35"></rect>
+                <rect x="0.5" y="0.5" width="379" height="15" fill="#10141A" stroke="#232B35"></rect>
+                <rect x="0.5" y="15.5" width="46" height="99" fill="#0B0E12" stroke="#181D24"></rect>
+                <rect x="0.5" y="110.5" width="379" height="15" fill="#10141A" stroke="#232B35"></rect>
+                <rect x="46.5" y="15.5" width="333" height="24" fill="#0D1116" stroke="#181D24"></rect>
+                <rect x="46.5" y="39.5" width="240" height="71" fill="#0D1116" stroke="#181D24"></rect>
+                <rect x="286.5" y="39.5" width="93" height="71" fill="#0F1319" stroke="#181D24"></rect>
+                <text x="23" y="68" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="7">176</text>
+                <text x="166" y="30" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="7">filter bar · sticky</text>
+                <text x="166" y="78" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="7">primary table</text>
+                <text x="333" y="78" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="7">split panel</text>
+                <text x="213" y="11" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="7">top bar 40</text>
+                <text x="213" y="121" text-anchor="middle" fill="#565E6A" font-family="IBM Plex Mono,monospace" font-size="7">status bar 24</text>
+              </svg>
+            </div>
+            <div style="margin-top:auto">
+              <div class="lbl" style="margin-bottom:8px">Target widths</div>
+              <div style="display:flex;gap:16px">
+                <sc-for list="{{widths}}" as="w" hint-placeholder-count="4">
+                  <div>
+                    <div class="n" style="font-size:12px;color:var(--ink-hi)">{{w.k}}</div>
+                    <div style="font:400 9px/1.3 var(--f-sans);color:var(--ink-3);margin-top:4px">{{w.d}}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p" style="flex-grow:1">
+        <div class="ph"><span class="pt">Icon Set</span><span class="pn">stroke, 1.2px, 16px grid — no emoji anywhere</span></div>
+        <div style="padding:14px;display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:14px">
+          <sc-for list="{{icons}}" as="i" hint-placeholder-count="12">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#848D9B" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="{{i.d}}"></path>
+              </svg>
+              <span class="n" style="font-size:8.5px;color:var(--ink-3);text-align:center">{{i.k}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:auto;border-top:1px solid var(--rule);padding:11px 13px">
+          <div class="lbl" style="margin-bottom:8px">What this system refuses</div>
+          <sc-for list="{{refuse}}" as="r" hint-placeholder-count="5">
+            <div style="display:flex;align-items:baseline;gap:8px;padding:3.5px 0">
+              <span style="color:#5A626E;font:400 10px/1 var(--f-mono)">×</span>
+              <span style="font:400 10px/1.45 var(--f-sans);color:var(--ink-3)">{{r}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1440}}'>
+class Component extends DCLogic {
+  path(pts) { let d = ''; for (let i = 0; i < pts.length; i++) d += (i === 0 ? 'M' : 'L') + pts[i][0].toFixed(1) + ' ' + pts[i][1].toFixed(1); return d }
+
+  demoChart() {
+    let s = 77
+    const rnd = function () { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648 }
+    const N = 78
+    const anchors = [[0, 62], [16, 88], [24, 100], [27, 46], [29, 18], [31, 30], [38, 54], [48, 70], [58, 82], [68, 94], [77, 104]]
+    const c = []
+    for (let i = 0; i < N; i++) {
+      let v = anchors[anchors.length - 1][1]
+      for (let k = 0; k < anchors.length - 1; k++) {
+        if (i >= anchors[k][0] && i <= anchors[k + 1][0]) {
+          const f = (i - anchors[k][0]) / (anchors[k + 1][0] - anchors[k][0] || 1)
+          v = anchors[k][1] + (anchors[k + 1][1] - anchors[k][1]) * f
+          break
+        }
+      }
+      c.push(v * (1 + (rnd() - 0.5) * 0.028))
+    }
+    anchors.forEach(function (a) { c[a[0]] = a[1] })
+    const ema = function (p) { const k = 2 / (p + 1); let e = c[0]; return c.map(function (v, i) { e = i ? v * k + e * (1 - k) : v; return e }) }
+    const e20 = ema(12), e200 = ema(46)
+    const lo = 10, hi = 112
+    const X0 = 6, X1 = 460, YT = 8, YB = 138
+    const st = (X1 - X0) / N, bw = st * 0.62
+    const y = function (v) { return YT + (hi - v) / (hi - lo) * (YB - YT) }
+    let bodyUp = '', bodyDn = '', wickUp = '', wickDn = ''
+    for (let i = 0; i < N; i++) {
+      const o = i ? c[i - 1] : c[0] * 0.99
+      const x = X0 + i * st + st / 2, x0 = x - bw / 2, x1 = x + bw / 2
+      const yo = y(o), yc = y(c[i])
+      const t = Math.min(yo, yc), b = Math.max(yo, yc)
+      const h = Math.max(1, b - t)
+      let hh = Math.max(o, c[i]) + Math.abs(o - c[i]) * 0.5 + 1.4
+      let ll = Math.min(o, c[i]) - Math.abs(o - c[i]) * 0.5 - 1.4
+      if (i === 29) ll = 12
+      if (i === 24) hh = 100
+      const body = 'M' + x0.toFixed(1) + ' ' + t.toFixed(1) + 'H' + x1.toFixed(1) + 'V' + (t + h).toFixed(1) + 'H' + x0.toFixed(1) + 'Z'
+      const wk = 'M' + x.toFixed(1) + ' ' + y(hh).toFixed(1) + 'V' + y(ll).toFixed(1)
+      if (c[i] >= o) { bodyUp += body; wickUp += wk } else { bodyDn += body; wickDn += wk }
+    }
+    const pts = function (arr) { return arr.map(function (v, i) { return [X0 + i * st + st / 2, y(v)] }) }
+    return {
+      bodyUp: bodyUp, bodyDn: bodyDn, wickUp: wickUp, wickDn: wickDn,
+      ema20: this.path(pts(e20)), ema200: this.path(pts(e200)), y: y
+    }
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? '#C99A3A'
+    const demo = this.demoChart()
+    const L = function (k, v, c, dash) { const yy = demo.y(v); return { k: k, c: c, dash: dash, y: yy.toFixed(1), ty: (yy + 3).toFixed(1) } }
+
+    return {
+      accent: accent,
+
+      rules: [
+        { k: 'Density over decoration', d: 'A pixel spent on chrome is a pixel not spent on a symbol. Hairlines, never shadows.' },
+        { k: 'Colour is a claim', d: 'If a colour is used, it asserts direction, severity or state. Nothing is coloured to look good.' },
+        { k: 'Five axes, no score', d: 'Crash, recovery, relative alpha, trend and flow stay separate. Rank orders; it never explains.' },
+        { k: 'Mono for every number', d: 'Tabular figures throughout so columns scan vertically without reading.' }
+      ],
+
+      surfaces: [
+        { k: '--bg', c: '#080A0D', d: 'Page ground' },
+        { k: '--panel', c: '#0B0E12', d: 'Panel body' },
+        { k: '--panel-2', c: '#10141A', d: 'Panel header, top and status bars' },
+        { k: '--panel-3', c: '#151A21', d: 'Raised · hover · selected control' },
+        { k: '--rule', c: '#181D24', d: 'Hairline inside a panel' },
+        { k: '--rule-2', c: '#232B35', d: 'Panel boundary, table header rule' },
+        { k: 'row-hover', c: '#11161C', d: 'Table row hover' }
+      ],
+      inks: [
+        { k: '--ink-hi', c: '#F1F4F8', d: 'Primary values, symbol names' },
+        { k: '--ink', c: '#CDD5DF', d: 'Body data, table cells' },
+        { k: '--ink-2', c: '#848D9B', d: 'Metric keys, secondary values' },
+        { k: '--ink-3', c: '#565E6A', d: 'Micro-labels, axes, timestamps' },
+        { k: 'disabled', c: '#454D58', d: 'Not reached · no data · unavailable' }
+      ],
+      semantic: [
+        { k: '--up-hi', c: '#43C892', d: 'Positive value, absorbing bid' },
+        { k: '--up', c: '#2E9E77', d: 'Candle body up' },
+        { k: '--down-hi', c: '#DB6660', d: 'Negative value, losing bid' },
+        { k: '--down', c: '#B84F49', d: 'Candle body down, structural low' },
+        { k: '--amber', c: '#C99A3A', d: 'Accent · current · median marker' },
+        { k: '--orange', c: '#CE7A45', d: 'Warning · rejection · weak recovery' },
+        { k: '--blue', c: '#5B93C4', d: 'Structural · EMA200 reclaim · early turn' }
+      ],
+
+      typeScale: [
+        { k: 'Display', sample: 'ALTCOIN DELEVERAGING EVENT', spec: 'Sans 21 / 600 / .03em', style: 'font:600 21px/1 var(--f-sans);letter-spacing:.03em;color:#F1F4F8' },
+        { k: 'Value XL', sample: '61.4%', spec: 'Mono 20 / 500', style: 'font:500 20px/1 var(--f-mono);color:#F1F4F8' },
+        { k: 'Value L', sample: '+17.4%', spec: 'Mono 17 / 500', style: 'font:500 17px/1 var(--f-mono);color:#43C892' },
+        { k: 'Value M', sample: '−3.8σ', spec: 'Mono 13 / 500', style: 'font:500 13px/1 var(--f-mono);color:#DB6660' },
+        { k: 'Data', sample: '0.00002184', spec: 'Mono 11 / 400 · tabular', style: 'font:400 11px/1 var(--f-mono);color:#CDD5DF' },
+        { k: 'Label', sample: 'Path efficiency', spec: 'Sans 10 / 400', style: 'font:400 10px/1 var(--f-sans);color:#848D9B' },
+        { k: 'Caption', sample: '22 Aug 19:32 UTC', spec: 'Mono 9.5 / 400', style: 'font:400 9.5px/1 var(--f-mono);color:#565E6A' },
+        { k: 'Micro-label', sample: 'DELEVERAGING ALPHA', spec: 'Sans 8.5 / 500 / .12em', style: 'font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;color:#565E6A' }
+      ],
+
+      numRules: [
+        { k: 'Alignment', d: 'Every numeric column is right-aligned and tabular. Symbols and states are left-aligned.' },
+        { k: 'Sign', d: 'Signed metrics always carry an explicit + or U+2212 minus. Never a hyphen, never a bare number.' },
+        { k: 'Precision', d: 'Percent 1dp · ratio 2dp · z-score 1dp with σ · duration 1dp with h.' },
+        { k: 'Price', d: 'Decimals scale with magnitude: ≥100→2, ≥10→3, ≥0.1→4, ≥0.01→5, ≥0.0001→6, else 8.' },
+        { k: 'Missing', d: 'An em-dash at 45% ink. Never 0, never “N/A”, never a blank cell.' },
+        { k: 'Abbreviation', d: 'Values compared across rows are never abbreviated. Notional may use $M.' },
+        { k: 'Time', d: 'UTC everywhere, 24h, seconds only on the live clock. Durations relative to crash low.' },
+        { k: 'Percentile', d: 'Rendered 0–100 with 1dp and prefixed P in axis context — never confused with recovery %.' }
+      ],
+      density: [
+        { k: 'Table row', v: '26 / 30px' },
+        { k: 'Panel header', v: '28px' },
+        { k: 'Cell padding', v: '0 7px' },
+        { k: 'Radius', v: '1px max' }
+      ],
+
+      demo: demo,
+      demoLevels: [
+        L('FOMO HIGH · R100', 100, '#E4EAF2', '5 4'),
+        L('R80', 83.6, '#3EB88C', '2 4'),
+        L('R50', 59, '#C99A3A', '2 4'),
+        L('R25', 40.5, '#CE7A45', '2 4'),
+        L('STRUCTURAL LOW', 22, '#B84F49', '0'),
+        L('WICK LOW', 12, '#7A3733', '5 4')
+      ],
+      chartRules: [
+        { k: 'EMA20', c: '#9B7BE0', d: 'Purple. Short-cycle recovery structure — is the bounce still intact?' },
+        { k: 'EMA200', c: '#E4EAF2', d: 'White. The regime boundary. Above it is a different market than below it.' },
+        { k: 'Structural low', c: '#B84F49', d: 'Solid. The confirmed close-based low — the anchor for every recovery figure.' },
+        { k: 'Wick low', c: '#7A3733', d: 'Dashed. The liquidation print. Shown but never used as the recovery anchor.' },
+        { k: 'Recovery levels', c: '#C99A3A', d: 'Dotted at 25 / 50 / 80 / 100% of the crash range, labelled on the right axis.' }
+      ],
+
+      taxonomies: [
+        {
+          k: 'Crash Severity', c: '#DB6660', d: 'From FOMO high to structural low. Wick severity is tracked separately.',
+          items: [
+            { k: 'MILD', cls: 'b-mild', d: '15 – 20% drawdown' },
+            { k: 'CRASH', cls: 'b-crash', d: '20 – 30% drawdown' },
+            { k: 'SEVERE', cls: 'b-severe', d: '30 – 50% drawdown' },
+            { k: 'EXTREME', cls: 'b-extreme', d: '> 50% drawdown' }
+          ]
+        },
+        {
+          k: 'Recovery State', c: '#C99A3A', d: 'Retrace of the crash range, structural low = 0%, FOMO high = 100%.',
+          items: [
+            { k: 'CAPITULATION', cls: 'b-cap', d: 'recovery < 30%' },
+            { k: 'WEAK', cls: 'b-weak', d: '30 – 50%' },
+            { k: 'RECOVERING', cls: 'b-recovering', d: '50 – 80%' },
+            { k: 'STRONG', cls: 'b-strong', d: '80 – 100%' },
+            { k: 'NEW_HIGH', cls: 'b-newhigh', d: '> 100% · FOMO high broken' }
+          ]
+        },
+        {
+          k: 'EMA State', c: '#9B7BE0', d: 'Price against EMA20 and EMA200. Order matters, not just position.',
+          items: [
+            { k: 'BROKEN', cls: 'b-broken', d: 'price < EMA20 < EMA200' },
+            { k: 'BOUNCE', cls: 'b-bounce', d: 'price > EMA20, < EMA200' },
+            { k: 'TESTING_EMA200', cls: 'b-testing', d: 'within 1% below EMA200' },
+            { k: 'EMA200_REJECTED', cls: 'b-rejected', d: 'crossed up, failed back under' },
+            { k: 'RECLAIM', cls: 'b-reclaim', d: 'price > EMA200, EMA20 < EMA200' },
+            { k: 'TREND_RECOVERED', cls: 'b-trend', d: 'price > EMA20 > EMA200' },
+            { k: 'LEADER', cls: 'b-leader', d: 'trend recovered + FOMO high broken' }
+          ]
+        },
+        {
+          k: 'Market Regime', c: '#43C892', d: 'One state for the whole universe. Drives what the operator should be looking for.',
+          items: [
+            { k: 'FOMO', cls: 'b-fomo', d: 'breadth expanding into a high' },
+            { k: 'DELEVERAGING', cls: 'b-delev', d: 'breadth collapse, cascade' },
+            { k: 'EARLY RECOVERY', cls: 'b-early', d: 'median recovery crosses 25%' },
+            { k: 'BROAD RECOVERY', cls: 'b-broad', d: '> 50% of universe over EMA20' },
+            { k: 'ROTATION', cls: 'b-rot', d: 'dispersion widens, leadership narrows' },
+            { k: 'RISK OFF', cls: 'b-risk', d: 'recovery rolls over, breadth fails' }
+          ]
+        }
+      ],
+
+      demoMetrics: [
+        { k: 'vs BTC', v: '+18.2%', c: '#43C892' },
+        { k: 'vs Sector', v: '+11.2%', c: '#43C892' },
+        { k: 'Alpha Z', v: '+2.7σ', c: '#43C892' }
+      ],
+      widths: [
+        { k: '1440', d: 'split panel collapses' },
+        { k: '1600', d: 'baseline layout' },
+        { k: '1920', d: 'full column set' },
+        { k: '2560', d: 'dual panel · 4K' }
+      ],
+
+      icons: [
+        { k: 'search', d: 'M9 9m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0 M13.5 13.5 L17.5 17.5' },
+        { k: 'sort', d: 'M6 4 V16 M3 13 L6 16 L9 13 M12 4 H18 M12 8 H16 M12 12 H14' },
+        { k: 'filter', d: 'M2.5 4 H17.5 L11.5 11 V16.5 L8.5 15 V11 Z' },
+        { k: 'watch', d: 'M10 2.5 L12.3 7.4 L17.5 8.1 L13.7 11.8 L14.7 17 L10 14.5 L5.3 17 L6.3 11.8 L2.5 8.1 L7.7 7.4 Z' },
+        { k: 'alert', d: 'M10 2.5 A5.5 5.5 0 0 1 15.5 8 V12 L17 15 H3 L4.5 12 V8 A5.5 5.5 0 0 1 10 2.5 Z M8 15 A2 2 0 0 0 12 15' },
+        { k: 'chart', d: 'M2.5 17 V3 M2.5 17 H17.5 M5.5 13 V16 M8.5 7 V16 M11.5 10 V16 M14.5 4 V16' },
+        { k: 'grid', d: 'M2.5 2.5 H17.5 V17.5 H2.5 Z M2.5 7.5 H17.5 M2.5 12.5 H17.5 M7.5 2.5 V17.5 M12.5 2.5 V17.5' },
+        { k: 'split', d: 'M2.5 3.5 H17.5 V16.5 H2.5 Z M12.5 3.5 V16.5' },
+        { k: 'expand', d: 'M3 8 V3 H8 M12 3 H17 V8 M17 12 V17 H12 M8 17 H3 V12' },
+        { k: 'download', d: 'M10 3 V12.5 M6 9 L10 13 L14 9 M3.5 16.5 H16.5' },
+        { k: 'event', d: 'M2.5 12 L6 12 L8 5 L11 16 L13 9.5 L15 12 L17.5 12' },
+        { k: 'venue', d: 'M4 6 A2 2 0 1 0 4 6.01 M16 6 A2 2 0 1 0 16 6.01 M10 15 A2 2 0 1 0 10 15.01 M4.8 7.6 L9.2 13.4 M15.2 7.6 L10.8 13.4 M6 6 H14' }
+      ],
+      refuse: [
+        'Gradient fills, glassmorphism, glow — nothing that implies data it does not have.',
+        'Emoji, mascots, celebratory colour. A −58% drawdown is not an occasion.',
+        'A single composite “score” that hides which axis moved.',
+        'Modals in the scanning workflow. Split view or nothing.',
+        'Animated number counters. A value that ticks is a value you cannot read.'
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>
