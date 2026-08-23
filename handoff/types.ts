@@ -472,6 +472,33 @@ export interface Snapshot<T> {
   coverage?: UniverseCoverage
 }
 
+/* ───────────────────── application data state ───────────────────── */
+
+export type AppDataState =
+  | 'INITIALIZING'
+  | 'NO_ACTIVE_EVENT'
+  | 'ACTIVE_EVENT'
+  | 'ERROR'
+
+export interface HealthStatus {
+  ok: boolean
+  ready: boolean
+  modelReady: boolean
+  building: boolean
+  lastError: string | null
+  computedAt: number | null
+  universe: {
+    discovered: number
+    loaded: number
+    failed: number
+    requests: number
+  }
+  noEventCandidate: {
+    at: number
+    medianDrawdownPct: number
+  } | null
+}
+
 /* ─────────────────────────── repository ─────────────────────────── */
 
 /**
@@ -479,6 +506,7 @@ export interface Snapshot<T> {
  * `BinanceRepository` implements it later. No other difference.
  */
 export interface RotationRepository {
+  getHealth(): Promise<HealthStatus>
   getActiveEvent(): Promise<Snapshot<MarketEvent | null>>
   listEvents(limit?: number): Promise<Snapshot<MarketEvent[]>>
 

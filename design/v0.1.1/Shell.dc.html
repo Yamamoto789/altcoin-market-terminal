@@ -1,0 +1,380 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up-hi:#43C892; --down-hi:#DB6660; --amber:#C99A3A; --blue:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-mild,.b-none{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-monitor{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-load{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-err{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-warn{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rot{color:#43C892;border-color:#1B4938;background:#0A1C17}
+    .b-fix{color:#C99A3A;border-color:#4C3E1D;background:#1A1508}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .frame{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .cap{height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px}
+    .capk{font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)}
+    .capd{font:400 10px/1.4 var(--f-sans);color:var(--ink-3)}
+    .note{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .th{font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);height:28px;display:flex;align-items:center;padding:0 10px;border-bottom:1px solid var(--rule-2);background:#10141A;flex-shrink:0}
+    .td{font:400 10.5px/1 var(--f-mono);height:34px;display:flex;align-items:center;padding:0 10px;border-bottom:1px solid #0F1318;color:var(--ink-2)}
+    /* language selector — the specimen */
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang.hov{color:var(--ink)}
+    .lang.foc{outline:1px solid var(--accent);outline-offset:1px}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+    .bar{height:40px;flex-shrink:0;border:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center}
+    .kbd{font:400 9px/1 var(--f-mono);color:var(--ink-2);border:1px solid var(--rule-2);padding:2px 4px;background:#141920;border-radius:1px}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1240px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ SHEET HEADER ═══ -->
+  <div style="height:62px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 24px;gap:14px">
+    <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+      <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+      <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+    </svg>
+    <div>
+      <div style="font:600 13px/1 var(--f-sans);letter-spacing:.16em;color:var(--ink-hi)">GLOBAL SHELL — v0.1.1</div>
+      <div style="font:400 10px/1.3 var(--f-sans);color:var(--ink-3);margin-top:5px">Top bar, language selector and the state contract. Feed health, event state and recovery-model status are three separate facts and are never collapsed into one.</div>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;gap:22px">
+      <div style="max-width:250px">
+        <div class="lbl" style="color:var(--up-hi)">Unchanged</div>
+        <div style="font:400 10px/1.45 var(--f-sans);color:var(--ink-3);margin-top:5px">40px bar, 176px rail, 24px status bar, brand block, module title, clock cell, every token.</div>
+      </div>
+      <div style="max-width:250px">
+        <div class="lbl" style="color:var(--accent)">Added</div>
+        <div style="font:400 10px/1.45 var(--f-sans);color:var(--ink-3);margin-top:5px">Event and Recovery Model chips, the EN | 繁中 selector, an explicit state word on the feed cell.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;padding:18px 24px 24px;display:flex;flex-direction:column;gap:16px;min-height:0">
+
+    <!-- ══ 1 · THE TOP BAR IN FOUR STATES ══ -->
+    <div class="frame" style="flex-shrink:0">
+      <div class="cap">
+        <span class="b b-mild">01</span>
+        <span class="capk">Top bar — four states</span>
+        <span class="capd">Same geometry every time. Only the chips, the feed word and the dot colour change. Every status carries a WORD, so nothing depends on colour alone.</span>
+      </div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+        <sc-for list="{{bars}}" as="b" hint-placeholder-count="4">
+          <div>
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:6px">
+              <span class="lbl" style="color:{{b.c}}">{{b.state}}</span>
+              <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{b.when}}</span>
+            </div>
+            <div class="bar">
+              <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+                <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+                  <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+                  <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+                </svg>
+                <div>
+                  <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+                  <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+                </div>
+              </div>
+              <div style="padding:0 16px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi)">Overview</div>
+              <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+              <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+                <span class="lbl">Event</span>
+                <span class="b {{b.evCls}}">{{b.ev}}</span>
+              </div>
+              <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+              <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+                <span class="lbl">Recovery Model</span>
+                <span class="b {{b.mdCls}}">{{b.md}}</span>
+              </div>
+              <div style="flex-grow:1"></div>
+              <div style="padding:0 12px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)">
+                <button type="button" class="lang on">EN</button>
+                <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+                <button type="button" class="lang">繁中</button>
+              </div>
+              <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+                <span style="width:5px;height:5px;background:{{b.dot}};border-radius:50%;display:block"></span>
+                <span class="n" style="font-size:10.5px;color:{{b.feedC}}">{{b.feed}}</span>
+              </div>
+              <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+                <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- ══ 2 · SELECTOR · AXES · STATUS BAR ══ -->
+    <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px">
+
+      <!-- language selector -->
+      <div class="frame">
+        <div class="cap">
+          <span class="b b-mild">02</span>
+          <span class="capk">Language selector</span>
+        </div>
+        <div style="padding:14px 16px">
+          <div class="note" style="margin-bottom:14px">
+            Lives in the top bar&#39;s right cluster, between the last status cell and the feed cell,
+            on every route. Two segments, no dropdown, no modal. Switching re-renders in place —
+            no navigation, no reload, no lost scroll position.
+          </div>
+          <div class="lbl" style="margin-bottom:10px">States</div>
+          <sc-for list="{{langStates}}" as="s" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:14px;height:38px;border-top:1px solid #10141A">
+              <div style="width:104px;display:flex;align-items:center;gap:2px">
+                <button type="button" class="lang {{s.a}}">EN</button>
+                <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+                <button type="button" class="lang {{s.b}}">繁中</button>
+              </div>
+              <span class="n" style="font-size:10px;color:var(--ink-2);width:92px">{{s.k}}</span>
+              <span style="flex-grow:1;font:400 10px/1.4 var(--f-sans);color:var(--ink-3)">{{s.d}}</span>
+            </div>
+          </sc-for>
+          <div class="lbl" style="margin:16px 0 10px">Keyboard</div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <div style="display:flex;align-items:center;gap:9px">
+              <span class="kbd">Tab</span>
+              <span class="note">reaches each segment in bar order</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:9px">
+              <span class="kbd">← →</span>
+              <span class="note">moves between the two segments</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:9px">
+              <span class="kbd">↵</span>
+              <span class="kbd">Space</span>
+              <span class="note">selects the focused locale</span>
+            </div>
+          </div>
+          <div class="note" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)">
+            Marked up as a two-button group with <span class="n" style="color:var(--ink-2)">aria-pressed</span>;
+            the choice persists to local storage and restores on next load.
+            Locale IDs are <span class="n" style="color:var(--ink-2)">en</span> (default) and
+            <span class="n" style="color:var(--ink-2)">zh-TW</span>.
+          </div>
+        </div>
+      </div>
+
+      <!-- three axes -->
+      <div class="frame">
+        <div class="cap">
+          <span class="b b-mild">03</span>
+          <span class="capk">Three independent axes</span>
+        </div>
+        <div style="padding:14px 16px">
+          <div class="note" style="margin-bottom:14px">
+            The v0.1.0 bug came from reading one axis off another. A healthy feed with no event is
+            not a loading screen, and a dead feed is not an absence of stress.
+          </div>
+          <sc-for list="{{axes}}" as="a" hint-placeholder-count="3">
+            <div style="padding:11px 0;border-top:1px solid #10141A">
+              <div style="display:flex;align-items:center;gap:9px">
+                <span style="width:2px;height:11px;background:{{a.c}};display:block"></span>
+                <span class="n" style="font-size:10.5px;letter-spacing:.08em;color:{{a.c}}">{{a.k}}</span>
+              </div>
+              <div style="margin-top:7px;font:400 10px/1.5 var(--f-sans);color:var(--ink-3)">{{a.d}}</div>
+              <div style="margin-top:8px">
+                <span class="n" style="font-size:9.5px;letter-spacing:.05em;color:var(--ink-2)">{{a.values}}</span>
+              </div>
+            </div>
+          </sc-for>
+          <div class="note" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)">
+            The feed dot stays <span style="color:var(--up-hi)">green</span> whenever the backend is
+            healthy — including when <span class="n" style="color:var(--ink-2)">event = null</span>.
+            Event state never tints it.
+          </div>
+        </div>
+      </div>
+
+      <!-- status bar -->
+      <div class="frame">
+        <div class="cap">
+          <span class="b b-mild">04</span>
+          <span class="capk">Status bar fields</span>
+        </div>
+        <div style="padding:14px 16px">
+          <div class="note" style="margin-bottom:14px">
+            <span class="n" style="color:var(--ink-2)">LAST EVENT CALC</span> is replaced by
+            <span class="n" style="color:var(--ink-2)">LAST POLL</span> when no event is active —
+            a value that always exists, so an em-dash can never read as a failed calculation.
+          </div>
+          <div style="display:flex;padding-bottom:7px">
+            <span class="lbl" style="width:78px">Field</span>
+            <span class="lbl" style="flex:1 1 0">No event</span>
+            <span class="lbl" style="flex:1 1 0">Active event</span>
+          </div>
+          <sc-for list="{{statusSpec}}" as="s" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;height:30px;border-top:1px solid #10141A">
+              <span class="lbl" style="width:78px;color:var(--ink-2)">{{s.k}}</span>
+              <span class="n" style="flex:1 1 0;font-size:10px;color:{{s.c}}">{{s.a}}</span>
+              <span class="n" style="flex:1 1 0;font-size:10px;color:var(--ink-3)">{{s.b}}</span>
+            </div>
+          </sc-for>
+          <div class="lbl" style="margin:16px 0 9px">Status word by state</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <span class="b b-load">INITIALIZING</span>
+            <span class="b b-monitor">MONITORING</span>
+            <span class="b b-rot">ACTIVE EVENT</span>
+            <span class="b b-err">ERROR</span>
+          </div>
+          <div class="note" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)">
+            The bottom bar is the one place all four states are legible at a glance without reading
+            the main area.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 5 · STATE DECISION TABLE ══ -->
+    <div class="frame" style="flex-grow:1;min-height:0">
+      <div class="cap">
+        <span class="b b-mild">05</span>
+        <span class="capk">State contract</span>
+        <span class="capd">Which screen renders, read straight off <span class="n" style="color:var(--ink-2)">/api/health</span> and <span class="n" style="color:var(--ink-2)">/api/events/active</span>. Evaluated top to bottom; first match wins.</span>
+      </div>
+      <div style="display:flex">
+        <div class="th" style="width:64px">ready</div>
+        <div class="th" style="width:70px">building</div>
+        <div class="th" style="width:82px">lastError</div>
+        <div class="th" style="width:92px">event data</div>
+        <div class="th" style="width:158px">State</div>
+        <div class="th" style="width:300px">Headline</div>
+        <div class="th" style="width:96px">Skeletons</div>
+        <div class="th" style="width:92px">Feed dot</div>
+        <div class="th" style="flex-grow:1">Notes</div>
+      </div>
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
+        <div style="display:flex;background:{{r.bg}}">
+          <div class="td" style="width:64px;color:{{r.readyC}}">{{r.ready}}</div>
+          <div class="td" style="width:70px;color:{{r.buildingC}}">{{r.building}}</div>
+          <div class="td" style="width:82px;color:{{r.errC}}">{{r.err}}</div>
+          <div class="td" style="width:92px;color:{{r.evC}}">{{r.ev}}</div>
+          <div class="td" style="width:158px"><span class="b {{r.cls}}">{{r.state}}</span></div>
+          <div class="td" style="width:300px;font-family:var(--f-sans);font-size:11px;color:var(--ink)">{{r.headline}}</div>
+          <div class="td" style="width:96px;color:{{r.skC}}">{{r.sk}}</div>
+          <div class="td" style="width:92px;color:{{r.dotC}}">{{r.dot}}</div>
+          <div class="td" style="flex-grow:1;font-family:var(--f-sans);font-size:10.5px;color:var(--ink-3)">{{r.note}}</div>
+        </div>
+      </sc-for>
+      <div style="flex-grow:1"></div>
+      <div style="padding:12px 14px;border-top:1px solid var(--rule);display:flex;align-items:center;gap:12px">
+        <span class="b b-fix">v0.1.1 FIX</span>
+        <span class="note" style="flex-grow:1">
+          Row 3 is the whole patch. v0.1.0 rendered the initialization skeleton whenever
+          <span class="n" style="color:var(--ink-2)">event</span> was null, so a healthy
+          no-event backend produced an indefinite &ldquo;Computing recovery metrics from 15m klines…&rdquo;.
+          <span class="n" style="color:var(--ink-2)">modelReady = false</span> is a normal consequence
+          of having no event — it is never, on its own, a reason to show loading.
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      bars: [
+        { state: 'INITIALIZING', c: '#74ADDA', when: 'ready = false, or building = true',
+          ev: 'LOADING', evCls: 'b-load', md: 'BUILDING', mdCls: 'b-load',
+          dot: '#43C892', feed: 'binance-futures · LIVE · 22ms', feedC: '#848D9B' },
+        { state: 'NO ACTIVE EVENT', c: '#848D9B', when: 'ready, not building, event = null',
+          ev: 'NONE', evCls: 'b-none', md: 'INACTIVE', mdCls: 'b-none',
+          dot: '#43C892', feed: 'binance-futures · LIVE · 18ms', feedC: '#848D9B' },
+        { state: 'ACTIVE EVENT', c: '#43C892', when: 'event data present — unchanged from v0.1.0',
+          ev: 'EVT-2608-21A', evCls: 'b-mild', md: 'ROTATION', mdCls: 'b-rot',
+          dot: '#43C892', feed: 'binance-futures · LIVE · 18ms', feedC: '#848D9B' },
+        { state: 'ERROR', c: '#D2665F', when: 'lastError present, or the update could not complete',
+          ev: 'UNKNOWN', evCls: 'b-mild', md: 'STALE', mdCls: 'b-warn',
+          dot: '#DB6660', feed: 'binance-futures · DISCONNECTED · retry 3/4', feedC: '#D2665F' },
+      ],
+
+      langStates: [
+        { a: 'on', b: '', k: 'selected', d: 'ink-hi on #161D25, 1px rule-2 border' },
+        { a: '', b: 'hov', k: 'hover', d: 'ink-3 lifts to ink; border stays transparent' },
+        { a: '', b: 'foc', k: 'focus-visible', d: '1px accent outline, 1px offset — keyboard only' },
+        { a: '', b: '', k: 'rest', d: 'ink-3, no border, no background' },
+      ],
+
+      axes: [
+        { k: 'DATA FEED HEALTH', c: '#43C892',
+          d: 'Can we reach Binance and are candles arriving. Owned by the feed cell and the dot.',
+          values: 'LIVE · STALE · DISCONNECTED' },
+        { k: 'ACTIVE MARKET EVENT', c: '#848D9B',
+          d: 'Has the detector opened a qualifying deleveraging episode. Owned by the Event chip.',
+          values: 'NONE · ACTIVE · UNKNOWN' },
+        { k: 'RECOVERY MODEL STATUS', c: '#74ADDA',
+          d: 'Is an event-relative baseline computed. Follows the event, never the feed.',
+          values: 'INACTIVE · BUILDING · READY · STALE' },
+      ],
+
+      statusSpec: [
+        { k: 'Event', a: 'NONE', b: 'EVT-2608-21A', c: '#848D9B' },
+        { k: 'Interval', a: '15m', b: '15m', c: '#848D9B' },
+        { k: 'Universe', a: '523 USDT-M perp', b: '523 USDT-M perp', c: '#848D9B' },
+        { k: 'Status', a: 'MONITORING', b: 'ACTIVE EVENT', c: '#74ADDA' },
+        { k: 'Last poll', a: '19:32:04 UTC', b: 'Last calc 19:30:00 UTC', c: '#848D9B' },
+      ],
+
+      rules: [
+        { ready: 'false', readyC: '#DB6660', building: '*', buildingC: '#565E6A', err: 'null', errC: '#565E6A',
+          ev: '—', evC: '#565E6A', state: 'INITIALIZING', cls: 'b-load',
+          headline: 'Initializing market monitor', sk: 'YES', skC: '#74ADDA', dot: 'per feed', dotC: '#848D9B',
+          note: 'Universe still loading. Bounded, with a progress count.', bg: 'transparent' },
+        { ready: 'true', readyC: '#43C892', building: 'true', buildingC: '#74ADDA', err: 'null', errC: '#565E6A',
+          ev: '—', evC: '#565E6A', state: 'INITIALIZING', cls: 'b-load',
+          headline: 'Initializing market monitor', sk: 'YES', skC: '#74ADDA', dot: 'per feed', dotC: '#848D9B',
+          note: 'Rebuild in flight. Previous data stays on screen if there is any.', bg: 'transparent' },
+        { ready: 'true', readyC: '#43C892', building: 'false', buildingC: '#848D9B', err: 'null', errC: '#565E6A',
+          ev: 'null', evC: '#C99A3A', state: 'NO ACTIVE EVENT', cls: 'b-monitor',
+          headline: 'No active deleveraging event', sk: 'NO', skC: '#43C892', dot: 'green', dotC: '#43C892',
+          note: 'Healthy and monitoring. modelReady = false is expected here.', bg: '#12100C' },
+        { ready: 'true', readyC: '#43C892', building: 'false', buildingC: '#848D9B', err: 'null', errC: '#565E6A',
+          ev: 'object', evC: '#43C892', state: 'ACTIVE EVENT', cls: 'b-rot',
+          headline: 'v0.1.0 Overview — unchanged', sk: 'NO', skC: '#43C892', dot: 'green', dotC: '#43C892',
+          note: 'Every existing screen renders exactly as it does today.', bg: 'transparent' },
+        { ready: '*', readyC: '#565E6A', building: '*', buildingC: '#565E6A', err: 'string', errC: '#DB6660',
+          ev: '*', evC: '#565E6A', state: 'ERROR', cls: 'b-err',
+          headline: 'Market data unavailable', sk: 'NO', skC: '#43C892', dot: 'red', dotC: '#DB6660',
+          note: 'Retry offered. Last complete snapshot stays visible, frozen and labelled.', bg: 'transparent' },
+      ],
+    }
+  }
+}
+</script>
+</body>
+</html>

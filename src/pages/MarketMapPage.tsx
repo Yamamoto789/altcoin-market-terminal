@@ -11,6 +11,8 @@ import { AppShell } from '@/components/shell/AppShell'
 import { Badge, Chip, ErrorBanner, Label, Panel } from '@/components/primitives'
 import { MarketMapScatter } from '@/components/charts/Statistical'
 import { useActiveEvent, useMarketMap, useWatchlist } from '@/data/hooks'
+import { useAppData } from '@/data/app-state'
+import { useI18n } from '@/i18n'
 import {
   INK,
   QUADRANT_GRID,
@@ -50,6 +52,7 @@ function QuadrantGrid({
 }: {
   quadrants: { quadrant: Quadrant; count: number; medianRecoveryPct: number; medianAlphaPct: number }[]
 }) {
+  const { locale } = useI18n()
   const byKey = new Map(quadrants.map((q) => [q.quadrant, q]))
   return (
     <div className="grid grid-cols-2 gap-px border-b border-rule bg-rule">
@@ -74,13 +77,13 @@ function QuadrantGrid({
             <div className="font-sans text-[9.5px] leading-[1.4] text-ink-3">{meta.blurb}</div>
             <div className="flex gap-3">
               <div>
-                <Label style={{ fontSize: 8 }}>Med rec</Label>
+                <Label style={{ fontSize: 8 }}>{locale === 'zh-TW' ? '恢復中位數' : 'Med rec'}</Label>
                 <div className="n mt-[3px] text-[11px] text-ink">
                   {q && q.count ? pct(q.medianRecoveryPct) : DASH}
                 </div>
               </div>
               <div>
-                <Label style={{ fontSize: 8 }}>Med alpha</Label>
+                <Label style={{ fontSize: 8 }}>{locale === 'zh-TW' ? 'Alpha 中位數' : 'Med alpha'}</Label>
                 <div
                   className="n mt-[3px] text-[11px]"
                   style={{
@@ -109,22 +112,23 @@ function SelectedCard({
   onWatch: () => void
   watched: boolean
 }) {
+  const { t, locale } = useI18n()
   const rows = [
-    { k: 'Recovery percentile', v: percentile(point.x), c: INK.hi },
+    { k: locale === 'zh-TW' ? '恢復百分位' : 'Recovery percentile', v: percentile(point.x), c: INK.hi },
     {
-      k: 'Recovery ratio',
+      k: locale === 'zh-TW' ? '恢復比例' : 'Recovery ratio',
       v: pct(point.recoveryPct),
       c: recoveryColor(point.recoveryPct),
     },
-    { k: 'Deleveraging alpha', v: signedPct(point.y), c: point.y > 0 ? INK.up : INK.down },
-    { k: 'Sector', v: point.sector, c: sectorColor(point.sector) },
-    { k: '24h notional', v: notional(point.size), c: INK.base },
-    { k: 'Quadrant', v: quadrantMeta(point.quadrant).label, c: INK.hi },
+    { k: locale === 'zh-TW' ? '去槓桿 Alpha' : 'Deleveraging alpha', v: signedPct(point.y), c: point.y > 0 ? INK.up : INK.down },
+    { k: t('common.sector'), v: point.sector, c: sectorColor(point.sector) },
+    { k: t('map.notional'), v: notional(point.size), c: INK.base },
+    { k: locale === 'zh-TW' ? '象限' : 'Quadrant', v: quadrantMeta(point.quadrant).label, c: INK.hi },
   ]
   return (
     <>
       <div className="ph">
-        <span className="pt">Selected</span>
+        <span className="pt">{locale === 'zh-TW' ? '已選取' : 'Selected'}</span>
         <span className="n text-[9.5px] text-ink-3">{quadrantMeta(point.quadrant).label}</span>
       </div>
       <div className="border-b border-rule p-3">
@@ -149,7 +153,7 @@ function SelectedCard({
       ))}
       <div className="flex gap-[7px] border-b border-rule p-3">
         <button type="button" className="btn pri flex-1" onClick={onOpen}>
-          Open Symbol Detail
+          {locale === 'zh-TW' ? '開啟標的詳情' : 'Open Symbol Detail'}
         </button>
         <button type="button" className="btn w-[74px]" onClick={onWatch}>
           {watched ? '✓ Watch' : '+ Watch'}
@@ -159,8 +163,30 @@ function SelectedCard({
   )
 }
 
+function InactiveMarketMap() {
+  const app = useAppData()
+  const { t } = useI18n()
+  if (app.state === 'ERROR') return <div className="flex flex-1 flex-col"><ErrorBanner title={t('overview.errorTitle')} detail={app.error?.message} /><div className="flex flex-1 items-center justify-center"><button type="button" className="btn" onClick={app.reload}>{t('common.retry')}</button></div></div>
+  if (app.state === 'INITIALIZING') return <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div>
+  const candidate = signedPct(app.health?.noEventCandidate?.medianDrawdownPct, 2)
+  return (
+    <div className="flex min-h-0 flex-1">
+      <Panel title={t('map.crossSection')} note={`0 symbols · ${t('overview.noBaseline')}`} className="min-w-0 flex-1 border-r border-rule-2">
+        <div className="flex h-[38px] shrink-0 items-center gap-2.5 border-b border-rule bg-[#0D1015] px-3"><Label>{t('map.colourBy')}</Label><span className="f">{t('map.emaState')}</span><span className="f">{t('common.sector')}</span><div className="h-4 w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{sector}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('map.noBaseline')}</Badge></div>
+        <div className="relative min-h-0 flex-1 p-5">
+          <svg width="100%" height="100%" viewBox="0 0 1140 820" preserveAspectRatio="none"><rect x="70" y="30" width="1030" height="720" fill="#0A0D11" stroke="#1B212A" />{[150,270,510,630].map((y) => <line key={y} x1="70" y1={y} x2="1100" y2={y} stroke="#12171D" />)}{[276,482,688,894].map((x) => <line key={x} x1={x} y1="30" x2={x} y2="750" stroke="#12171D" />)}<line x1="585" y1="30" x2="585" y2="750" stroke="#232B35" strokeDasharray="3 3" /><line x1="70" y1="390" x2="1100" y2="390" stroke="#232B35" strokeDasharray="3 3" /><text x="585" y="800" textAnchor="middle" fill="#565E6A" fontSize="10.5">{t('map.axisRecovery')}</text><text x="18" y="390" textAnchor="middle" fill="#565E6A" fontSize="10.5" transform="rotate(-90 18 390)">{t('map.axisAlpha')}</text></svg>
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><div className="max-w-[560px] border border-rule-2 bg-[rgb(10_13_17_/_92%)] px-[30px] py-[22px] text-center"><div className="text-[13px] font-semibold tracking-[.05em] text-ink-hi">{t('map.noActiveTitle')}</div><div className="mt-[11px] text-[11px] leading-[1.65] text-ink-3">{t('map.noActiveBody')}</div><div className="mt-4 flex justify-center gap-[26px] border-t border-rule pt-[14px]">{[[t('common.monitoring'),t('shell.active'),INK.up],[t('common.universe'),String(app.health?.universe.discovered ?? 0),INK.hi],[t('common.latestCandidate'),candidate,INK.base]].map(([label,value,color]) => <div key={label}><Label>{label}</Label><div className="n mt-2 text-[11.5px]" style={{ color }}>{value}</div></div>)}</div></div></div>
+        </div>
+      </Panel>
+      <div className="flex w-[340px] shrink-0 flex-col bg-panel"><div className="ph"><span className="pt">{t('map.quadrants')}</span><span className="n text-[9.5px] text-ink-3">{t('common.inactive')}</span></div>{QUADRANT_GRID.map((key) => { const meta = quadrantMeta(key); return <div key={key} className="border-b border-rule px-[14px] py-[13px]"><div className="flex items-center gap-2"><span className="h-[7px] w-[7px] border" style={{ borderColor: meta.color }} /><span className="n text-[10.5px] tracking-[.09em]" style={{ color: meta.color }}>{meta.label}</span><span className="dash ml-auto">—</span></div><div className="mt-2 text-[10px] leading-[1.55] text-ink-3">{meta.blurb}</div></div> })}<div className="border-b border-rule p-[14px]"><Label>{t('map.axisDefinitions')}</Label><div className="inact mt-2.5">{t('map.recoveryPercentileDefinition')}</div><div className="inact mt-2">{t('map.alphaDefinition')}</div></div><div className="mt-auto border-t border-rule p-[14px]"><div className="inact">{t('map.axesUnavailable')}</div></div></div>
+    </div>
+  )
+}
+
 export default function MarketMapPage() {
   const navigate = useNavigate()
+  const app = useAppData()
+  const { t, locale } = useI18n()
   const [params, setParams] = useSearchParams()
   const { data: event } = useActiveEvent()
   const { symbols: watchlist, toggle: toggleWatch } = useWatchlist()
@@ -193,11 +219,11 @@ export default function MarketMapPage() {
 
   return (
     <AppShell
-      module="Market Map"
+      module={t('shell.marketMap')}
       watchCount={watchlist.length}
       navFooter={
         <div className="border-t border-rule px-3 py-[10px]">
-          <Label className="mb-2 block">Bubble Size</Label>
+          <Label className="mb-2 block">{t('map.bubbleSize')}</Label>
           <svg width={150} height={52} className="block">
             <circle cx={14} cy={26} r={6} fill="none" stroke={INK.faint} />
             <circle cx={46} cy={26} r={11} fill="none" stroke={INK.faint} />
@@ -220,31 +246,32 @@ export default function MarketMapPage() {
               </text>
             ))}
           </svg>
-          <Label className="mt-[10px] block">24h notional</Label>
+          <Label className="mt-[10px] block">{t('map.notional')}</Label>
         </div>
       }
       status={[
-        { key: 'Event', value: event?.id ?? DASH },
-        { key: 'Plotted', value: `${points.length} / ${event?.universeSize ?? 0}` },
-        { key: 'Filter', value: 'liquidity ≥ $40M' },
-        { key: 'Last calc', value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : DASH },
+        { key: t('shell.event'), value: app.state === 'NO_ACTIVE_EVENT' ? t('shell.none') : event?.id ?? DASH },
+        { key: locale === 'zh-TW' ? '已繪製' : 'Plotted', value: `${points.length} / ${event?.universeSize ?? 0}` },
+        { key: locale === 'zh-TW' ? '篩選' : 'Filter', value: `${t('rotation.liquidity')} ≥ $40M` },
+        { key: t('common.lastCalc'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : DASH },
       ]}
       keys={[
-        { key: 'Click', action: 'Inspect' },
-        { key: '↵', action: 'Symbol detail' },
-        { key: 'C', action: 'Colour mode' },
+        { key: 'Click', action: locale === 'zh-TW' ? '檢視' : 'Inspect' },
+        { key: '↵', action: t('symbol.detail') },
+        { key: 'C', action: locale === 'zh-TW' ? '顏色模式' : 'Colour mode' },
       ]}
     >
+      {app.state !== 'ACTIVE_EVENT' ? <InactiveMarketMap /> : <>
       {error ? <ErrorBanner title="Market map could not be computed" detail={error.message} /> : null}
 
       <div className="flex min-h-0 flex-1">
         <Panel
-          title="Recovery × Alpha Cross-Section"
+          title={t('map.crossSection')}
           note={`${points.length} symbols · liquidity ≥ $40M`}
           className="min-w-0 flex-1 border-r border-rule-2"
         >
           <div className="flex h-[38px] shrink-0 items-center gap-[10px] border-b border-rule bg-[#0D1015] px-3">
-            <Label>Colour by</Label>
+            <Label>{t('map.colourBy')}</Label>
             <div className="flex gap-1">
               {(['EMA State', 'Sector'] as const).map((m) => (
                 <Chip key={m} active={colorBy === m} onClick={() => setColorBy(m)}>
@@ -253,7 +280,7 @@ export default function MarketMapPage() {
               ))}
             </div>
             <div className="h-4 w-px bg-rule-2" />
-            <Label>Sector</Label>
+            <Label>{t('common.sector')}</Label>
             <div className="flex gap-1">
               {SECTORS.map((s) => (
                 <Chip
@@ -273,7 +300,7 @@ export default function MarketMapPage() {
           <div className="min-h-0 flex-1 px-3 pb-2">
             {loading ? (
               <div className="flex h-full items-center justify-center">
-                <span className="n text-[10.5px] text-ink-3">Plotting cross-section…</span>
+                <span className="n text-[10.5px] text-ink-3">{locale === 'zh-TW' ? '正在繪製橫斷面…' : 'Plotting cross-section…'}</span>
               </div>
             ) : (
               <MarketMapScatter
@@ -288,7 +315,7 @@ export default function MarketMapPage() {
 
         <div className="flex w-[400px] shrink-0 flex-col overflow-hidden bg-panel">
           <div className="ph">
-            <span className="pt">Quadrant Breakdown</span>
+            <span className="pt">{locale === 'zh-TW' ? '象限分布' : 'Quadrant Breakdown'}</span>
             <span className="n text-[9.5px] text-ink-3">{points.length} symbols</span>
           </div>
           {data ? <QuadrantGrid quadrants={data.quadrants} /> : null}
@@ -303,7 +330,7 @@ export default function MarketMapPage() {
           ) : null}
 
           <div className="ph">
-            <span className="pt">EMA State Legend</span>
+            <span className="pt">{locale === 'zh-TW' ? 'EMA 狀態圖例' : 'EMA State Legend'}</span>
           </div>
           <div className="flex flex-col overflow-auto px-3 py-[9px]">
             {EMA_ORDER.map((s) => (
@@ -319,6 +346,7 @@ export default function MarketMapPage() {
           </div>
         </div>
       </div>
+      </>}
     </AppShell>
   )
 }

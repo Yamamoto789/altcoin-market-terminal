@@ -1,0 +1,87 @@
+{
+  "pages": [
+    { "id": "states-en", "name": "v0.1.1 States · EN" },
+    { "id": "zh-tw", "name": "繁體中文" },
+    { "id": "shell", "name": "Shell & Preservation" }
+  ],
+  "artboards": [
+    { "file": "Main.dc.html",         "title": "Overview — NO_ACTIVE_EVENT", "page": "states-en", "x": 0,    "y": 0,    "w": 1680, "h": 1060 },
+    { "file": "Initializing.dc.html", "title": "Overview — INITIALIZING",    "page": "states-en", "x": 1760, "y": 0,    "w": 1680, "h": 1060 },
+    { "file": "ErrorState.dc.html",   "title": "Overview — ERROR",           "page": "states-en", "x": 3520, "y": 0,    "w": 1680, "h": 1060 },
+    { "file": "Rotation.dc.html",     "title": "Rotation — NO_ACTIVE_EVENT", "page": "states-en", "x": 0,    "y": 1180, "w": 1680, "h": 1060 },
+    { "file": "MarketMap.dc.html",    "title": "Market Map — NO_ACTIVE_EVENT","page": "states-en","x": 1760, "y": 1180, "w": 1680, "h": 1060 },
+
+    { "file": "OverviewZh.dc.html",   "title": "總覽 — 目前沒有活躍的去槓桿事件", "page": "zh-tw", "x": 0,    "y": 0, "w": 1680, "h": 1060 },
+    { "file": "Glossary.dc.html",     "title": "Locale Contract — en / zh-TW",   "page": "zh-tw", "x": 1760, "y": 0, "w": 1680, "h": 1260 },
+
+    { "file": "Shell.dc.html",        "title": "Global Shell — v0.1.1",          "page": "shell", "x": 0,    "y": 0, "w": 1680, "h": 1240 },
+    { "file": "ActiveEvent.dc.html",  "title": "Overview — ACTIVE_EVENT (v0.1.0, unchanged)", "page": "shell", "x": 1760, "y": 0, "w": 1680, "h": 1060 }
+  ],
+  "annotations": [
+    {
+      "id": "note-no-event",
+      "page": "states-en",
+      "x": 0,
+      "y": -196,
+      "w": 500,
+      "text": "OVERVIEW — NO_ACTIVE_EVENT. The screen this patch exists for.\n\nSame 108px header band, same 62px strip below it, same 604 / flex / flex and 754 / flex panel widths as v0.1.0. What changed is what fills them.\n\nThe six header cells now read STATUS · FEED · UNIVERSE · LOADED · FAILED · LATEST STRESS CANDIDATE — one per stat cell, so the geometry is untouched.\n\n-9.55% is deliberately drawn in base ink, never in --down red. It is a measurement, not a signal."
+    },
+    {
+      "id": "note-init",
+      "page": "states-en",
+      "x": 1760,
+      "y": -196,
+      "w": 500,
+      "text": "OVERVIEW — INITIALIZING. The only state that may show skeletons.\n\nMotion is the tell: .sk / .sk2 pulse here and nowhere else. Compare the artboard on the left — nothing on it animates, every label is present, and absent values are em-dashes rather than grey bars.\n\nIt is also bounded: a determinate progress bar and a live 412 / 523 count, so the user can see it ending."
+    },
+    {
+      "id": "note-error",
+      "page": "states-en",
+      "x": 3520,
+      "y": -196,
+      "w": 500,
+      "text": "OVERVIEW — ERROR. Separate from no-event in every register.\n\nEvent reads UNKNOWN, never NONE — a feed failure is not evidence about market stress.\n\nThree dense columns instead of a void: what happened, feed status, what still works. One concise cause line, no stack trace.\n\nBelow that, the last complete snapshot stays on screen at 40% and clearly labelled FROZEN. The terminal degrades; it never blanks."
+    },
+    {
+      "id": "note-rotation-map",
+      "page": "states-en",
+      "x": 0,
+      "y": 1008,
+      "w": 500,
+      "text": "ROTATION — filter bar and all 16 column headers stay, rendered inert. No fake rows, no skeleton, no infinite blank table. The footer aggregate strip keeps its cells with em-dash values.\n\nMARKET MAP — axes, grid, quadrant split and quadrant definitions all render; only the points are absent. The message sits on the quadrant origin so the empty plot still teaches the model."
+    },
+    {
+      "id": "note-zh",
+      "page": "zh-tw",
+      "x": 0,
+      "y": -196,
+      "w": 500,
+      "text": "繁體中文 — the same screen, not a re-layout. Every panel width, row height and border is identical to the English artboard.\n\nTwo type adjustments carry the locale: micro-labels drop uppercase and .12em tracking (both latin devices) and grow 8.5px → 9.5px; body copy goes from 1.6 to 1.75 line-height.\n\nNumerals stay in IBM Plex Mono, so every column aligns identically in both locales.\n\nThe EN | 繁中 control is live on this artboard and on the English Overview — click either segment."
+    },
+    {
+      "id": "note-glossary",
+      "page": "zh-tw",
+      "x": 1760,
+      "y": -196,
+      "w": 500,
+      "text": "LOCALE CONTRACT. The implementation surface for zh-TW.\n\nThe enum column is the load-bearing one: EMA200_REJECTED stays EMA200_REJECTED on the wire and in every sort, filter and payload. Only its display string is localised.\n\nThe copy deck at the bottom carries every string the four states need, in both locales, ready to lift into the resource file."
+    },
+    {
+      "id": "note-shell",
+      "page": "shell",
+      "x": 0,
+      "y": -220,
+      "w": 500,
+      "text": "GLOBAL SHELL. The four top bars stacked so the differences are checkable at a glance — same geometry each time, only the chips, the feed word and the dot colour move.\n\nEvery status carries a WORD as well as a colour, so nothing depends on hue alone.\n\nThe state contract at the bottom is the fix, written as a table: row 3 (ready, not building, event = null) went to the skeleton in v0.1.0 and goes to MONITORING in v0.1.1."
+    },
+    {
+      "id": "note-preserved",
+      "page": "shell",
+      "x": 1760,
+      "y": -220,
+      "w": 500,
+      "text": "ACTIVE_EVENT — the v0.1.0 Overview, copied byte-for-byte as the regression baseline.\n\nNothing in this patch touches the active-event path. When an event exists, this is still exactly what renders: event header, regime track, breadth, both distributions, sector matrix, phase log.\n\nDiff this against any future build before shipping v0.1.1."
+    }
+  ],
+  "launch": { "view": "canvas", "page": "states-en" }
+}

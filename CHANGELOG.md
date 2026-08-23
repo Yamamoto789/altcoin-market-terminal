@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.1.1 — No-event UX and bilingual UI
+
+Design frozen as `design-v0.1.1`. See
+[`handoff/DESIGN_FREEZE_v0.1.1.md`](handoff/DESIGN_FREEZE_v0.1.1.md).
+
+### Fixed
+
+- A healthy backend with no qualifying deleveraging event no longer renders as
+  an indefinite loading skeleton. `event === null` and `modelReady === false`
+  are normal monitoring states, not loading states.
+
+### Added
+
+- Four distinct application states: `INITIALIZING`, `NO_ACTIVE_EVENT`,
+  `ACTIVE_EVENT`, `ERROR`.
+- Independent display of data-feed health, active-event state, and recovery-model
+  status.
+- A no-event monitoring screen carrying live feed, universe, coverage and the
+  latest stress candidate against the production event criteria.
+- Terminal empty states for Rotation and Market Map, event-relative by
+  definition and explicitly labelled as such.
+- A real error state, separate from no-event, with a concise cause, a retry
+  action, feed status, and the last complete snapshot frozen and labelled.
+- Traditional Chinese (`zh-TW`) alongside English, with a compact top-bar
+  selector on every route. English remains the default and the selected locale
+  persists across refreshes.
+
+### Unchanged
+
+- All ACTIVE_EVENT views. The v0.1.0 active-event artboard is preserved
+  byte-for-byte as the regression baseline.
+- Backend model, event detector, research pipeline and Frozen V1 artifacts.
+
 ## v0.1.0 — Research MVP
 
 ### Added

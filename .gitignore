@@ -16,9 +16,12 @@ research/cache/
 coverage/
 .vite/
 
-# Local editor/runtime state and redundant standalone design export.
+# Local editor/runtime state and redundant standalone design exports.
+# The .dc.html artboards are the tracked source; the seeded canvas is a 2.4M
+# build artifact reproducible with the design skill's seeder.
 .claude/
 altcoin-rotation-intelligence.html
+design/v0.1.1/deleveraging-monitor-v0-1-1.html
 
 # Research reports are local by default. Keep only the compact Frozen V1
 # integrity artifacts needed to audit the pre-registered OOS result.

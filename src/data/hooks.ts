@@ -25,6 +25,7 @@ import type {
   SymbolDetail,
 } from '@contracts/types'
 import { useRepository } from './repository'
+import { useAppData } from './app-state'
 
 export interface AsyncResult<T> {
   /** Last successful snapshot, or null before the first one lands. */
@@ -92,9 +93,15 @@ function useAsync<T>(
 }
 
 export function useActiveEvent(): AsyncResult<MarketEvent | null> {
-  const repo = useRepository()
-  const run = useCallback(() => repo.getActiveEvent(), [repo])
-  return useAsync(run, 'event:active')
+  const app = useAppData()
+  return {
+    snapshot: app.eventSnapshot,
+    data: app.event,
+    loading: app.state === 'INITIALIZING',
+    refreshing: app.refreshing,
+    error: app.error,
+    reload: app.reload,
+  }
 }
 
 export function useOverview(eventId: string | undefined): AsyncResult<OverviewSnapshot> {

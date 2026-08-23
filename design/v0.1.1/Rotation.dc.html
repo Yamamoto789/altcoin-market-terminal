@@ -1,0 +1,275 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up-hi:#43C892; --down-hi:#DB6660; --amber:#C99A3A; --blue:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-none{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-monitor{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:14px 14px 6px}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    /* Controls are present but inert while no event defines a universe to filter. */
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid #1C232B;background:#0A0D11;color:#454D58;border-radius:1px;white-space:nowrap}
+    .th{font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);height:30px;display:flex;align-items:center;justify-content:flex-end;padding:0 7px;border-bottom:1px solid var(--rule-2);background:#10141A;white-space:nowrap;flex-shrink:0}
+    .th.l{justify-content:flex-start}
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .dash{font-family:var(--f-mono);color:#3A424D}
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1060px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ TOP BAR ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 16px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi)">Rotation</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Event</span>
+      <span class="b b-none">NONE</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Recovery Model</span>
+      <span class="b b-none">INACTIVE</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;height:100%">
+      <div style="padding:0 12px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)" role="group" aria-label="Interface language">
+        <button type="button" class="lang on" aria-pressed="true">EN</button>
+        <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+        <button type="button" class="lang" aria-pressed="false">繁中</button>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+        <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+        <span class="n" style="font-size:10.5px;color:var(--ink-2)">binance-futures · LIVE · 18ms</span>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+        <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+
+    <!-- ═══ NAV RAIL ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:10px">Event Analytics</div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Overview</span></div>
+      <div class="nav on"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Rotation</span><span class="n" style="font-size:9px;color:var(--ink-3)">523</span></div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Map</span></div>
+      <div class="grp">Alpha Engines</div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Relative Value</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Arbitrage</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="grp">Workspace</div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Watchlist</span><span class="n" style="font-size:9px;color:var(--ink-3)">7</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Alerts</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div style="flex-grow:1"></div>
+      <div style="border-top:1px solid var(--rule);padding:10px 12px">
+        <div class="lbl" style="margin-bottom:8px">Saved Screens</div>
+        <sc-for list="{{saved}}" as="s" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0">
+            <span style="font:400 10.5px/1 var(--f-sans);color:var(--ink-3)">{{s.k}}</span>
+            <span class="dash" style="font-size:9.5px">—</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- ═══ CONTENT ═══ -->
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)">
+
+      <!-- ── FILTER BAR · geometry preserved, controls inert ── -->
+      <div style="flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2)">
+        <div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--rule)">
+          <div style="position:relative;display:flex;align-items:center">
+            <span style="position:absolute;left:8px;display:flex">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                <circle cx="5" cy="5" r="3.6" stroke="#3A424D" stroke-width="1.1"></circle>
+                <path d="M7.8 7.8 L11 11" stroke="#3A424D" stroke-width="1.1" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <div style="width:190px;height:26px;border:1px solid #1C232B;background:#0A0D11;padding:0 8px 0 26px;display:flex;align-items:center;border-radius:1px">
+              <span class="n" style="font-size:11px;color:#3A424D">Search symbol  /</span>
+            </div>
+          </div>
+          <div style="width:1px;height:18px;background:var(--rule-2)"></div>
+          <span class="lbl">Sector</span>
+          <sc-for list="{{sectors}}" as="s" hint-placeholder-count="8">
+            <span class="f">{{s}}</span>
+          </sc-for>
+          <div style="flex-grow:1"></div>
+          <span class="b b-none">FILTERS UNAVAILABLE</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 14px">
+          <span class="lbl">Quick</span>
+          <sc-for list="{{quick}}" as="q" hint-placeholder-count="8">
+            <span class="f">{{q}}</span>
+          </sc-for>
+          <div style="flex-grow:1"></div>
+          <span class="lbl">Sort</span>
+          <span class="dash" style="font-size:10.5px">—</span>
+        </div>
+      </div>
+
+      <!-- ── TABLE HEADER · full column set retained, so the screen still teaches the model ── -->
+      <div style="display:flex;flex-shrink:0">
+        <sc-for list="{{columns}}" as="c" hint-placeholder-count="16">
+          <div class="th {{c.align}}" style="width:{{c.w}}px;flex-grow:{{c.grow}}">{{c.label}}</div>
+        </sc-for>
+      </div>
+
+      <!-- ── EMPTY STATE · not a skeleton, not a blank table ── -->
+      <div style="flex-grow:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:0;padding:0 40px">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+          <circle cx="14.5" cy="14.5" r="10.5" stroke="#2F3946" stroke-width="1.3"></circle>
+          <path d="M22.4 22.4 L30.5 30.5" stroke="#2F3946" stroke-width="1.3" stroke-linecap="round"></path>
+          <path d="M9.5 14.5 L19.5 14.5" stroke="#2F3946" stroke-width="1.3" stroke-linecap="round"></path>
+        </svg>
+        <div style="text-align:center">
+          <div style="font:600 13px/1 var(--f-sans);letter-spacing:.05em;color:var(--ink-hi)">NO ACTIVE ROTATION EVENT</div>
+          <div style="margin-top:10px;max-width:520px;font:400 11px/1.65 var(--f-sans);color:var(--ink-3)">
+            Rotation rankings are event-relative. The scanner will populate automatically when a
+            qualifying market-wide deleveraging event is detected.
+          </div>
+        </div>
+
+        <!-- available monitoring information -->
+        <div style="display:flex;border:1px solid var(--rule-2);background:var(--panel);margin-top:6px">
+          <div style="padding:11px 18px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:8px">
+            <span class="lbl">Live Monitoring</span>
+            <div style="display:flex;align-items:center;gap:7px">
+              <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+              <span class="n" style="font-size:12px;color:var(--up-hi)">ACTIVE</span>
+            </div>
+          </div>
+          <div style="padding:11px 18px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:8px">
+            <span class="lbl">Universe</span>
+            <span class="n" style="font-size:12px;color:var(--ink-hi)">523</span>
+          </div>
+          <div style="padding:11px 18px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:8px">
+            <span class="lbl">Latest Candidate Median 6h DD</span>
+            <span class="n" style="font-size:12px;color:var(--ink)">-9.55%</span>
+          </div>
+          <div style="padding:11px 18px;display:flex;flex-direction:column;gap:8px">
+            <span class="lbl">Next Evaluation</span>
+            <span class="n" style="font-size:12px;color:var(--ink-2)">19:45:00 UTC</span>
+          </div>
+        </div>
+
+        <div style="margin-top:2px">
+          <span class="inact">Trigger threshold ≤ -15.00% median 6h drawdown, 2 of 4 stress conditions, ≥ 80% universe coverage.</span>
+        </div>
+      </div>
+
+      <!-- ── FOOTER AGGREGATE STRIP · geometry preserved, values dashed ── -->
+      <div style="height:34px;flex-shrink:0;display:flex;align-items:center;border-top:1px solid var(--rule-2);background:var(--panel-2)">
+        <sc-for list="{{footer}}" as="f" hint-placeholder-count="6">
+          <div style="padding:0 14px;height:100%;display:flex;align-items:center;gap:8px;border-right:1px solid var(--rule)">
+            <span class="lbl">{{f}}</span>
+            <span class="dash" style="font-size:11px">—</span>
+          </div>
+        </sc-for>
+        <div style="flex-grow:1"></div>
+        <div style="padding:0 14px">
+          <span class="inact">Aggregates are computed across the filtered event universe.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <sc-for list="{{status}}" as="s" hint-placeholder-count="5">
+      <div style="padding:0 13px;height:100%;display:flex;align-items:center;gap:6px;border-right:1px solid var(--rule)">
+        <span class="lbl">{{s.k}}</span>
+        <span class="n" style="font-size:10px;color:{{s.c}}">{{s.v}}</span>
+      </div>
+    </sc-for>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 13px;display:flex;align-items:center;gap:12px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span class="n" style="font-size:9px;color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 4px;background:#141920">{{k.k}}</span>
+          <span style="font:400 9.5px/1 var(--f-sans);color:var(--ink-3)">{{k.v}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const col = (label, w, align, grow) => ({ label: label, w: w, align: align, grow: grow || 0 })
+    return {
+      sectors: ['All', 'L1', 'L2', 'Meme', 'DeFi', 'AI', 'Gaming', 'Other'],
+      quick: ['Leaders', 'Strong Recovery', 'EMA200 Reclaim', 'EMA200 Rejected', 'New High', 'Extreme Crash', 'High Alpha', 'Losing Bid'],
+      saved: [{ k: 'EMA200 reclaims' }, { k: 'Extreme crash' }, { k: 'High alpha' }],
+      columns: [
+        col('#', 42, 'l'), col('Symbol', 96, 'l'), col('Price', 80, 'r'), col('24H', 62, 'r'),
+        col('Drawdown', 72, 'r'), col('Recovery', 64, 'r'), col('Rec %ile', 60, 'r'), col('T80', 52, 'r'),
+        col('Alpha', 64, 'r'), col('Alpha Z', 58, 'r'), col('Sector RS', 62, 'r'), col('Vol Z', 54, 'r'),
+        col('Taker Buy', 78, 'r'), col('Crash', 68, 'r'), col('Recovery', 84, 'r'), col('EMA State', 100, 'r'),
+      ],
+      footer: ['Rows', 'Median Recovery', 'Median Alpha', 'Above EMA200', 'New Highs', 'Notional 24h'],
+      status: [
+        { k: 'Event', v: 'NONE', c: '#848D9B' },
+        { k: 'Interval', v: '15m', c: '#848D9B' },
+        { k: 'Rows', v: '0 / 523', c: '#565E6A' },
+        { k: 'Status', v: 'MONITORING', c: '#74ADDA' },
+        { k: 'Last poll', v: '19:32:04 UTC', c: '#848D9B' },
+      ],
+      keys: [
+        { k: 'J K', v: 'Move' },
+        { k: '↵', v: 'Detail' },
+        { k: 'W', v: 'Watch' },
+        { k: '/', v: 'Search' },
+      ],
+    }
+  }
+}
+</script>
+</body>
+</html>

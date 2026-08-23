@@ -1,0 +1,291 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up-hi:#43C892; --down-hi:#DB6660; --amber:#C99A3A; --blue:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-none{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:14px 14px 6px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid #1C232B;background:#0A0D11;color:#454D58;border-radius:1px;white-space:nowrap}
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .dash{font-family:var(--f-mono);color:#3A424D}
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1060px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ TOP BAR ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 16px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi)">Market Map</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Event</span>
+      <span class="b b-none">NONE</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Recovery Model</span>
+      <span class="b b-none">INACTIVE</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;height:100%">
+      <div style="padding:0 12px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)" role="group" aria-label="Interface language">
+        <button type="button" class="lang on" aria-pressed="true">EN</button>
+        <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+        <button type="button" class="lang" aria-pressed="false">繁中</button>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+        <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+        <span class="n" style="font-size:10.5px;color:var(--ink-2)">binance-futures · LIVE · 18ms</span>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+        <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+
+    <!-- ═══ NAV RAIL ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:10px">Event Analytics</div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Overview</span></div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Rotation</span><span class="n" style="font-size:9px;color:var(--ink-3)">523</span></div>
+      <div class="nav on"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Map</span></div>
+      <div class="grp">Alpha Engines</div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Relative Value</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Arbitrage</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="grp">Workspace</div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Watchlist</span><span class="n" style="font-size:9px;color:var(--ink-3)">7</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Alerts</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div style="flex-grow:1"></div>
+      <div style="border-top:1px solid var(--rule);padding:10px 12px">
+        <div class="lbl" style="margin-bottom:8px">Bubble Size</div>
+        <svg width="150" height="52" style="display:block">
+          <circle cx="14" cy="26" r="6" fill="none" stroke="#2F3946"></circle>
+          <circle cx="46" cy="26" r="11" fill="none" stroke="#2F3946"></circle>
+          <circle cx="88" cy="26" r="17" fill="none" stroke="#2F3946"></circle>
+          <text x="14" y="48" text-anchor="middle" fill="#2F3946" font-size="8.5" font-family="IBM Plex Mono, monospace">50M</text>
+          <text x="46" y="48" text-anchor="middle" fill="#2F3946" font-size="8.5" font-family="IBM Plex Mono, monospace">250M</text>
+          <text x="88" y="48" text-anchor="middle" fill="#2F3946" font-size="8.5" font-family="IBM Plex Mono, monospace">900M</text>
+        </svg>
+        <div class="lbl" style="margin-top:10px">24h notional</div>
+      </div>
+    </div>
+
+    <!-- ═══ CONTENT ═══ -->
+    <div style="flex-grow:1;display:flex;min-height:0;background:var(--bg)">
+
+      <!-- ── PLOT PANEL ── -->
+      <div style="flex:1 1 0;min-width:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+        <div class="ph">
+          <span class="pt">Recovery × Alpha Cross-Section</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">0 symbols · no event baseline</span>
+        </div>
+
+        <!-- controls: preserved, inert -->
+        <div style="height:38px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--rule);background:#0D1015">
+          <span class="lbl">Colour by</span>
+          <span class="f">EMA State</span>
+          <span class="f">Sector</span>
+          <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+          <span class="lbl">Sector</span>
+          <sc-for list="{{sectors}}" as="s" hint-placeholder-count="8">
+            <span class="f">{{s}}</span>
+          </sc-for>
+          <div style="flex-grow:1"></div>
+          <span class="b b-none">NO BASELINE</span>
+        </div>
+
+        <!-- plot: axes and quadrants only. No points, no placeholder marks. -->
+        <div style="flex-grow:1;position:relative;min-height:0;padding:18px 20px 8px">
+          <svg width="100%" height="100%" viewBox="0 0 1140 820" preserveAspectRatio="none" style="display:block">
+            <!-- quadrant fields -->
+            <rect x="70" y="30" width="1030" height="720" fill="#0A0D11"></rect>
+            <!-- grid -->
+            <g stroke="#12171D" stroke-width="1">
+              <line x1="70" y1="150" x2="1100" y2="150"></line>
+              <line x1="70" y1="270" x2="1100" y2="270"></line>
+              <line x1="70" y1="510" x2="1100" y2="510"></line>
+              <line x1="70" y1="630" x2="1100" y2="630"></line>
+              <line x1="276" y1="30" x2="276" y2="750"></line>
+              <line x1="482" y1="30" x2="482" y2="750"></line>
+              <line x1="688" y1="30" x2="688" y2="750"></line>
+              <line x1="894" y1="30" x2="894" y2="750"></line>
+            </g>
+            <!-- midlines: the quadrant split -->
+            <line x1="585" y1="30" x2="585" y2="750" stroke="#232B35" stroke-width="1" stroke-dasharray="3 3"></line>
+            <line x1="70" y1="390" x2="1100" y2="390" stroke="#232B35" stroke-width="1" stroke-dasharray="3 3"></line>
+            <!-- frame -->
+            <rect x="70" y="30" width="1030" height="720" fill="none" stroke="#1B212A" stroke-width="1"></rect>
+            <!-- quadrant labels, dimmed -->
+            <text x="88" y="52" fill="#2C3542" font-size="11" font-family="IBM Plex Mono, monospace" letter-spacing="1.6">EARLY TURN</text>
+            <text x="1082" y="52" text-anchor="end" fill="#2C3542" font-size="11" font-family="IBM Plex Mono, monospace" letter-spacing="1.6">LEADER</text>
+            <text x="88" y="738" fill="#2C3542" font-size="11" font-family="IBM Plex Mono, monospace" letter-spacing="1.6">LAGGARD</text>
+            <text x="1082" y="738" text-anchor="end" fill="#2C3542" font-size="11" font-family="IBM Plex Mono, monospace" letter-spacing="1.6">MARKET BETA</text>
+            <!-- axis ticks -->
+            <g fill="#2F3946" font-size="10" font-family="IBM Plex Mono, monospace">
+              <text x="70" y="772" text-anchor="middle">0</text>
+              <text x="276" y="772" text-anchor="middle">20</text>
+              <text x="482" y="772" text-anchor="middle">40</text>
+              <text x="688" y="772" text-anchor="middle">60</text>
+              <text x="894" y="772" text-anchor="middle">80</text>
+              <text x="1100" y="772" text-anchor="middle">100</text>
+              <text x="58" y="34" text-anchor="end">+30</text>
+              <text x="58" y="154" text-anchor="end">+15</text>
+              <text x="58" y="394" text-anchor="end">0</text>
+              <text x="58" y="634" text-anchor="end">-15</text>
+              <text x="58" y="754" text-anchor="end">-30</text>
+            </g>
+            <text x="585" y="800" text-anchor="middle" fill="#565E6A" font-size="10.5" font-family="IBM Plex Sans, sans-serif" letter-spacing="1.4">RECOVERY PERCENTILE</text>
+            <text x="18" y="390" text-anchor="middle" fill="#565E6A" font-size="10.5" font-family="IBM Plex Sans, sans-serif" letter-spacing="1.4" transform="rotate(-90 18 390)">DELEVERAGING ALPHA %</text>
+          </svg>
+
+          <!-- the message sits inside the plot field, centred on the quadrant origin -->
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none">
+            <div style="text-align:center;background:rgb(10 13 17 / 92%);border:1px solid var(--rule-2);padding:22px 30px;max-width:560px">
+              <div style="font:600 13px/1 var(--f-sans);letter-spacing:.05em;color:var(--ink-hi)">NO ACTIVE MARKET MAP</div>
+              <div style="margin-top:11px;font:400 11px/1.65 var(--f-sans);color:var(--ink-3)">
+                Recovery percentile and deleveraging alpha require an active event baseline.
+                The monitor is running and will populate this view automatically after event detection.
+              </div>
+              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--rule);display:flex;justify-content:center;gap:26px">
+                <div>
+                  <div class="lbl" style="margin-bottom:7px">Monitoring</div>
+                  <div class="n" style="font-size:11.5px;color:var(--up-hi)">ACTIVE</div>
+                </div>
+                <div>
+                  <div class="lbl" style="margin-bottom:7px">Universe</div>
+                  <div class="n" style="font-size:11.5px;color:var(--ink-hi)">523</div>
+                </div>
+                <div>
+                  <div class="lbl" style="margin-bottom:7px">Latest Candidate</div>
+                  <div class="n" style="font-size:11.5px;color:var(--ink)">-9.55%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── QUADRANT LEGEND · definitions stay readable; only the counts are absent ── -->
+      <div style="width:340px;flex-shrink:0;background:var(--panel);display:flex;flex-direction:column">
+        <div class="ph"><span class="pt">Quadrants</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">inactive</span></div>
+        <sc-for list="{{quadrants}}" as="q" hint-placeholder-count="4">
+          <div style="padding:13px 14px;border-bottom:1px solid var(--rule)">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="width:7px;height:7px;border:1px solid {{q.c}};display:block"></span>
+              <span class="n" style="font-size:10.5px;letter-spacing:.09em;color:{{q.c}}">{{q.label}}</span>
+              <div style="flex-grow:1"></div>
+              <span class="dash" style="font-size:11px">—</span>
+            </div>
+            <div style="margin-top:8px;font:400 10px/1.55 var(--f-sans);color:var(--ink-3)">{{q.blurb}}</div>
+          </div>
+        </sc-for>
+        <div style="padding:13px 14px;border-bottom:1px solid var(--rule)">
+          <div class="lbl" style="margin-bottom:9px">Axis Definitions</div>
+          <div class="inact" style="margin-bottom:7px"><span class="n" style="color:var(--ink-2)">Recovery percentile</span> — rank of a symbol&#39;s recovery within the event universe.</div>
+          <div class="inact"><span class="n" style="color:var(--ink-2)">Deleveraging alpha</span> — recovery relative to the universe median over the same window.</div>
+        </div>
+        <div style="flex-grow:1"></div>
+        <div style="padding:13px 14px;border-top:1px solid var(--rule)">
+          <div class="inact">Both axes are defined against the event baseline. Neither exists while event state is <span class="n" style="color:var(--ink-2)">none</span>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <sc-for list="{{status}}" as="s" hint-placeholder-count="5">
+      <div style="padding:0 13px;height:100%;display:flex;align-items:center;gap:6px;border-right:1px solid var(--rule)">
+        <span class="lbl">{{s.k}}</span>
+        <span class="n" style="font-size:10px;color:{{s.c}}">{{s.v}}</span>
+      </div>
+    </sc-for>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 13px;display:flex;align-items:center;gap:12px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="3">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span class="n" style="font-size:9px;color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 4px;background:#141920">{{k.k}}</span>
+          <span style="font:400 9.5px/1 var(--f-sans);color:var(--ink-3)">{{k.v}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      sectors: ['All', 'L1', 'L2', 'Meme', 'DeFi', 'AI', 'Gaming', 'Other'],
+      quadrants: [
+        { label: 'EARLY TURN', c: '#3C556B', blurb: 'Lagging the tape but outperforming its own peer group — rotation candidate.' },
+        { label: 'LEADER', c: '#2C6B54', blurb: 'Fast recovery and positive deleveraging alpha. Capital is being absorbed here.' },
+        { label: 'LAGGARD', c: '#6B3D3A', blurb: 'Slow recovery and negative alpha. Bid has left; no structural repair.' },
+        { label: 'MARKET BETA', c: '#6B5A2C', blurb: 'Recovered with the tape, no idiosyncratic edge. Pure beta exposure.' },
+      ],
+      status: [
+        { k: 'Event', v: 'NONE', c: '#848D9B' },
+        { k: 'Plotted', v: '0 / 523', c: '#565E6A' },
+        { k: 'Filter', v: 'liquidity ≥ $40M', c: '#848D9B' },
+        { k: 'Status', v: 'MONITORING', c: '#74ADDA' },
+        { k: 'Last poll', v: '19:32:04 UTC', c: '#848D9B' },
+      ],
+      keys: [
+        { k: 'Click', v: 'Inspect' },
+        { k: '↵', v: 'Symbol detail' },
+        { k: 'C', v: 'Colour mode' },
+      ],
+    }
+  }
+}
+</script>
+</body>
+</html>

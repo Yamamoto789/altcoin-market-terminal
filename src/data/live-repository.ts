@@ -1,5 +1,5 @@
 import type {
-  ArbitrageKind, ArbitrageOpportunity, FeedStatus, MarketEvent, MarketMapPoint,
+  ArbitrageKind, ArbitrageOpportunity, FeedStatus, HealthStatus, MarketEvent, MarketMapPoint,
   OverviewSnapshot, QuadrantAggregate, RecoveryAsset, RotationPage, RotationQuery,
   RotationRepository, Sector, Snapshot, SymbolDetail,
 } from '@contracts/types'
@@ -10,6 +10,9 @@ export class LiveRotationRepository implements RotationRepository {
   private readonly baseUrl: string
   private lastSuccessAt = 0
   private lastLatencyMs = 0
+  private healthAttempt = 0
+  private feedStatus: FeedStatus = { state: 'CONNECTED', latencyMs: 0, lastMessageAt: 0 }
+  private readonly feedListeners = new Set<(status: FeedStatus) => void>()
 
   constructor(options: { baseUrl?: string } = {}) {
     this.baseUrl = (options.baseUrl ?? '/api').replace(/\/$/, '')
@@ -32,7 +35,42 @@ export class LiveRotationRepository implements RotationRepository {
     return await response.json() as T
   }
 
-  getActiveEvent() { return this.request<Snapshot<MarketEvent | null>>('/events/active') }
+  private publishFeed(status: FeedStatus) {
+    this.feedStatus = status
+    this.feedListeners.forEach((listener) => listener(status))
+  }
+
+  async getHealth(): Promise<HealthStatus> {
+    try {
+      const health = await this.request<HealthStatus>('/health')
+      this.healthAttempt = 0
+      this.publishFeed({
+        state: 'CONNECTED',
+        latencyMs: Math.round(this.lastLatencyMs),
+        lastMessageAt: this.lastSuccessAt,
+      })
+      return health
+    } catch (error) {
+      this.healthAttempt += 1
+      const ageMs = this.lastSuccessAt ? Date.now() - this.lastSuccessAt : Number.POSITIVE_INFINITY
+      this.publishFeed(this.lastSuccessAt && ageMs <= 90_000
+        ? { state: 'STALE', lastMessageAt: this.lastSuccessAt, ageMs }
+        : {
+            state: 'DISCONNECTED',
+            lastMessageAt: this.lastSuccessAt,
+            code: 0,
+            retryIn: 30,
+            attempt: this.healthAttempt,
+            maxAttempts: 10,
+          })
+      throw error
+    }
+  }
+
+  async getActiveEvent() {
+    const snapshot = await this.request<Snapshot<MarketEvent | null> & { computedAt?: number }>('/events/active')
+    return { ...snapshot, computedAt: snapshot.computedAt ?? Date.now() }
+  }
   listEvents(limit = 20) { return this.request<Snapshot<MarketEvent[]>>(`/events?limit=${encodeURIComponent(limit)}`) }
   getOverview(eventId: string) { return this.request<Snapshot<OverviewSnapshot>>(`/events/${encodeURIComponent(eventId)}/overview`) }
   queryRotation(query: RotationQuery) {
@@ -52,24 +90,9 @@ export class LiveRotationRepository implements RotationRepository {
   }
 
   subscribeFeedStatus(cb: (status: FeedStatus) => void): () => void {
-    let stopped = false
-    let attempt = 0
-    const check = async () => {
-      try {
-        await this.request('/health')
-        attempt = 0
-        if (!stopped) cb({ state: 'CONNECTED', latencyMs: Math.round(this.lastLatencyMs), lastMessageAt: this.lastSuccessAt })
-      } catch {
-        attempt += 1
-        const ageMs = this.lastSuccessAt ? Date.now() - this.lastSuccessAt : Number.POSITIVE_INFINITY
-        if (!stopped) cb(this.lastSuccessAt && ageMs <= 90_000
-          ? { state: 'STALE', lastMessageAt: this.lastSuccessAt, ageMs }
-          : { state: 'DISCONNECTED', lastMessageAt: this.lastSuccessAt, code: 0, retryIn: 30, attempt, maxAttempts: 10 })
-      }
-    }
-    void check()
-    const timer = window.setInterval(() => void check(), 30_000)
-    return () => { stopped = true; window.clearInterval(timer) }
+    this.feedListeners.add(cb)
+    cb(this.feedStatus)
+    return () => this.feedListeners.delete(cb)
   }
 
   subscribeRotation(_eventId: string, _cb: (rows: RecoveryAsset[]) => void): () => void {

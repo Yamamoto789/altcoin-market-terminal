@@ -1,0 +1,123 @@
+{
+  "specId": "design-v0.1.1",
+  "specHash": "89f338e8b01cc205c489f3f50b6ffcf428081139f8a42b897bbb3c81a894e3fc",
+  "frozenAt": "2026-08-23T00:00:00.000Z",
+  "status": "FROZEN",
+  "title": "Binance Deleveraging Monitor — v0.1.1 UI/UX patch",
+  "scope": "UI/UX only. No backend model, research, event-detector or Frozen V1 changes.",
+  "artifact": "https://claude.ai/code/artifact/935fe432-6a86-47f4-b67b-343f57b6dbf9",
+  "canvas": {
+    "file": "canvas.json",
+    "sha256": "2682f58ee9a2787f77ddae8ab191c69fc31406c53cf592f3fc64d964723e8deb"
+  },
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "title": "Overview — NO_ACTIVE_EVENT",
+      "page": "states-en",
+      "sha256": "4c243bfd39d344230f68c125b50b0ef030c0c3c29b0d1b36266ff687698b841d",
+      "bytes": 34439
+    },
+    {
+      "file": "Initializing.dc.html",
+      "title": "Overview — INITIALIZING",
+      "page": "states-en",
+      "sha256": "d55d24b81cbf3934afc38c0f4291178241d789b158c18211d4f536679e19cfbd",
+      "bytes": 20762
+    },
+    {
+      "file": "ErrorState.dc.html",
+      "title": "Overview — ERROR",
+      "page": "states-en",
+      "sha256": "a67bd2e1d2044313d82c96bab00fbb8148fb181f70f3c2a9ed63c7e8c0a3b19c",
+      "bytes": 27325
+    },
+    {
+      "file": "Rotation.dc.html",
+      "title": "Rotation — NO_ACTIVE_EVENT",
+      "page": "states-en",
+      "sha256": "f66759e4a5bdcdbef300802c9d98503fd2bc614a566b8933a005307e12036433",
+      "bytes": 17006
+    },
+    {
+      "file": "MarketMap.dc.html",
+      "title": "Market Map — NO_ACTIVE_EVENT",
+      "page": "states-en",
+      "sha256": "a94887c45d0415c8c37c694163f55d0e50f020541f48e167caffc573d98e8cc4",
+      "bytes": 19140
+    },
+    {
+      "file": "OverviewZh.dc.html",
+      "title": "總覽 — 目前沒有活躍的去槓桿事件",
+      "page": "zh-tw",
+      "sha256": "bef93775181c27223ebf50894fa9148ad9a0384e4c410bc7237ea1c9c78cb31a",
+      "bytes": 33517
+    },
+    {
+      "file": "Glossary.dc.html",
+      "title": "Locale Contract — en / zh-TW",
+      "page": "zh-tw",
+      "sha256": "a251a75c5ea38c70ba979664583996a01521759aa733e4f7f86c5d963a4206b4",
+      "bytes": 18229
+    },
+    {
+      "file": "Shell.dc.html",
+      "title": "Global Shell — v0.1.1",
+      "page": "shell",
+      "sha256": "0663aa9d948d37a52f0a7f3ed0a4489c600be1cb7d3d7f02d537ac6705bc7e43",
+      "bytes": 23135
+    },
+    {
+      "file": "ActiveEvent.dc.html",
+      "title": "Overview — ACTIVE_EVENT (v0.1.0)",
+      "page": "shell",
+      "sha256": "7888ed08fdc8204facb78482b4ef7a75219943497d1b599df20ca142bfc0378b",
+      "bytes": 39518
+    }
+  ],
+  "activeEventBaseline": {
+    "artboard": "ActiveEvent.dc.html",
+    "sourceOfTruth": "Main.dc.html",
+    "sha256": "7888ed08fdc8204facb78482b4ef7a75219943497d1b599df20ca142bfc0378b",
+    "rule": "Byte-identical to the v0.1.0 root artboard. Any divergence is an ACTIVE_EVENT regression."
+  },
+  "states": {
+    "INITIALIZING": {
+      "when": "ready === false || building === true",
+      "skeletons": true,
+      "headline": "Initializing market monitor"
+    },
+    "NO_ACTIVE_EVENT": {
+      "when": "ready && !building && lastError === null && event === null",
+      "skeletons": false,
+      "headline": "No active deleveraging event",
+      "note": "modelReady === false is expected here and is never, alone, a reason to show loading."
+    },
+    "ACTIVE_EVENT": {
+      "when": "ready && !building && lastError === null && event !== null",
+      "skeletons": false,
+      "headline": "v0.1.0 Overview — unchanged"
+    },
+    "ERROR": {
+      "when": "lastError !== null || the update could not complete",
+      "skeletons": false,
+      "headline": "Market data unavailable"
+    }
+  },
+  "locales": {
+    "default": "en",
+    "supported": [
+      "en",
+      "zh-TW"
+    ],
+    "contract": "Display text only. Backend enums, ticker symbols, interval codes and threshold identifiers cross the boundary unchanged."
+  },
+  "prohibited": [
+    "server/config/model.ts threshold changes",
+    "server/domain/eventDetector.ts changes",
+    "server/research/** changes",
+    "research/specs/frozen-v1.json changes",
+    "ACTIVE_EVENT visual changes not present in this design",
+    "v0.2 features: OI, Funding, Liquidations, Arbitrage"
+  ]
+}

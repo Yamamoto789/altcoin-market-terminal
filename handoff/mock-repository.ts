@@ -11,7 +11,7 @@
 
 import type {
   ArbitrageKind, ArbitrageOpportunity, BreadthMetric, Candle, CrashSeverity,
-  BreadthTimelinePoint, Distribution, EmaState, FeedStatus, MarketEvent, MarketMapPoint, OverviewSnapshot,
+  BreadthTimelinePoint, Distribution, EmaState, FeedStatus, HealthStatus, MarketEvent, MarketMapPoint, OverviewSnapshot,
   Quadrant, QuadrantAggregate, RecoveryAsset, RecoveryLevel, RecoveryState,
   MarketRegime, RotationPage, RotationQuery, RotationRepository, Sector, Snapshot, SymbolDetail,
   SymbolSeries, WickSeverity,
@@ -579,6 +579,20 @@ const delay = (ms = 140) => new Promise(r => setTimeout(r, ms))
 
 export class MockRotationRepository implements RotationRepository {
   private watchlist = ['ACEUSDT', 'TAOUSDT', 'PENDLEUSDT', 'SUIUSDT', 'INJUSDT', 'WIFUSDT', 'BONKUSDT']
+
+  async getHealth(): Promise<HealthStatus> {
+    await delay(40)
+    return {
+      ok: true,
+      ready: true,
+      modelReady: true,
+      building: false,
+      lastError: null,
+      computedAt: NOW,
+      universe: { discovered: UNIVERSE, loaded: UNIVERSE, failed: 0, requests: UNIVERSE + 6 },
+      noEventCandidate: null,
+    }
+  }
 
   async getActiveEvent() { await delay(); return wrap<MarketEvent | null>(EVENT) }
   async listEvents() { await delay(); return wrap([EVENT]) }

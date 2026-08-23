@@ -27,6 +27,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { RS_COLORS, RelativeStrengthChart } from '@/components/charts/Statistical'
 import { useActiveEvent, useRotation, useSymbolDetail, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
+import { useAppData } from '@/data/app-state'
+import { useI18n } from '@/i18n'
 import { metricGroups } from '@/design/metricGroups'
 import {
   INK,
@@ -94,6 +96,20 @@ const STATE_COLUMNS = [
   { key: 'recovery', label: 'Recovery', width: 84 },
   { key: 'ema', label: 'EMA State', width: 100 },
 ] as const
+
+const ZH_ROTATION_LABELS: Record<string, string> = {
+  Symbol: '標的', Price: '價格', Drawdown: '跌幅', Recovery: '恢復幅度',
+  'Rec %ile': '恢復百分位', Alpha: 'Alpha', 'Alpha Z': 'Alpha Z',
+  'Sector RS': '板塊 RS', 'Vol Z': '成交量 Z', 'Taker Buy': '主動買入',
+  Crash: '下跌', 'EMA State': 'EMA 狀態', Leaders: '領先標的',
+  'Strong Recovery': '強勢恢復', 'EMA200 Reclaim': 'EMA200 站回',
+  'EMA200 Rejected': 'EMA200 受阻回落', 'New High': '創新高',
+  'Extreme Crash': '極端下跌', 'High Alpha': '高 Alpha', 'Losing Bid': '買盤轉弱',
+}
+
+function rotationLabel(label: string, locale: 'en' | 'zh-TW') {
+  return locale === 'zh-TW' ? ZH_ROTATION_LABELS[label] ?? label : label
+}
 
 const QUICK_FILTERS: { key: QuickFilter; label: string }[] = [
   { key: 'LEADERS', label: 'Leaders' },
@@ -349,8 +365,48 @@ function Inspector({
 
 /* ── page ──────────────────────────────────────────────────────────── */
 
+function RotationNonActiveState() {
+  const app = useAppData()
+  const { t, locale } = useI18n()
+  const health = app.health
+  const candidate = signedPct(health?.noEventCandidate?.medianDrawdownPct, 2)
+  const at = health?.noEventCandidate?.at ?? app.lastPolledAt
+  const next = at ? Math.ceil(at / 900_000) * 900_000 : null
+  if (app.state === 'ERROR') {
+    return <div className="flex flex-1 flex-col"><ErrorBanner title={t('overview.errorTitle')} detail={app.error?.message} action={<button type="button" className="btn" onClick={app.reload}>{t('common.retry')}</button>} /><div className="flex flex-1 items-center justify-center"><span className="inact">{t('overview.errorBody')}</span></div></div>
+  }
+  if (app.state === 'INITIALIZING') {
+    return <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div>
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-panel">
+      <div className="shrink-0 border-b border-rule-2 bg-panel-2">
+        <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]"><div className="relative flex items-center"><Icon name="search" size={11} color={INK.faint} /><div className="ml-2 flex h-[26px] w-[190px] items-center border border-rule-2 px-2"><span className="n text-[11px] text-[#3A424D]">{t('rotation.searchSymbol')}</span></div></div><div className="h-[18px] w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{sector}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('rotation.filtersUnavailable')}</Badge></div>
+        <div className="flex items-center gap-2 px-[14px] py-2"><Label>{t('rotation.quick')}</Label><span className="dash">—</span><div className="flex-1" /><Label>{t('rotation.sort')}</Label><span className="dash">—</span></div>
+      </div>
+      <div className="flex h-[27px] shrink-0 bg-panel-2">{COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}{STATE_COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}</div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-10">
+        <Icon name="search" size={34} color="#2F3946" width={1.3} />
+        <div className="text-center"><div className="text-[13px] font-semibold tracking-[.05em] text-ink-hi">{t('rotation.noActiveTitle')}</div><div className="mt-2.5 max-w-[520px] text-[11px] leading-[1.65] text-ink-3">{t('rotation.noActiveBody')}</div></div>
+        <div className="mt-1.5 flex border border-rule-2 bg-panel">
+          {[
+            [t('rotation.liveMonitoring'), t('shell.active'), INK.up],
+            [t('common.universe'), String(health?.universe.discovered ?? 0), INK.hi],
+            [t('rotation.latestCandidateDd'), candidate, INK.base],
+            [t('rotation.nextEvaluation'), next ? `${utcTime(next)} UTC` : DASH, INK.base],
+          ].map(([label, value, color]) => <div key={label} className="flex flex-col gap-2 border-r border-rule px-[18px] py-[11px] last:border-r-0"><Label>{label}</Label><span className="n text-[12px]" style={{ color }}>{value}</span></div>)}
+        </div>
+        <div className="inact">{t('rotation.triggerNote')}</div>
+      </div>
+      <div className="flex h-[34px] shrink-0 items-center border-t border-rule-2 bg-panel-2"><Label className="px-[14px]">{t('rotation.rows')}</Label><span className="dash">—</span></div>
+    </div>
+  )
+}
+
 export default function RotationPage() {
   const navigate = useNavigate()
+  const app = useAppData()
+  const { t, locale } = useI18n()
   const [params, setParams] = useSearchParams()
   const { data: event } = useActiveEvent()
   const { symbols: watchlist, toggle: toggleWatch } = useWatchlist()
@@ -506,15 +562,15 @@ export default function RotationPage() {
     }
   }
 
-  const sortLabel = COLUMNS.find((c) => c.key === sortKey)?.label ?? 'Rank'
+  const sortLabel = rotationLabel(COLUMNS.find((c) => c.key === sortKey)?.label ?? 'Rank', locale)
 
   return (
     <AppShell
-      module="Rotation"
+      module={t('shell.rotation')}
       watchCount={watchlist.length}
       navFooter={
         <div className="border-t border-rule px-3 py-[10px]">
-          <Label className="mb-2 block">Saved Screens</Label>
+          <Label className="mb-2 block">{locale === 'zh-TW' ? '已儲存篩選' : 'Saved Screens'}</Label>
           {[
             { k: 'EMA200 reclaims', n: counts.EMA200_RECLAIM },
             { k: 'Extreme crash', n: counts.EXTREME_CRASH },
@@ -528,18 +584,19 @@ export default function RotationPage() {
         </div>
       }
       status={[
-        { key: 'Event', value: event?.id ?? DASH },
-        { key: 'Interval', value: event?.interval ?? DASH },
-        { key: 'Rows', value: `${data?.matched ?? 0} / ${data?.universeSize ?? 0}` },
-        { key: 'Last calc', value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : DASH },
+        { key: t('shell.event'), value: app.state === 'NO_ACTIVE_EVENT' ? t('shell.none') : event?.id ?? DASH },
+        { key: t('common.interval'), value: event?.interval ?? '15m' },
+        { key: t('rotation.rows'), value: app.state === 'NO_ACTIVE_EVENT' ? DASH : `${data?.matched ?? 0} / ${data?.universeSize ?? 0}` },
+        { key: app.state === 'ACTIVE_EVENT' ? t('common.lastCalc') : t('common.lastPoll'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : app.lastPolledAt ? `${utcTime(app.lastPolledAt)} UTC` : DASH },
       ]}
       keys={[
-        { key: 'J K', action: 'Move' },
-        { key: '↵', action: 'Detail' },
-        { key: 'W', action: 'Watch' },
-        { key: '/', action: 'Search' },
+        { key: 'J K', action: locale === 'zh-TW' ? '移動' : 'Move' },
+        { key: '↵', action: locale === 'zh-TW' ? '詳情' : 'Detail' },
+        { key: 'W', action: locale === 'zh-TW' ? '觀察' : 'Watch' },
+        { key: '/', action: t('common.search') },
       ]}
     >
+      {app.state !== 'ACTIVE_EVENT' ? <RotationNonActiveState /> : <>
       {/* ── filter bar ───────────────────────────────────────────── */}
       <div className="shrink-0 border-b border-rule-2 bg-panel-2">
         <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]">
@@ -551,13 +608,13 @@ export default function RotationPage() {
               ref={searchRef}
               className="q"
               type="text"
-              placeholder="Search symbol  /"
+              placeholder={t('rotation.searchSymbol')}
               value={search}
               onChange={(e) => patch({ q: e.target.value.toUpperCase() || null })}
             />
           </div>
           <div className="h-[18px] w-px bg-rule-2" />
-          <Label>Sector</Label>
+          <Label>{t('common.sector')}</Label>
           <div className="flex gap-1">
             {SECTORS.map((s) => (
               <Chip
@@ -570,14 +627,14 @@ export default function RotationPage() {
             ))}
           </div>
           <div className="flex-1" />
-          <SelectFace label="Liquidity" value="≥ $60M" />
-          <SelectFace label="Crash" value="All" />
-          <SelectFace label="Recovery" value="All" />
+          <SelectFace label={t('rotation.liquidity')} value="≥ $60M" />
+          <SelectFace label={t('rotation.crash')} value={locale === 'zh-TW' ? '全部' : 'All'} />
+          <SelectFace label={t('rotation.recovery')} value={locale === 'zh-TW' ? '全部' : 'All'} />
           <SelectFace label="EMA" value="All" />
-          <SelectFace label="Columns" dashed icon={<Icon name="columns" size={10} color={INK.dim} />} />
+          <SelectFace label={t('rotation.columns')} dashed icon={<Icon name="columns" size={10} color={INK.dim} />} />
         </div>
         <div className="flex items-center gap-2 px-[14px] py-2">
-          <Label>Quick</Label>
+          <Label>{t('rotation.quick')}</Label>
           <div className="flex gap-1">
             {QUICK_FILTERS.map((q) => (
               <Chip
@@ -587,7 +644,7 @@ export default function RotationPage() {
                 count={counts[q.key] ?? DASH}
                 onClick={() => patch({ quick: quick === q.key ? null : q.key })}
               >
-                {q.label}
+                {rotationLabel(q.label, locale)}
               </Chip>
             ))}
           </div>
@@ -625,7 +682,7 @@ export default function RotationPage() {
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span>
-                            {c.label}
+                            {rotationLabel(c.label, locale)}
                             {sortKey === c.key ? (sortDir === 'asc' ? ' ▴' : ' ▾') : ''}
                           </span>
                         </TooltipTrigger>
@@ -635,7 +692,7 @@ export default function RotationPage() {
                   ))}
                   {STATE_COLUMNS.map((c) => (
                     <th key={c.key} style={{ width: c.width, cursor: 'default' }}>
-                      {c.label}
+                      {rotationLabel(c.label, locale)}
                     </th>
                   ))}
                 </tr>
@@ -837,6 +894,7 @@ export default function RotationPage() {
           </Panel>
         )}
       </div>
+      </>}
     </AppShell>
   )
 }

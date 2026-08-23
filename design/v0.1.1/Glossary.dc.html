@@ -1,0 +1,329 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up-hi:#43C892; --down-hi:#DB6660; --amber:#C99A3A; --blue:#5B93C4;
+      --purple:#9B7BE0;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC','PingFang TC','Microsoft JhengHei',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-lock{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .frame{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .cap{height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px}
+    .capk{font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)}
+    .capd{font:400 10px/1.4 var(--f-sans);color:var(--ink-3)}
+    .note{font:400 10.5px/1.65 var(--f-sans);color:var(--ink-3)}
+    .tr{display:flex;align-items:center;height:23px;border-bottom:1px solid #0F1318;padding:0 12px;gap:10px}
+    .en{font:400 10.5px/1 var(--f-sans);color:var(--ink-2);flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .zh{font:400 11.5px/1 var(--f-sans);color:var(--ink-hi);flex:1 1 0;min-width:0}
+    .arrow{color:#2F3742;font:400 9px/1 var(--f-mono);flex-shrink:0}
+    .enum{font:500 10px/1 var(--f-mono);color:var(--purple);width:150px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1260px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ SHEET HEADER ═══ -->
+  <div style="height:62px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 24px;gap:14px">
+    <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+      <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+      <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+    </svg>
+    <div>
+      <div style="font:600 13px/1 var(--f-sans);letter-spacing:.16em;color:var(--ink-hi)">LOCALE CONTRACT — en / zh-TW</div>
+      <div style="font:400 10px/1.3 var(--f-sans);color:var(--ink-3);margin-top:5px">The translation surface is display text only. Enum values, symbols and interval codes cross the boundary unchanged.</div>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;gap:22px">
+      <div style="max-width:270px">
+        <div class="lbl" style="color:var(--up-hi)">Translated</div>
+        <div class="note" style="margin-top:5px">Navigation, panel titles, labels, empty-state copy, status words, tooltips.</div>
+      </div>
+      <div style="max-width:270px">
+        <div class="lbl" style="color:var(--amber)">Never translated</div>
+        <div class="note" style="margin-top:5px">Backend enums, ticker symbols, EMA and threshold identifiers, UTC, exchange names.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;padding:18px 24px 24px;display:flex;flex-direction:column;gap:16px;min-height:0">
+
+    <!-- ══ ROW 1 ══ -->
+    <div style="height:520px;flex-shrink:0;display:flex;gap:16px">
+
+      <!-- terminology -->
+      <div class="frame" style="width:640px;flex-shrink:0">
+        <div class="cap">
+          <span class="b b-mild">01</span>
+          <span class="capk">UI terminology</span>
+          <span class="capd">Professional register — market terms keep their English where translating them costs clarity.</span>
+        </div>
+        <div style="flex-grow:1;display:flex;min-height:0">
+          <div style="flex:1 1 0;min-width:0;border-right:1px solid var(--rule);padding-top:6px">
+            <sc-for list="{{termsA}}" as="t" hint-placeholder-count="19">
+              <div class="tr">
+                <span class="en">{{t.en}}</span>
+                <span class="arrow">→</span>
+                <span class="zh">{{t.zh}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex:1 1 0;min-width:0;padding-top:6px">
+            <sc-for list="{{termsB}}" as="t" hint-placeholder-count="19">
+              <div class="tr">
+                <span class="en">{{t.en}}</span>
+                <span class="arrow">→</span>
+                <span class="zh">{{t.zh}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+
+      <!-- enum mapping -->
+      <div class="frame" style="width:520px;flex-shrink:0">
+        <div class="cap">
+          <span class="b b-lock">LOCKED</span>
+          <span class="capk">Enum → display</span>
+          <span class="capd">The value on the wire never changes.</span>
+        </div>
+        <div style="display:flex;padding:8px 12px 6px;gap:10px">
+          <span class="lbl" style="width:150px">Backend enum</span>
+          <span class="lbl" style="flex:1 1 0">English</span>
+          <span class="lbl" style="flex:1 1 0">繁體中文</span>
+        </div>
+        <div style="flex-grow:1;overflow:hidden">
+          <sc-for list="{{enums}}" as="e" hint-placeholder-count="19">
+            <div class="tr">
+              <span class="enum">{{e.k}}</span>
+              <span class="en">{{e.en}}</span>
+              <span class="zh" style="font-size:11px">{{e.zh}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="padding:11px 14px;border-top:1px solid var(--rule)">
+          <div class="note">Display maps live in the front end only. Sorting, filtering and API payloads keep using the enum.</div>
+        </div>
+      </div>
+
+      <!-- do not translate + CJK type -->
+      <div class="frame" style="flex:1 1 0;min-width:0">
+        <div class="cap">
+          <span class="b b-mild">02</span>
+          <span class="capk">Identifiers &amp; CJK type</span>
+        </div>
+        <div style="padding:14px 16px">
+          <div class="lbl" style="margin-bottom:10px">Do not translate</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <sc-for list="{{keep}}" as="k" hint-placeholder-count="14">
+              <span class="b b-mild" style="font-size:9.5px;padding:4px 6px">{{k}}</span>
+            </sc-for>
+          </div>
+          <div class="note" style="margin-top:12px">
+            Ticker symbols stay verbatim — <span class="n" style="color:var(--ink-2)">GALAUSDT</span>,
+            <span class="n" style="color:var(--ink-2)">SUIUSDT</span>,
+            <span class="n" style="color:var(--ink-2)">BTCUSDT</span>. So do interval codes
+            (<span class="n" style="color:var(--ink-2)">15m</span>), contract types
+            (<span class="n" style="color:var(--ink-2)">USDT-M PERP</span>) and every threshold
+            token (<span class="n" style="color:var(--ink-2)">T25 T50 T80 T100</span>).
+          </div>
+
+          <div class="lbl" style="margin:18px 0 10px">CJK typography</div>
+          <sc-for list="{{cjk}}" as="c" hint-placeholder-count="5">
+            <div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid #10141A">
+              <span class="n" style="font-size:9.5px;color:var(--ink-2);width:96px;flex-shrink:0">{{c.k}}</span>
+              <span style="flex:1 1 0;font:400 10px/1.55 var(--f-sans);color:var(--ink-3)">{{c.d}}</span>
+            </div>
+          </sc-for>
+          <div class="note" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)">
+            Font stack: <span class="n" style="color:var(--ink-2)">IBM Plex Sans</span> →
+            <span class="n" style="color:var(--ink-2)">Noto Sans TC</span> →
+            <span class="n" style="color:var(--ink-2)">PingFang TC</span> →
+            <span class="n" style="color:var(--ink-2)">Microsoft JhengHei</span>.
+            Numerals stay in IBM Plex Mono in both locales, so columns keep aligning.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ROW 2 · COPY DECK ══ -->
+    <div class="frame" style="flex-grow:1;min-height:0">
+      <div class="cap">
+        <span class="b b-mild">03</span>
+        <span class="capk">State copy — both locales</span>
+        <span class="capd">Every string the four states need. Headline, body, and the one-line panel notes.</span>
+      </div>
+      <div style="display:flex;padding:9px 14px 7px;gap:16px;border-bottom:1px solid var(--rule-2);background:#0D1116">
+        <span class="lbl" style="width:150px">Surface</span>
+        <span class="lbl" style="flex:1 1 0">English</span>
+        <span class="lbl" style="flex:1 1 0">繁體中文</span>
+      </div>
+      <div style="flex-grow:1;min-height:0">
+        <sc-for list="{{copy}}" as="c" hint-placeholder-count="6">
+          <div style="display:flex;gap:16px;padding:11px 14px;border-bottom:1px solid #0F1318">
+            <div style="width:150px;flex-shrink:0">
+              <div class="n" style="font-size:10px;letter-spacing:.06em;color:{{c.c}}">{{c.state}}</div>
+              <div style="font:400 9.5px/1.4 var(--f-sans);color:var(--ink-3);margin-top:5px">{{c.where}}</div>
+            </div>
+            <div style="flex:1 1 0;min-width:0">
+              <div style="font:600 11.5px/1.35 var(--f-sans);color:var(--ink-hi)">{{c.enTitle}}</div>
+              <div style="font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3);margin-top:6px;white-space:pre-line">{{c.enBody}}</div>
+            </div>
+            <div style="flex:1 1 0;min-width:0">
+              <div style="font:600 12px/1.45 var(--f-sans);color:var(--ink-hi)">{{c.zhTitle}}</div>
+              <div style="font:400 11px/1.75 var(--f-sans);color:var(--ink-3);margin-top:6px;white-space:pre-line">{{c.zhBody}}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const t = (en, zh) => ({ en: en, zh: zh })
+    return {
+      termsA: [
+        t('Overview', '總覽'),
+        t('Rotation', '輪動'),
+        t('Market Map', '市場地圖'),
+        t('Symbol Detail', '標的明細'),
+        t('Watchlist', '自選清單'),
+        t('Market Status', '市場狀態'),
+        t('Market Breadth', '市場廣度'),
+        t('Recovery Distribution', '恢復分布'),
+        t('Crash Severity Distribution', '下跌嚴重度分布'),
+        t('Sector Recovery', '板塊恢復'),
+        t('Top Alpha', 'Alpha 領先'),
+        t('Bottom Alpha', 'Alpha 落後'),
+        t('Rotation Extremes', '輪動極端值'),
+        t('Event Phase Log', '事件階段紀錄'),
+        t('No Active Deleveraging Event', '目前沒有活躍的去槓桿事件'),
+        t('Monitoring Live', '即時監控中'),
+        t('Universe', '監控範圍'),
+        t('Latest Stress Candidate', '最新壓力候選'),
+        t('Market Stress', '市場壓力'),
+      ],
+      termsB: [
+        t('Structural Low', '結構低點'),
+        t('Wick Low', '插針低點'),
+        t('FOMO High', 'FOMO 高點'),
+        t('Recovery', '恢復幅度'),
+        t('Max Recovery', '最大恢復幅度'),
+        t('Reclaim', '重新站上'),
+        t('Rejected', '受阻回落'),
+        t('Holding EMA200', '守住 EMA200'),
+        t('Feed', '行情來源'),
+        t('Recovery Model', '恢復模型'),
+        t('Detector', '偵測器'),
+        t('Coverage', '覆蓋率'),
+        t('Loaded', '已載入'),
+        t('Failed', '失敗'),
+        t('Interval', '週期'),
+        t('Event Criteria', '事件判定條件'),
+        t('Median 6h Drawdown', '6 小時中位數跌幅'),
+        t('Last poll', '最後輪詢'),
+        t('Retry', '重試'),
+      ],
+      enums: [
+        { k: 'LEADER', en: 'Leader', zh: '領先' },
+        { k: 'TREND_RECOVERED', en: 'Trend Recovered', zh: '趨勢已恢復' },
+        { k: 'HOLDING_EMA200', en: 'Holding EMA200', zh: '守住 EMA200' },
+        { k: 'RECLAIM', en: 'Reclaim', zh: '重新站上' },
+        { k: 'TESTING_EMA200', en: 'Testing EMA200', zh: '測試 EMA200' },
+        { k: 'EMA200_REJECTED', en: 'EMA200 Rejected', zh: 'EMA200 受阻回落' },
+        { k: 'BOUNCE', en: 'Bounce', zh: '反彈' },
+        { k: 'BROKEN', en: 'Broken', zh: '結構破壞' },
+        { k: 'MILD', en: 'Mild', zh: '輕微' },
+        { k: 'CRASH', en: 'Crash', zh: '下跌' },
+        { k: 'SEVERE', en: 'Severe', zh: '嚴重' },
+        { k: 'EXTREME', en: 'Extreme', zh: '極端' },
+        { k: 'CAPITULATION', en: 'Capitulation', zh: '投降式賣壓' },
+        { k: 'WEAK', en: 'Weak', zh: '疲弱' },
+        { k: 'RECOVERING', en: 'Recovering', zh: '恢復中' },
+        { k: 'STRONG', en: 'Strong', zh: '強勢' },
+        { k: 'NEW_HIGH', en: 'New High', zh: '創新高' },
+        { k: 'DELEVERAGING', en: 'Deleveraging', zh: '去槓桿' },
+        { k: 'ROTATION', en: 'Rotation', zh: '輪動' },
+      ],
+      keep: ['BTC', 'ETH', 'USDT', 'Binance', 'EMA20', 'EMA200', 'T25', 'T50', 'T80', 'T100', 'OI', 'Funding', 'UTC', 'FOMO'],
+      cjk: [
+        { k: 'Micro labels', d: 'uppercase + .12em tracking are latin devices. The CJK label drops both and grows 8.5px → 9.5px.' },
+        { k: 'Line height', d: 'body copy goes 1.6 → 1.75. Chinese needs the extra leading at terminal sizes.' },
+        { k: 'Numerals', d: 'stay in IBM Plex Mono, tabular. Column alignment is identical in both locales.' },
+        { k: 'Layout', d: 'no width changes. Chinese is shorter per line; the extra room absorbs long labels instead.' },
+        { k: 'Mixed runs', d: 'a space either side of latin inside Chinese — 高於 EMA200, 6 小時中位數跌幅.' },
+      ],
+      copy: [
+        {
+          state: 'INITIALIZING', c: '#74ADDA', where: 'Overview · headline',
+          enTitle: 'Initializing market monitor',
+          enBody: 'Loading Binance Futures universe and closed 15m candles…',
+          zhTitle: '正在初始化市場監控',
+          zhBody: '正在載入 Binance Futures 監控範圍與已收盤的 15 分鐘 K 線…',
+        },
+        {
+          state: 'NO ACTIVE EVENT', c: '#848D9B', where: 'Overview · headline + body',
+          enTitle: 'No active deleveraging event',
+          enBody: 'The live Binance Futures monitor is running normally.\nNo market-wide stress episode currently satisfies the production event criteria.\n\nRecovery and rotation analytics will populate automatically when an event is detected.',
+          zhTitle: '目前沒有活躍的去槓桿事件',
+          zhBody: 'Binance Futures 即時監控正在正常運行。\n目前沒有市場層級的壓力事件符合正式偵測條件。\n\n當系統自動偵測到事件後，恢復與輪動分析將自動顯示。',
+        },
+        {
+          state: 'ERROR', c: '#D2665F', where: 'Overview · banner + headline',
+          enTitle: 'Market data unavailable',
+          enBody: 'The live monitor could not complete the current update.\n\nRetry now · View feed log',
+          zhTitle: '市場資料暫時無法使用',
+          zhBody: '即時監控未能完成本次更新。\n\n立即重試 · 檢視連線紀錄',
+        },
+        {
+          state: 'ROTATION · NO EVENT', c: '#848D9B', where: 'Rotation · empty state',
+          enTitle: 'No active rotation event',
+          enBody: 'Rotation rankings are event-relative. The scanner will populate automatically when a qualifying market-wide deleveraging event is detected.',
+          zhTitle: '目前沒有活躍的輪動事件',
+          zhBody: '輪動排名以事件為基準。當系統偵測到符合條件的市場層級去槓桿事件後，掃描結果將自動顯示。',
+        },
+        {
+          state: 'MARKET MAP · NO EVENT', c: '#848D9B', where: 'Market Map · empty state',
+          enTitle: 'No active market map',
+          enBody: 'Recovery percentile and deleveraging alpha require an active event baseline. The monitor is running and will populate this view automatically after event detection.',
+          zhTitle: '目前沒有活躍的市場地圖',
+          zhBody: '恢復百分位與去槓桿 Alpha 需要有效的事件基準。監控正在運行，偵測到事件後將自動載入此檢視。',
+        },
+        {
+          state: 'PANEL NOTES', c: '#565E6A', where: 'inactive panels',
+          enTitle: 'Inactive panel lines',
+          enBody: 'Recovery distribution becomes available after a qualifying deleveraging event is detected.\nNo event-relative crash universe is currently active.\nBreadth is measured against an event baseline. No baseline is currently defined.',
+          zhTitle: '未啟用面板文案',
+          zhBody: '恢復分布將在系統偵測到符合條件的去槓桿事件後提供。\n目前沒有以事件為基準的下跌樣本範圍。\n市場廣度以事件基準計算，目前尚未建立基準。',
+        },
+      ],
+    }
+  }
+}
+</script>
+</body>
+</html>

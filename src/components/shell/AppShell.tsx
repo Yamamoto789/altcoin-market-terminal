@@ -4,47 +4,48 @@
  * takes whatever is left.
  */
 
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
-import { BrandMark, Icon } from '@/components/primitives/Icon'
+import { BrandMark } from '@/components/primitives/Icon'
 import { Label } from '@/components/primitives'
 import { Badge } from '@/components/primitives'
-import { useActiveEvent } from '@/data/hooks'
 import { useClock, useFeedStatus } from '@/data/repository'
+import { useAppData } from '@/data/app-state'
+import { useI18n, type Locale } from '@/i18n'
 import { regimeClass, regimeLabel, INK } from '@/design/state'
 import { duration, utcClock } from '@/design/format'
 
 /* ── nav rail ──────────────────────────────────────────────────────── */
 
 interface NavItem {
-  label: string
+  label: 'shell.overview' | 'shell.rotation' | 'shell.marketMap' | 'shell.relativeValue' | 'shell.arbitrage' | 'shell.watchlist' | 'shell.alerts'
   to: string
   hint?: string
   soon?: boolean
 }
 
-const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
+const NAV_GROUPS: { group: 'shell.eventAnalytics' | 'shell.alphaEngines' | 'shell.workspace'; items: NavItem[] }[] = [
   {
-    group: 'Event Analytics',
+    group: 'shell.eventAnalytics',
     items: [
-      { label: 'Overview', to: '/overview' },
-      { label: 'Rotation', to: '/rotation' },
-      { label: 'Market Map', to: '/map' },
+      { label: 'shell.overview', to: '/overview' },
+      { label: 'shell.rotation', to: '/rotation' },
+      { label: 'shell.marketMap', to: '/map' },
     ],
   },
   {
-    group: 'Alpha Engines',
+    group: 'shell.alphaEngines',
     items: [
-      { label: 'Relative Value', to: '/relative-value', hint: 'Q4', soon: true },
-      { label: 'Arbitrage', to: '/arbitrage', hint: 'Q4', soon: true },
+      { label: 'shell.relativeValue', to: '/relative-value', hint: 'Q4', soon: true },
+      { label: 'shell.arbitrage', to: '/arbitrage', hint: 'Q4', soon: true },
     ],
   },
   {
-    group: 'Workspace',
+    group: 'shell.workspace',
     items: [
-      { label: 'Watchlist', to: '/watchlist' },
-      { label: 'Alerts', to: '/alerts', hint: 'Q4', soon: true },
+      { label: 'shell.watchlist', to: '/watchlist' },
+      { label: 'shell.alerts', to: '/alerts', hint: 'Q4', soon: true },
     ],
   },
 ]
@@ -58,16 +59,17 @@ function NavRail({
   watchCount: number
   footer?: ReactNode
 }) {
-  const counts: Record<string, string | undefined> = {
-    Rotation: universeSize ? String(universeSize) : undefined,
-    Watchlist: String(watchCount),
+  const { t } = useI18n()
+  const counts: Partial<Record<NavItem['label'], string>> = {
+    'shell.rotation': universeSize ? String(universeSize) : undefined,
+    'shell.watchlist': String(watchCount),
   }
   return (
     <nav className="flex w-[176px] shrink-0 flex-col border-r border-rule-2 bg-panel">
       {NAV_GROUPS.map(({ group, items }, gi) => (
         <div key={group}>
           <div className="grp" style={gi === 0 ? { paddingTop: 10 } : undefined}>
-            {group}
+            {t(group)}
           </div>
           {items.map((item) => (
             <NavLink
@@ -76,7 +78,7 @@ function NavRail({
               className={({ isActive }) => cn('nav', isActive && 'on', item.soon && 'soon')}
             >
               <span className="block h-[3px] w-[3px] bg-current opacity-60" />
-              <span className="flex-1">{item.label}</span>
+              <span className="flex-1">{t(item.label)}</span>
               {item.soon ? (
                 <Badge variant="b-mild" style={{ fontSize: 7.5, padding: '2px 3px' }}>
                   {item.hint}
@@ -95,17 +97,18 @@ function NavRail({
 }
 
 function ChartLegendFooter() {
+  const { t } = useI18n()
   return (
     <div className="border-t border-rule px-3 py-[10px]">
-      <Label className="mb-[7px] block">Chart Legend</Label>
+      <Label className="mb-[7px] block">{t('shell.chartLegend')}</Label>
       <div className="flex flex-col gap-[5px]">
         <div className="flex items-center gap-[7px]">
           <span className="block h-[2px] w-[14px]" style={{ background: INK.ema20 }} />
-          <span className="n text-[9.5px] text-ink-2">EMA20 · structure</span>
+          <span className="n text-[9.5px] text-ink-2">EMA20 · {t('shell.structure')}</span>
         </div>
         <div className="flex items-center gap-[7px]">
           <span className="block h-[2px] w-[14px]" style={{ background: INK.ema200 }} />
-          <span className="n text-[9.5px] text-ink-2">EMA200 · regime</span>
+          <span className="n text-[9.5px] text-ink-2">EMA200 · {t('shell.regime')}</span>
         </div>
       </div>
     </div>
@@ -114,21 +117,74 @@ function ChartLegendFooter() {
 
 /* ── top bar ───────────────────────────────────────────────────────── */
 
+function LanguageSelector() {
+  const { locale, setLocale, t } = useI18n()
+  const locales: Locale[] = ['en', 'zh-TW']
+  const chooseWithArrow = (event: KeyboardEvent<HTMLButtonElement>, current: Locale) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const next = current === 'en' ? 'zh-TW' : 'en'
+    setLocale(next)
+    event.currentTarget.parentElement
+      ?.querySelector<HTMLButtonElement>(`button[data-locale="${next}"]`)
+      ?.focus()
+  }
+  return (
+    <div
+      className="flex h-full items-center gap-0.5 border-l border-rule px-3"
+      role="group"
+      aria-label={t('shell.interfaceLanguage')}
+    >
+      {locales.map((item, index) => (
+        <span key={item} className="contents">
+          {index ? <span className="n text-[10px] text-[#2F3742]">|</span> : null}
+          <button
+            type="button"
+            className={`lang ${locale === item ? 'on' : ''}`}
+            aria-pressed={locale === item}
+            data-locale={item}
+            onKeyDown={(event) => chooseWithArrow(event, item)}
+            onClick={() => setLocale(item)}
+          >
+            {item === 'en' ? 'EN' : '繁中'}
+          </button>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
-  const { data: event, snapshot } = useActiveEvent()
+  const { state, event, eventSnapshot, health, lastPolledAt } = useAppData()
+  const { t } = useI18n()
   const feed = useFeedStatus()
   // The clock advances from the repository's own compute time, not from wall
   // clock — otherwise the header drifts away from the data it labels.
-  const now = useClock(snapshot?.computedAt ?? null)
+  const anchor = eventSnapshot?.computedAt ?? health?.computedAt ?? lastPolledAt
+  const now = useClock(anchor)
 
   const feedInk =
     feed.state === 'CONNECTED' ? INK.up : feed.state === 'STALE' ? INK.amber : INK.down
   const feedText =
     feed.state === 'CONNECTED'
-      ? `binance-futures · ${feed.latencyMs}ms`
+      ? `binance-futures · ${t('shell.live')} · ${feed.latencyMs}ms`
       : feed.state === 'STALE'
-        ? `stale ${Math.round(feed.ageMs / 1000)}s`
-        : `disconnected · retry ${feed.attempt}/${feed.maxAttempts}`
+        ? `${t('shell.stale')} · ${Math.round(feed.ageMs / 1000)}s`
+        : `${t('shell.disconnected')} · ${t('common.retry')} ${feed.attempt}/${feed.maxAttempts}`
+
+  const eventText = state === 'ACTIVE_EVENT'
+    ? event?.id ?? t('shell.unknown')
+    : state === 'NO_ACTIVE_EVENT'
+      ? t('shell.none')
+      : t('shell.unknown')
+  const modelText = state === 'ACTIVE_EVENT'
+    ? t('shell.active')
+    : state === 'NO_ACTIVE_EVENT'
+      ? t('shell.inactive')
+      : state === 'INITIALIZING'
+        ? t('shell.initializing')
+        : t('shell.unknown')
+  const statusBadge = state === 'ACTIVE_EVENT' ? 'b-trend' : state === 'INITIALIZING' ? 'b-load' : state === 'ERROR' ? 'b-err' : 'b-none'
 
   return (
     <header className="flex h-10 shrink-0 items-center border-b border-rule-2 bg-panel-2">
@@ -146,28 +202,32 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
       <div className="px-4 font-sans text-[11px] leading-none font-semibold tracking-[0.18em] text-ink-hi uppercase">
         {module}
       </div>
-      {event ? (
-        <>
-          <div className="h-4 w-px bg-rule-2" />
-          <div className="flex items-center gap-[7px] px-[14px]">
-            <Label>Event</Label>
-            <span className="n text-[11px] text-ink">{event.id}</span>
-            <Icon name="chevronDown" size={8} color={INK.dim} width={1.4} />
-          </div>
-          <div className="h-4 w-px bg-rule-2" />
-          <div className="flex items-center gap-2 px-[14px]">
-            <Label>Regime</Label>
+      <div className="h-4 w-px bg-rule-2" />
+      <div className="flex items-center gap-[7px] px-[14px]">
+        <Label>{t('shell.event')}</Label>
+        {state === 'ACTIVE_EVENT' ? (
+          <span className="n text-[11px] text-ink">{eventText}</span>
+        ) : (
+          <Badge variant={statusBadge}>{eventText}</Badge>
+        )}
+      </div>
+      <div className="h-4 w-px bg-rule-2" />
+      <div className="flex items-center gap-2 px-[14px]">
+        <Label>{t('shell.recoveryModel')}</Label>
+        {state === 'ACTIVE_EVENT' && event ? (
+          <>
             <Badge variant={regimeClass(event.regime)} style={{ fontSize: 9 }}>
               {regimeLabel(event.regime)}
             </Badge>
             <span className="n text-[10px] text-ink-3">
               {now === null ? '—' : duration(now - event.regimeSince)}
             </span>
-          </div>
-        </>
-      ) : null}
+          </>
+        ) : <Badge variant={statusBadge}>{modelText}</Badge>}
+      </div>
       {extra}
       <div className="flex-1" />
+      <LanguageSelector />
       <div className="flex h-full items-center gap-[7px] border-l border-rule px-4">
         <span className="block h-[5px] w-[5px] rounded-full" style={{ background: feedInk }} />
         <span className="n text-[10.5px] text-ink-2">{feedText}</span>
@@ -231,13 +291,14 @@ export function AppShell({
   watchCount: number
   children: ReactNode
 }) {
-  const { data: event } = useActiveEvent()
+  const { event, health } = useAppData()
+  const { locale } = useI18n()
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-bg">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-bg" data-locale={locale}>
       <TopBar module={module} extra={topExtra} />
       <div className="flex min-h-0 flex-1">
         <NavRail
-          universeSize={event?.universeSize}
+          universeSize={event?.universeSize ?? health?.universe.discovered}
           watchCount={watchCount}
           footer={navFooter}
         />

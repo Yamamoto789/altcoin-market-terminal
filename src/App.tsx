@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { useI18n } from '@/i18n'
 
 // Route-level splitting keeps the charting libraries out of the first paint:
 // Overview loads Recharts, Symbol Detail loads Lightweight Charts, and the
@@ -13,9 +14,10 @@ const WatchlistPage = lazy(() => import('@/pages/WatchlistPage'))
 const ReservedPage = lazy(() => import('@/pages/ReservedPage'))
 
 function RouteFallback() {
+  const { t } = useI18n()
   return (
     <div className="flex h-full items-center justify-center bg-bg">
-      <span className="n text-[10.5px] text-ink-3">Loading module…</span>
+      <span className="n text-[10.5px] text-ink-3">{t('shell.loadingModule')}</span>
     </div>
   )
 }

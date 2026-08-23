@@ -1,0 +1,501 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      /* CJK stack: Noto Sans TC carries the weight; PingFang / JhengHei are the
+         local fallbacks. Numerals stay in IBM Plex Mono so columns still align. */
+      --f-sans:'IBM Plex Sans','Noto Sans TC','PingFang TC','Microsoft JhengHei',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-none{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-monitor{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 12px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    /* CJK label variant: uppercase and .12em tracking are latin devices — they
+       break Chinese. The label grows 1px instead and drops the transform. */
+    .grp{font:600 9.5px/1 var(--f-sans);letter-spacing:.06em;color:var(--ink-3);padding:14px 14px 6px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 10.5px/1 var(--f-sans);letter-spacing:.05em;color:var(--ink-2)}
+    .lbl{font:500 9.5px/1 var(--f-sans);letter-spacing:.04em;color:var(--ink-3)}
+    .dash{font-family:var(--f-mono);color:#3A424D}
+    .inact{font:400 11px/1.75 var(--f-sans);color:var(--ink-3)}
+    .inact-hd{font:500 11px/1 var(--f-sans);letter-spacing:.04em;color:var(--ink-2)}
+    .st{font:600 10.5px/1 var(--f-sans);letter-spacing:.05em}
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1060px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ 頂部列 ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 8px/1.3 var(--f-sans);letter-spacing:.04em;color:var(--ink-3);margin-top:2px">輪動情報終端</div>
+      </div>
+    </div>
+    <div style="padding:0 16px;font:600 12px/1 var(--f-sans);letter-spacing:.08em;color:var(--ink-hi)">總覽</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">事件</span>
+      <span class="b b-none">無</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">恢復模型</span>
+      <span class="b b-none">未啟用</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;height:100%">
+      <div style="padding:0 12px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)" role="group" aria-label="介面語言">
+        <button type="button" class="lang {{enCls}}" onClick="{{pickEn}}" aria-pressed="{{enPressed}}">EN</button>
+        <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+        <button type="button" class="lang {{zhCls}}" onClick="{{pickZh}}" aria-pressed="{{zhPressed}}">繁中</button>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+        <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+        <span class="n" style="font-size:10.5px;color:var(--ink-2)">binance-futures · 即時 · 18ms</span>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+        <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+
+    <!-- ═══ 導覽列 ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:10px">事件分析</div>
+      <div class="nav on"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">總覽</span></div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">輪動</span><span class="n" style="font-size:9px;color:var(--ink-3)">523</span></div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">市場地圖</span></div>
+      <div class="grp">Alpha 引擎</div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">相對價值</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">套利</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="grp">工作區</div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">自選清單</span><span class="n" style="font-size:9px;color:var(--ink-3)">7</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">警示</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div style="flex-grow:1"></div>
+      <div style="border-top:1px solid var(--rule);padding:10px 12px">
+        <div class="lbl" style="margin-bottom:7px">圖表圖例</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="width:14px;height:2px;background:var(--ema20);display:block"></span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA20 · 結構</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="width:14px;height:2px;background:var(--ema200);display:block"></span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA200 · 趨勢</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ 內容區 ═══ -->
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)">
+
+      <!-- ── 市場狀態列 · 與 v0.1.0 事件標頭相同的 108px 幾何 ── -->
+      <div style="height:108px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel)">
+        <div style="width:520px;flex-shrink:0;padding:13px 18px;display:flex;flex-direction:column;justify-content:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="lbl">市場狀態</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">無活躍事件 · 15m · USDT-M PERP</span>
+          </div>
+          <div style="font:600 21px/1.25 var(--f-sans);letter-spacing:.02em;color:var(--ink-hi)">目前沒有活躍的去槓桿事件</div>
+          <div style="display:flex;align-items:center;gap:11px">
+            <span class="b b-monitor" style="font:600 11px/1 var(--f-sans);padding:5px 9px;letter-spacing:.08em">即時監控中</span>
+            <span class="n" style="font-size:10.5px;color:var(--ink-2)">最後評估 19:30:00 UTC</span>
+            <span class="n" style="font-size:10.5px;color:var(--ink-3)">下一根 15m 收盤 19:45 UTC</span>
+          </div>
+        </div>
+        <div style="flex-grow:1;display:flex;align-items:stretch">
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">狀態</span>
+            <span style="font:600 19px/1 var(--f-sans);letter-spacing:.02em;color:var(--ink-hi)">監控中</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">偵測器待命</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">行情來源</span>
+            <span style="font:600 19px/1 var(--f-sans);letter-spacing:.02em;color:var(--up-hi)">即時</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">Binance Futures</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">監控範圍</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--ink-hi)">523</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">USDT-M perp</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">已載入</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--ink-hi)">525</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">15m K 線快取</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">失敗</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--ink-hi)">0</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">無標的錯誤</span>
+          </div>
+          <div style="flex:1.15 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">最新壓力候選</span>
+            <!-- 刻意不使用下跌紅：候選值是量測結果，不是訊號。 -->
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--ink)">-9.55%</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">6 小時中位數跌幅</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 監控狀態列 · 三個互不相同的軸 ── -->
+      <div style="height:62px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel-2)">
+        <div style="width:96px;flex-shrink:0;display:flex;align-items:center;padding:0 14px;border-right:1px solid var(--rule)">
+          <span class="lbl" style="line-height:1.5">監控<br>狀態</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+            <span class="st" style="color:var(--up-hi)">行情來源 即時</span>
+          </div>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">binance-futures · 18ms</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">最後輪詢 19:32:04 UTC</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="st" style="color:var(--ink-2)">事件 無</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">沒有符合條件的事件</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">未達判定門檻</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="st" style="color:var(--ink-2)">恢復模型 未啟用</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">尚未建立事件基準</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">偵測後自動建立</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="st" style="color:#74ADDA">偵測器 待命中</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">每根收盤 15m K 線評估</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">下次 19:45:00 UTC</span>
+        </div>
+        <div style="flex:1 1 0;padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="st" style="color:var(--ink-2)">覆蓋率 正常</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">已載入 525 / 探索 523</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">0 失敗 · 門檻 80%</span>
+        </div>
+      </div>
+
+      <!-- ── 第一列 · 300px ── -->
+      <div style="height:300px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2)">
+
+        <div style="width:604px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">市場廣度</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">事件相對 · 未啟用</span></div>
+          <div style="padding:10px 12px;display:flex;flex-direction:column">
+            <sc-for list="{{breadth}}" as="m" hint-placeholder-count="6">
+              <div style="height:34px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #10141A">
+                <span style="width:158px;font:400 11.5px/1 var(--f-sans);color:var(--ink-3)">{{m.label}}</span>
+                <span class="dash" style="width:52px;text-align:right;font-size:13px">—</span>
+                <svg width="228" height="10" style="display:block;flex-shrink:0">
+                  <rect x="0" y="0" width="228" height="10" fill="#101419"></rect>
+                  <rect x="114" y="0" width="1" height="10" fill="#20262E"></rect>
+                </svg>
+                <span class="dash" style="width:52px;text-align:right;font-size:10.5px">—</span>
+                <span class="dash" style="width:48px;text-align:right;font-size:10.5px">—</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex-grow:1"></div>
+          <div style="padding:0 12px 11px">
+            <div class="inact">市場廣度以事件基準計算，目前尚未建立基準。</div>
+          </div>
+        </div>
+
+        <div style="flex:1 1 0;min-width:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">恢復分布</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">未啟用</span></div>
+          <div style="flex-grow:1;padding:14px 14px 0;display:flex;flex-direction:column;justify-content:flex-end">
+            <svg width="100%" height="150" viewBox="0 0 420 150" preserveAspectRatio="none" style="display:block">
+              <line x1="0" y1="130" x2="420" y2="130" stroke="#1B212A" stroke-width="1"></line>
+              <line x1="0" y1="130" x2="0" y2="14" stroke="#1B212A" stroke-width="1"></line>
+            </svg>
+            <div style="display:flex;justify-content:space-between;margin-top:6px">
+              <span class="n" style="font-size:9px;color:#3A424D">0%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">25%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">50%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">80%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">100%</span>
+            </div>
+          </div>
+          <div style="padding:12px 14px">
+            <div class="inact">恢復分布將在系統偵測到符合條件的去槓桿事件後提供。</div>
+          </div>
+        </div>
+
+        <div style="flex:1 1 0;min-width:0;background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">下跌嚴重度分布</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">未啟用</span></div>
+          <div style="flex-grow:1;padding:14px 14px 0;display:flex;flex-direction:column;justify-content:flex-end">
+            <svg width="100%" height="150" viewBox="0 0 420 150" preserveAspectRatio="none" style="display:block">
+              <line x1="0" y1="130" x2="420" y2="130" stroke="#1B212A" stroke-width="1"></line>
+              <line x1="0" y1="130" x2="0" y2="14" stroke="#1B212A" stroke-width="1"></line>
+            </svg>
+            <div style="display:flex;justify-content:space-between;margin-top:6px">
+              <span class="n" style="font-size:9px;color:#3A424D">-40%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">-30%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">-20%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">-10%</span>
+              <span class="n" style="font-size:9px;color:#3A424D">0%</span>
+            </div>
+          </div>
+          <div style="padding:12px 14px">
+            <div class="inact">目前沒有以事件為基準的下跌樣本範圍。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 第二列 · 300px ── -->
+      <div style="height:300px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2)">
+
+        <div style="width:754px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph">
+            <span class="pt">最新壓力候選</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">正式偵測器 · 已收盤 15m K 線</span>
+          </div>
+          <div style="padding:16px 16px 0;display:flex;align-items:flex-end;gap:16px">
+            <div>
+              <div class="lbl" style="margin-bottom:9px">6 小時中位數跌幅</div>
+              <div class="n" style="font-size:30px;line-height:1;letter-spacing:-.015em;color:var(--ink-hi)">-9.55%</div>
+            </div>
+            <div style="padding-bottom:3px">
+              <div class="n" style="font-size:10px;color:var(--ink-3)">觀測於 19:30:00 UTC</div>
+              <div style="font:400 10px/1.5 var(--f-sans);color:var(--ink-3);margin-top:5px">上次事件後的最深候選值</div>
+            </div>
+            <div style="flex-grow:1"></div>
+            <div style="padding-bottom:3px;text-align:right">
+              <span class="b b-mild" style="font:500 10px/1 var(--f-sans);padding:4px 6px">未達門檻</span>
+              <div class="n" style="font-size:10px;color:var(--ink-3);margin-top:7px">門檻 ≤ -15.00%</div>
+            </div>
+          </div>
+          <div style="padding:16px 16px 0">
+            <svg width="722" height="34" style="display:block">
+              <rect x="0" y="12" width="722" height="10" fill="#101419"></rect>
+              <rect x="0" y="12" width="345" height="10" fill="#2E3844"></rect>
+              <rect x="344" y="6" width="1.5" height="22" fill="#848D9B"></rect>
+              <rect x="541" y="4" width="1.5" height="26" fill="#C99A3A"></rect>
+              <text x="0" y="34" fill="#3A424D" font-family="IBM Plex Mono, monospace" font-size="9">0%</text>
+              <text x="316" y="34" fill="#848D9B" font-family="IBM Plex Mono, monospace" font-size="9">-9.55%</text>
+              <text x="512" y="34" fill="#C99A3A" font-family="IBM Plex Mono, monospace" font-size="9">-15.00%</text>
+              <text x="686" y="34" fill="#3A424D" font-family="IBM Plex Mono, monospace" font-size="9">-20%</text>
+            </svg>
+          </div>
+          <div style="padding:22px 16px 0">
+            <div class="inact-hd" style="margin-bottom:10px">事件判定條件 — 單根收盤 15m K 線滿足 4 項中的 2 項</div>
+            <sc-for list="{{criteria}}" as="c" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:10px;height:24px;border-top:1px solid #10141A">
+                <span style="width:7px;height:7px;border:1px solid {{c.mark}};display:block;flex-shrink:0"></span>
+                <span style="flex-grow:1;font:400 11px/1 var(--f-sans);color:var(--ink-3)">{{c.rule}}</span>
+                <span class="n" style="font-size:10.5px;color:{{c.vc}}">{{c.value}}</span>
+                <span style="width:96px;text-align:right;font:400 10px/1 var(--f-sans);color:var(--ink-3)">{{c.note}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex-grow:1"></div>
+          <div style="padding:0 16px 11px">
+            <div class="inact">廣度條件由伺服器在每根收盤 K 線評估。無活躍事件時，僅發布中位數跌幅候選值。</div>
+          </div>
+        </div>
+
+        <div style="flex:1 1 0;min-width:0;background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">輪動極端值</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">未啟用</span></div>
+          <div style="flex-grow:1;display:flex;min-height:0">
+            <div style="width:50%;border-right:1px solid var(--rule);display:flex;flex-direction:column">
+              <div style="display:flex;align-items:center;gap:7px;padding:9px 12px 6px">
+                <span style="width:2px;height:10px;background:#1F4A3B;display:block"></span>
+                <span class="lbl">Alpha 領先</span>
+              </div>
+              <sc-for list="{{extremeRows}}" as="r" hint-placeholder-count="5">
+                <div style="height:30px;display:flex;align-items:center;gap:8px;border-top:1px solid #10141A;padding:0 12px">
+                  <span class="dash" style="width:16px;font-size:9.5px">—</span>
+                  <span class="dash" style="width:62px;font-size:11.5px">—</span>
+                  <span class="dash" style="flex-grow:1;text-align:right;font-size:11px">—</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="width:50%;display:flex;flex-direction:column">
+              <div style="display:flex;align-items:center;gap:7px;padding:9px 12px 6px">
+                <span style="width:2px;height:10px;background:#4A2523;display:block"></span>
+                <span class="lbl">Alpha 落後</span>
+              </div>
+              <sc-for list="{{extremeRows}}" as="r" hint-placeholder-count="5">
+                <div style="height:30px;display:flex;align-items:center;gap:8px;border-top:1px solid #10141A;padding:0 12px">
+                  <span class="dash" style="width:16px;font-size:9.5px">—</span>
+                  <span class="dash" style="width:62px;font-size:11.5px">—</span>
+                  <span class="dash" style="flex-grow:1;text-align:right;font-size:11px">—</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="padding:11px 12px;border-top:1px solid var(--rule)">
+            <div class="inact">去槓桿 Alpha 以事件基準衡量，偵測到事件後自動排名。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 第三列 ── -->
+      <div style="flex-grow:1;display:flex;min-height:0">
+        <div style="width:904px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">板塊恢復</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">未啟用</span></div>
+          <div style="display:flex;padding:7px 14px 5px">
+            <span class="lbl" style="width:96px">板塊</span>
+            <span class="lbl" style="width:40px;text-align:right">N</span>
+            <span class="lbl" style="width:250px;text-align:right;padding-right:8px">恢復幅度中位數</span>
+            <span class="lbl" style="width:210px;text-align:right;padding-right:8px">高於 EMA200 比例</span>
+            <span class="lbl" style="width:74px;text-align:right">Alpha</span>
+            <span class="lbl" style="width:88px;text-align:right">領先數</span>
+            <span class="lbl" style="flex-grow:1;text-align:right">趨勢</span>
+          </div>
+          <sc-for list="{{sectors}}" as="s" hint-placeholder-count="7">
+            <div style="height:22px;display:flex;align-items:center;border-top:1px solid #10141A;padding:0 14px">
+              <span style="width:96px;font:500 11.5px/1 var(--f-sans);color:var(--ink-3)">{{s.name}}</span>
+              <span class="dash" style="width:40px;text-align:right;font-size:10.5px">—</span>
+              <div style="width:250px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:8px">
+                <svg width="150" height="8" style="display:block"><rect x="0" y="0" width="150" height="8" fill="#101419"></rect></svg>
+                <span class="dash" style="width:44px;text-align:right;font-size:11px">—</span>
+              </div>
+              <div style="width:210px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:8px">
+                <svg width="110" height="8" style="display:block"><rect x="0" y="0" width="110" height="8" fill="#101419"></rect></svg>
+                <span class="dash" style="width:44px;text-align:right;font-size:11px">—</span>
+              </div>
+              <span class="dash" style="width:74px;text-align:right;font-size:11px">—</span>
+              <span class="dash" style="width:88px;text-align:right;font-size:10.5px">—</span>
+              <span style="flex-grow:1;text-align:right"><span class="b b-none" style="font:500 9.5px/1 var(--f-sans);color:#4A525E;border-color:#20262E;background:#0D1116">未啟用</span></span>
+            </div>
+          </sc-for>
+          <div style="flex-grow:1"></div>
+          <div style="padding:0 14px 10px">
+            <div class="inact">板塊彙總以事件相對恢復幅度計算，涵蓋 523 檔監控標的。</div>
+          </div>
+        </div>
+
+        <div style="flex:1 1 0;min-width:0;background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">事件階段紀錄</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">0 次轉換</span></div>
+          <div style="padding:14px;display:flex;flex-direction:column;gap:11px">
+            <div class="inact-hd">尚無階段紀錄</div>
+            <div class="inact">階段紀錄自事件開始時建立，並記錄每一次型態轉換，直到事件結束。</div>
+            <div style="display:flex;flex-direction:column;gap:7px;margin-top:4px">
+              <div style="display:flex;align-items:center;gap:9px">
+                <span style="width:3px;height:11px;background:#20262E;display:block"></span>
+                <span class="n" style="font-size:9.5px;color:#3A424D">FOMO → DELEVERAGING → EARLY RECOVERY</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:9px">
+                <span style="width:3px;height:11px;background:#20262E;display:block"></span>
+                <span class="n" style="font-size:9.5px;color:#3A424D">→ BROAD RECOVERY → ROTATION → RISK OFF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 狀態列 ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <sc-for list="{{status}}" as="s" hint-placeholder-count="5">
+      <div style="padding:0 13px;height:100%;display:flex;align-items:center;gap:6px;border-right:1px solid var(--rule)">
+        <span class="lbl">{{s.k}}</span>
+        <span class="n" style="font-size:10px;color:{{s.c}}">{{s.v}}</span>
+      </div>
+    </sc-for>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 13px;display:flex;align-items:center;gap:12px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span class="n" style="font-size:9px;color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 4px;background:#141920">{{k.k}}</span>
+          <span style="font:400 10px/1 var(--f-sans);color:var(--ink-3)">{{k.v}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const lang = (this.state && this.state.lang) || 'zh'
+    return {
+      enCls: lang === 'en' ? 'on' : '',
+      zhCls: lang === 'zh' ? 'on' : '',
+      enPressed: lang === 'en' ? 'true' : 'false',
+      zhPressed: lang === 'zh' ? 'true' : 'false',
+      pickEn: () => this.setState({ lang: 'en' }),
+      pickZh: () => this.setState({ lang: 'zh' }),
+
+      breadth: [
+        { label: '高於 EMA200' },
+        { label: '高於 EMA20' },
+        { label: '恢復幅度 > 50%' },
+        { label: '恢復幅度 > 80%' },
+        { label: '突破 FOMO 高點' },
+        { label: '低於下跌中點' },
+      ],
+
+      criteria: [
+        { rule: '6 小時中位數跌幅 ≤ -15.00%', value: '-9.55%', vc: '#848D9B', note: '未達標', mark: '#2A323C' },
+        { rule: '監控範圍中 ≥ 35% 跌幅達 10%', value: '—', vc: '#3A424D', note: '未發布', mark: '#20262E' },
+        { rule: '監控範圍中 ≥ 15% 跌幅達 15%', value: '—', vc: '#3A424D', note: '未發布', mark: '#20262E' },
+        { rule: '監控範圍中 ≥ 8% 跌幅達 20%', value: '—', vc: '#3A424D', note: '未發布', mark: '#20262E' },
+      ],
+
+      extremeRows: [1, 2, 3, 4, 5],
+
+      sectors: [
+        { name: 'L1' }, { name: 'L2' }, { name: 'Meme' }, { name: 'DeFi' },
+        { name: 'AI' }, { name: 'Gaming' }, { name: 'Other' },
+      ],
+
+      status: [
+        { k: '事件', v: '無', c: '#848D9B' },
+        { k: '週期', v: '15m', c: '#848D9B' },
+        { k: '監控範圍', v: '523 USDT-M perp', c: '#848D9B' },
+        { k: '狀態', v: '監控中', c: '#74ADDA' },
+        { k: '最後輪詢', v: '19:32:04 UTC', c: '#848D9B' },
+      ],
+
+      keys: [
+        { k: 'R', v: '輪動' },
+        { k: 'M', v: '市場地圖' },
+        { k: '/', v: '搜尋標的' },
+        { k: 'W', v: '自選清單' },
+      ],
+    }
+  }
+}
+</script>
+</body>
+</html>
