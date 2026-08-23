@@ -3,7 +3,7 @@
  * is the recovery" before any symbol is named.
  */
 
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
 import {
@@ -18,8 +18,8 @@ import {
   StaleRibbon,
 } from '@/components/primitives'
 import { BreadthTimeline, DistributionHistogram } from '@/components/charts/Statistical'
-import { useActiveEvent, useOverview, useWatchlist } from '@/data/hooks'
-import { useClock } from '@/data/repository'
+import { useActiveEvent, useOverview, usePollingSnapshot, useWatchlist } from '@/data/hooks'
+import { useClock, useRepository } from '@/data/repository'
 import { useAppData } from '@/data/app-state'
 import { useI18n } from '@/i18n'
 import {
@@ -44,34 +44,39 @@ import {
 } from '@/design/format'
 import type { BreadthMetric, MarketEvent, RecoveryAsset, SectorAggregate } from '@contracts/types'
 
-function InactiveDistribution({ labels }: { labels: string[] }) {
-  return (
-    <div className="flex flex-1 flex-col justify-end px-[14px] pt-[14px]">
-      <svg width="100%" height="150" viewBox="0 0 420 150" preserveAspectRatio="none">
-        <line x1="0" y1="130" x2="420" y2="130" stroke="#1B212A" />
-        <line x1="0" y1="130" x2="0" y2="14" stroke="#1B212A" />
-      </svg>
-      <div className="mt-1.5 flex justify-between">
-        {labels.map((label) => <span key={label} className="n text-[9px] text-[#3A424D]">{label}</span>)}
-      </div>
-    </div>
-  )
-}
-
 function NoActiveOverview() {
   const { health, lastPolledAt } = useAppData()
   const { t } = useI18n()
-  const candidate = health?.noEventCandidate
+  const repository = useRepository()
+  const statusRun = useCallback(() => repository.getMarketStatus!(), [repository])
+  const breadthRun = useCallback(() => repository.getMarketBreadth!(), [repository])
+  const symbolsRun = useCallback(() => repository.getMarketSymbols!(), [repository])
+  const stressRun = useCallback(() => repository.getMarketStress!(), [repository])
+  const statusQuery = usePollingSnapshot(statusRun, 'overview:market-status', 60_000, Boolean(repository.getMarketStatus))
+  const breadthQuery = usePollingSnapshot(breadthRun, 'overview:market-breadth', 60_000, Boolean(repository.getMarketBreadth))
+  const symbolsQuery = usePollingSnapshot(symbolsRun, 'overview:market-symbols', 60_000, Boolean(repository.getMarketSymbols))
+  const stressQuery = usePollingSnapshot(stressRun, 'overview:market-stress', 60_000, Boolean(repository.getMarketStress))
+  const marketStatus = statusQuery.data
+  const marketBreadth = breadthQuery.data
+  const currentSymbols = symbolsQuery.data?.rows ?? []
+  const candidate = marketStatus?.stress.candidate ?? stressQuery.data?.current ?? health?.noEventCandidate
   const candidateText = signedPct(candidate?.medianDrawdownPct, 2)
-  const observedAt = candidate?.at ?? health?.computedAt ?? lastPolledAt
+  const observedAt = candidate && 'knownAt' in candidate ? candidate.knownAt
+    : candidate && 'at' in candidate ? candidate.at
+      : statusQuery.snapshot?.computedAt ?? health?.computedAt ?? lastPolledAt
   const nextClose = observedAt ? Math.ceil(observedAt / 900_000) * 900_000 : null
-  const discovered = health?.universe.discovered ?? 0
-  const loaded = health?.universe.loaded ?? 0
+  const discovered = marketStatus?.universeSize ?? health?.universe.discovered ?? 0
+  const loaded = marketStatus?.computedSymbols ?? health?.universe.loaded ?? 0
   const failed = health?.universe.failed ?? 0
-  const inactiveBreadth = [
-    t('overview.aboveEma200'), t('overview.aboveEma20'), t('overview.recoveryGt50'),
-    t('overview.recoveryGt80'), t('overview.newHigh'), t('overview.belowMidpoint'),
+  const breadthRows = [
+    { label: t('overview.aboveEma200'), pct: marketBreadth?.aboveEma200.pct, count: marketBreadth?.aboveEma200.count },
+    { label: t('overview.aboveEma20'), pct: marketBreadth?.aboveEma20.pct, count: marketBreadth?.aboveEma20.count },
+    { label: 'EMA20 > EMA200', pct: marketBreadth?.ema20AboveEma200.pct, count: marketBreadth?.ema20AboveEma200.count },
+    ...(marketBreadth?.belowReturnThresholds ?? []).slice(0, 2).map((row) => ({ label: `Return ≤ ${row.thresholdPct}%`, pct: row.pct, count: row.count })),
+    ...(marketBreadth?.belowDrawdownThresholds ?? []).slice(0, 1).map((row) => ({ label: `Drawdown ≤ ${row.thresholdPct}%`, pct: row.pct, count: row.count })),
   ]
+  const strongest = [...currentSymbols].filter((row) => row.returnsPct.h6 !== null).sort((a, b) => (b.returnsPct.h6 ?? -Infinity) - (a.returnsPct.h6 ?? -Infinity)).slice(0, 5)
+  const weakest = [...currentSymbols].filter((row) => row.drawdown6hPct !== null).sort((a, b) => (a.drawdown6hPct ?? Infinity) - (b.drawdown6hPct ?? Infinity)).slice(0, 5)
   const stat = (label: string, value: string | number, sub: string, color?: string) => (
     <StatCell label={label} value={value} sub={sub} color={color} />
   )
@@ -114,22 +119,24 @@ function NoActiveOverview() {
       </div>
 
       <div className="flex h-[300px] shrink-0 border-b border-rule-2">
-        <Panel title={t('overview.marketBreadth')} note={t('overview.eventRelativeInactive')} className="w-[604px] shrink-0 border-r border-rule-2">
-          <div className="flex flex-col px-3 py-[10px]">{inactiveBreadth.map((label) => <div key={label} className="flex h-[34px] items-center gap-3 border-b border-[#10141A]"><span className="w-[158px] font-sans text-[11px] text-ink-3">{label}</span><span className="dash w-[52px] text-right text-[13px]">—</span><MiniBar width={228} height={10} value={0} color={INK.grid} midpoint /><span className="dash w-[52px] text-right">—</span><span className="dash w-12 text-right">—</span></div>)}</div>
-          <div className="inact mt-auto px-3 pb-[11px]">{t('overview.breadthUnavailable')}</div>
+        <Panel title={t('overview.marketBreadth')} note="CURRENT MARKET · CLOSED 15m" className="w-[604px] shrink-0 border-r border-rule-2">
+          <div className="flex flex-col px-3 py-[10px]">{breadthRows.map((row) => <div key={row.label} className="flex h-[34px] items-center gap-3 border-b border-[#10141A]"><span className="w-[158px] font-sans text-[11px] text-ink-2">{row.label}</span><span className="n w-[52px] text-right text-[13px] text-ink">{pct(row.pct ?? null, 1)}</span><MiniBar width={228} height={10} value={row.pct ?? 0} color={INK.blue} /><span className="n w-[52px] text-right text-ink-3">{row.count ?? DASH}</span></div>)}</div>
+          <div className="inact mt-auto px-3 pb-[11px]">computed {loaded} / {discovered} · percentages use the computed set</div>
         </Panel>
-        <Panel title={t('overview.recoveryDistribution')} note={t('common.inactive')} className="min-w-[420px] flex-1 border-r border-rule-2"><InactiveDistribution labels={['0%', '25%', '50%', '80%', '100%']} /><div className="inact px-[14px] py-3">{t('overview.recoveryUnavailable')}</div></Panel>
-        <Panel title={t('overview.crashDistribution')} note={t('common.inactive')} className="min-w-[420px] flex-1"><InactiveDistribution labels={['−40%', '−30%', '−20%', '−10%', '0%']} /><div className="inact px-[14px] py-3">{t('overview.crashUnavailable')}</div></Panel>
+        <Panel title="RETURN DISTRIBUTION" note="median · P25 · P10" className="min-w-[420px] flex-1 border-r border-rule-2"><div className="px-[14px] pt-3">{Object.entries(marketStatus?.returnsPct ?? {}).map(([key, value]) => <div key={key} className="grid h-11 grid-cols-[70px_1fr_1fr_1fr] items-center border-b border-rule"><Label>{key.toUpperCase()}</Label><span className="n text-ink">{signedPct(value.median, 2)}</span><span className="n text-ink-2">P25 {signedPct(value.p25, 2)}</span><span className="n text-ink-3">P10 {signedPct(value.p10, 2)}</span></div>)}</div></Panel>
+        <Panel title="EMA STRUCTURE" note={`${marketStatus?.ema.coverage ?? 0} warm`} className="min-w-[420px] flex-1"><div className="px-[14px] pt-3">{[
+          ['Above EMA20', marketStatus?.ema.aboveEma20Pct], ['Above EMA200', marketStatus?.ema.aboveEma200Pct], ['EMA20 > EMA200', marketStatus?.ema.ema20AboveEma200Pct], ['Median dist. EMA20', marketStatus?.ema.medianDistanceFromEma20Pct], ['Median dist. EMA200', marketStatus?.ema.medianDistanceFromEma200Pct],
+        ].map(([label, value]) => <div key={String(label)} className="flex h-10 items-center border-b border-rule"><span className="flex-1 text-[11px] text-ink-2">{label}</span><span className="n text-[13px] text-ink">{pct(value as number | null | undefined, 1)}</span></div>)}</div></Panel>
       </div>
 
       <div className="flex h-[300px] shrink-0 border-b border-rule-2">
         <Panel title={t('overview.latestStressCandidate')} note={t('overview.productionDetector')} className="w-[754px] shrink-0 border-r border-rule-2">
           <div className="flex items-end gap-4 px-4 pt-4"><div><Label>{t('overview.median6hDrawdown')}</Label><div className="n mt-[9px] text-[30px] leading-none text-ink-hi">{candidateText}</div></div><div className="pb-[3px]"><div className="n text-[10px] text-ink-3">{t('overview.observed')} {observedAt ? `${utcTime(observedAt)}:00 UTC` : DASH}</div><div className="mt-1.5 text-[10px] text-ink-3">{t('overview.worstCandidate')}</div></div><div className="flex-1" /><div className="pb-[3px] text-right"><Badge variant="b-mild">{t('overview.belowTrigger')}</Badge><div className="n mt-2 text-[10px] text-ink-3">{t('overview.trigger')}</div></div></div>
           <div className="px-4 pt-[18px]"><div className="h-[10px] bg-[#101419]"><div className="h-full bg-[#2E3844]" style={{ width: `${Math.min(100, Math.abs(candidate?.medianDrawdownPct ?? 0) / 20 * 100)}%` }} /></div></div>
-          <div className="px-4 pt-5"><div className="inact-hd mb-2.5">{t('overview.criteriaTitle')}</div>{[t('overview.criteriaMedian'), t('overview.criteriaBreadth'), t('overview.criteriaBreadth'), t('overview.criteriaBreadth')].map((rule, index) => <div key={index} className="flex h-6 items-center gap-2.5 border-t border-[#10141A]"><span className="h-[7px] w-[7px] border border-[#3A424D]" /><span className="flex-1 text-[10.5px] text-ink-3">{rule}</span><span className="n text-[10.5px] text-ink-3">{index === 0 ? candidateText : t('common.notPublished')}</span></div>)}</div>
+          <div className="px-4 pt-5"><div className="inact-hd mb-2.5">{t('overview.criteriaTitle')}</div>{[t('overview.criteriaMedian'), t('overview.criteriaBreadth'), t('overview.criteriaBreadth'), t('overview.criteriaBreadth')].map((rule, index) => <div key={index} className="flex h-6 items-center gap-2.5 border-t border-[#10141A]"><span className="h-[7px] w-[7px] border border-[#3A424D]" /><span className="flex-1 text-[10.5px] text-ink-3">{rule}</span><span className="n text-[10.5px] text-ink-3">{index === 0 ? candidateText : `${marketStatus?.stress.conditionCount ?? 0} / ${marketStatus?.stress.minimumConditions ?? 2}`}</span></div>)}</div>
           <div className="inact mt-auto px-4 pb-[11px]">{t('overview.criteriaFooter')}</div>
         </Panel>
-        <Panel title={t('overview.rotationExtremes')} note={t('common.inactive')} className="min-w-0 flex-1"><div className="flex flex-1">{[t('overview.topAlpha'), t('overview.bottomAlpha')].map((title) => <div key={title} className="w-1/2 border-r border-rule last:border-r-0"><div className="px-3 py-2"><Label>{title}</Label></div>{[0,1,2,3,4].map((i) => <div key={i} className="flex h-[30px] items-center gap-2 border-t border-[#10141A] px-3"><span className="dash">—</span><span className="dash">—</span><span className="dash ml-auto">—</span></div>)}</div>)}</div><div className="inact border-t border-rule px-3 py-[11px]">{t('overview.alphaUnavailable')}</div></Panel>
+        <Panel title="CURRENT MARKET EXTREMES" note="not event-relative" className="min-w-0 flex-1"><div className="flex flex-1">{[{ title: 'WEAKEST · 6H DRAWDOWN', rows: weakest, metric: 'drawdown' }, { title: 'STRONGEST · 6H RETURN', rows: strongest, metric: 'return' }].map((group) => <div key={group.title} className="w-1/2 border-r border-rule last:border-r-0"><div className="px-3 py-2"><Label>{group.title}</Label></div>{group.rows.map((row) => <div key={row.symbol} className="flex h-[30px] items-center gap-2 border-t border-[#10141A] px-3"><span className="n text-ink-hi">{row.symbol}</span><span className="n text-ink-3">{row.lastClose}</span><span className="n ml-auto text-ink">{signedPct(group.metric === 'drawdown' ? row.drawdown6hPct : row.returnsPct.h6, 2)}</span><Badge variant={row.dataQuality.missing.length ? 'b-warn' : 'b-none'}>{row.dataQuality.missing.length ? 'PARTIAL' : 'FRESH'}</Badge></div>)}</div>)}</div></Panel>
       </div>
 
       <div className="flex min-h-0 flex-1">

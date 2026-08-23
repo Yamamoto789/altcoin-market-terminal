@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F2 — Always-On Overview**
+**F3 — Market Structure**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -27,8 +27,8 @@ are appended rather than rewriting prior results.
 | Milestone | Scope | Status |
 |---|---|---|
 | F1 | Data contracts / routing / shared polling | COMPLETE |
-| F2 | Always-On Overview | IN PROGRESS |
-| F3 | Market Structure | PENDING |
+| F2 | Always-On Overview | COMPLETE |
+| F3 | Market Structure | IN PROGRESS |
 | F4 | Event History + Rotation + Market Map integration | PENDING |
 | F5 | Basis / Relative Value | PENDING |
 | F6 | Funding Comparison | PENDING |
@@ -69,6 +69,18 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: `npm run typecheck`, `npm run lint`,
   `npm run test:frontend-state`, and `npm run build` — PASS.
 - Diff audit: no backend, research, handoff, or frozen design file changed.
+
+### 2026-08-24 — F2: Always-On Overview
+
+- Connected the healthy no-event Overview to cached market status, breadth, symbol,
+  and stress resources through shared 60-second polling.
+- Replaced event-relative placeholder figures with live current-market return
+  distributions, EMA structure, stress breadth/conditions, and strongest/weakest
+  current-market tables while keeping Event Recovery explicitly inactive.
+- Preserved null display, computed-universe disclosure, and no-event semantics.
+- Targeted verification: typecheck, lint, market-state contract, frontend-state
+  contract, and production build — PASS.
+- Diff audit: frontend page and ledger only; protected paths untouched.
 
 ## Blockers
 
