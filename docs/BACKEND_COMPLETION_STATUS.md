@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 10 — Cross-Exchange Fair Value + Spreads**
+**Milestone 11 — Arbitrage Opportunity Scanner**
 
 ## Completed
 
@@ -210,10 +210,31 @@ must not be rewritten; corrections are appended as new notes.
   subscription-ID validation and Bybit one-sided ticker deltas.
 - No authenticated stream, private account data, or execution method exists.
 
+### 2026-08-24 — Milestone 10: Relative-value engine
+
+- Added same-asset perpetual pair calculations over cached venue feeds with median
+  fair-value references grouped by base, quote, and settle asset.
+- Added both executable directions from buy ask/sell bid, raw mid spread explicitly
+  marked theoretical, venue basis to fair value, quote age, timestamp skew, venue
+  health, crossed-book validation, and null-preserving quality flags.
+- Added current funding differential, actual interval fields, annualized display
+  equivalents only when intervals are known, next-funding alignment, and mismatch
+  flags. Unknown intervals remain `null` rather than assuming eight hours.
+- Cross-USDT/USDC comparisons never share a fair value and cannot set
+  `executableInputs=true` without an FX/conversion source.
+- `GET /api/relative-value` derives only from the in-memory multi-venue snapshot and
+  makes no external request.
+- `npm run test:relative-value`: PASS for directional bid/ask math, fair value,
+  funding intervals, stale/skew handling, stablecoin mismatch, null semantics, and
+  API response.
+- `npm run smoke:relative-value`: PASS — four BTC perpetual feeds, six venue pairs,
+  three same-unit pairs with fresh executable inputs; no profitable edge assertion.
+
 ## In Progress
 
-- Cross-venue fair-value and spread computation using cached, time-aligned venue
-  quotes with explicit executable/theoretical classification.
+- Read-only opportunity scanner with explicit fee configuration, bounded depth and
+  slippage inputs, funding timing, risk flags, persistence, and strict
+  `THEORETICAL` versus `ACTIONABLE` classification.
 
 ## Blockers
 
@@ -259,9 +280,11 @@ must not be rewritten; corrections are appended as new notes.
 | `npm run smoke:venues` | PASS | 2026-08-24 |
 | Multi-venue feed resilience fixtures | PASS | 2026-08-24 |
 | `npm run smoke:venue-feeds` | PASS | 2026-08-24 |
+| Relative-value calculations and API | PASS | 2026-08-24 |
+| `npm run smoke:relative-value` | PASS | 2026-08-24 |
 
 ## Next Action
 
-Implement time-aligned cross-venue fair value, executable bid/ask spreads, and
-stale/degraded suppression without making API GET handlers perform exchange-wide
-recomputation.
+Replace the blanket arbitrage 501 with a cached opportunity scanner that includes
+explicit/unknown fees, bounded depth/slippage, freshness, funding timing, capacity,
+risk flags, and conservative theoretical/actionable classification.

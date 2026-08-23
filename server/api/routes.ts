@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { evaluateAlertRules } from '../domain/alerts.ts'
 import type { AlertRule, AlertRuleType, VenueId } from '../storage/types.ts'
 import type { MultiVenueFeedManager } from '../venues/feedManager.ts'
+import { buildRelativeValueSnapshot } from '../domain/relativeValue.ts'
 
 const staleAfterMs = 20 * 60_000
 const ALERT_RULE_TYPES = new Set<AlertRuleType>([
@@ -69,6 +70,10 @@ export async function registerRoutes(
     if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
     const snapshot = venueFeeds.snapshot()
     return wrap(snapshot.feeds, snapshot.computedAt)
+  })
+  app.get('/api/relative-value', async (_request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    return buildRelativeValueSnapshot(venueFeeds.snapshot())
   })
   app.get('/api/market/status', async (_request, reply) => {
     try {
