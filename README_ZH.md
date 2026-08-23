@@ -1,0 +1,155 @@
+# Binance Deleveraging Monitor
+
+[English](README.md) | 繁體中文
+
+一套針對 Binance USDT-M 永續合約市場的研究終端，用於偵測廣泛的山寨幣去槓桿事件，並比較崩跌後的恢復狀況與市場結構。
+
+部分介面仍可能使用原始產品名稱 **Altcoin Rotation Intelligence**。本 repository 是研究與監控系統，不是已驗證的交易策略，也不是交易執行引擎。
+
+## 功能
+
+- 從橫截面回撤與崩跌廣度偵測全市場壓力。
+- 測量 FOMO High、Wick Low、已確認的 Structural Low、恢復幅度、里程碑與恢復速度。
+- 追蹤 EMA20／EMA200 結構，包括測試、收復、守穩與跌回。
+- 比較相對 BTC、ETH 與維護中 sector taxonomy 的恢復強度。
+- 提供 Overview、Rotation、Symbol Detail 與 Market Map 介面。
+- 支援歷史事件重播、point-in-time universe、event-equal factor validation 與 frozen out-of-sample research。
+
+## 畫面與介面
+
+- **Overview** — 事件狀態、市場廣度、分布、sector 結構與極端值。
+- **Rotation** — 可排序的橫截面恢復與相對強度掃描器。
+- **Symbol Detail** — 15 分鐘 K 線、關鍵錨點、恢復里程碑、EMA 結構與相對路徑。
+- **Market Map** — 全 universe 的恢復百分位與相對表現分布。
+
+原始介面參考資料保留為 `*.dc.html`、`canvas.json` 與 `handoff/` 內的文件。本版本沒有捏造或嵌入不存在的產品截圖。
+
+## 架構
+
+```text
+Binance Futures
+      ↓
+Market Data Cache
+      ↓
+Analysis Engine
+      ↓
+Atomic Snapshot
+      ↓
+Fastify API
+      ↓
+RotationRepository
+      ↓
+React Terminal
+```
+
+```text
+Binance Historical Data
+      ↓
+Research Cache
+      ↓
+Point-in-Time Universe
+      ↓
+Event Replay
+      ↓
+Factor Validation
+      ↓
+Frozen OOS
+```
+
+Live terminal 與 research pipeline 的邊界請參閱 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+## 核心概念
+
+- **Event onset** — 對廣泛惡化開始時間的回溯估計。
+- **Event detection** — 設定的廣度／壓力條件首次在已收盤 K 線上成為可知資訊的時間。
+- **Stress peak** — 分別保留 median、tail 與 severe-breadth peak，不將它們混成單一隱藏分數。
+- **FOMO High** — 設定回看區間內、事件前的最高 high。
+- **Wick Low** — onset 後最低的盤中 low；它是描述性數值，不是 recovery anchor。
+- **Structural Low** — onset 後最低且獲得後續收盤價確認的 close。
+- **Recovery** — 從 Structural Low 返回 FOMO High 的恢復進度。
+- **EMA200 interaction** — 區分對慢速趨勢線的測試、收復、守穩與跌回。
+
+## 目前研究結果
+
+**本專案是監控與研究系統，不是已驗證的交易策略。**
+
+首次預先註冊的 Frozen V1 OOS 測試採用 Top-100、PRE_ONSET 的 point-in-time universe。開發樣本中的 Recovery Slope 2h hypothesis 未能在 OOS replicate：
+
+```text
+Usable OOS events:         21
+Median event IC:           -0.0824
+Median top-bottom spread:  -1.291%
+Primary result:            FAILED_TO_REPLICATE
+```
+
+Secondary retention／EMA-hold hypothesis 同樣失敗。這些負面結果不會否定終端在監控市場狀態、恢復幾何與橫截面結構方面的描述性用途；但它們表示目前沒有證據支持被測試的 predictive Alpha claim。
+
+詳細方法請參閱 [docs/RESEARCH.md](docs/RESEARCH.md)，不可變更的研究 artifacts 位於 `research/output/oos/frozen-v1/`。
+
+## 安裝
+
+需要與 lockfile 相容的目前版 Node.js。
+
+```bash
+npm ci
+```
+
+不需要 Binance credentials。Backend 使用公開的 USD-M Futures endpoints。
+
+## 開發
+
+同時啟動 API 與 Web application：
+
+```bash
+npm run dev
+```
+
+或分開啟動：
+
+```bash
+npm run dev:web
+npm run dev:api
+```
+
+只有需要本機 override 時才將 `.env.example` 複製為 `.env`。所有 `.env` 檔案均已被忽略。
+
+## 驗證
+
+```bash
+npm run verify
+```
+
+此命令會執行 frontend／backend typecheck、lint、deterministic repository tests、model tests、legacy-versus-feature-matrix research regression 與 production build。它不會下載歷史資料，也不會啟動 Frozen OOS 或 sensitivity suite。
+
+## 資料來源
+
+Live backend 使用公開的 Binance USD-M Futures exchange information、ticker 與 15 分鐘 K 線資料。歷史研究可以使用 Binance 公開歷史資料 archives。本專案與 Binance 沒有附屬或官方認可關係。
+
+本地 market-data cache、historical contract cache、build output、dependencies 與大型 raw research rows 均不提交至 Git。Development reports 可透過 `package.json` 中明確的 `research:*` commands 重新產生。長時間執行的 Frozen OOS command 刻意排除在 `npm run verify` 之外；由於 repository 內的 Frozen V1 artifacts 不可變更，這類工作只能在 disposable clone 或獨立 output workflow 執行。
+
+## 研究方法
+
+Development period 與 OOS period 由 `research/specs/frozen-v1.json` 中的 frozen specification 分隔。Historical universe 只能使用相關事件 anchor 前可取得的資訊。Evaluation 從 `eventDetectedAt` 開始，而 event-equal aggregate 可避免把單次崩跌中的大量 symbols 誤當成大量獨立 macro observations。
+
+Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-observation tables、完整 stress diagnostics、historical candles 與 caches 維持 local-only。
+
+## 限制
+
+- Sector taxonomy 是靜態維護，許多 symbols 仍分類為 `Other`。
+- 歷史下架合約的 eligibility 是從 archive month availability 重建，並非精確到月內 listing timestamp。
+- 系統不執行交易，也不模擬 slippage 或 execution cost。
+- v0.1.0 尚未實作 Open Interest、Funding、Liquidation data 與 Arbitrage。
+- Recovery-derived factors 在獨立驗證前都屬描述性指標；Frozen V1 並未將 Recovery Slope 2h 驗證為 Alpha。
+- 除非 artifact 明確說明，研究結果不包含 execution cost。
+
+## Roadmap
+
+- **v0.1** — Research MVP。
+- **v0.2** — Market-structure explanatory data。
+- **v0.3** — Multi-exchange research。
+
+此 roadmap 不代表任何獲利承諾。
+
+## 中文開發交接
+
+更完整的專案狀態、Frozen V1 保護規則與後續開發邊界，請參閱 [BINANCE_DELEVERAGING_MONITOR_HANDOFF_ZH.md](BINANCE_DELEVERAGING_MONITOR_HANDOFF_ZH.md)。

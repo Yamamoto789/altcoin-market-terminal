@@ -1,5 +1,7 @@
 # Binance Deleveraging Monitor
 
+[繁體中文](README_ZH.md)
+
 A Binance USDT-M Futures research terminal for detecting broad altcoin deleveraging events and comparing post-crash recovery and market structure across the perpetual-futures universe.
 
 The application may still use the original product name, **Altcoin Rotation Intelligence**, in parts of the interface. This repository is a research and monitoring system, not a validated trading strategy and not an execution engine.
