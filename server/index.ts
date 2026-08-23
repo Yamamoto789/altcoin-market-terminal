@@ -11,6 +11,8 @@ import { createVenueAdapters } from './venues/registry.ts'
 import { MultiVenueFeedManager, multiVenueFeedConfigFromEnv } from './venues/feedManager.ts'
 import { OpportunityService } from './services/opportunityService.ts'
 import { StorageMaintenanceService } from './services/storageMaintenanceService.ts'
+import { OperationsService } from './services/operationsService.ts'
+import { operationalLog } from './observability/operationalLog.ts'
 
 const port = Number(process.env.API_PORT ?? 8787)
 const host = process.env.API_HOST ?? '127.0.0.1'
@@ -19,10 +21,10 @@ const client = new BinanceClient({ timeoutMs: modelConfig.requestTimeoutMs, retr
 let database: StorageDatabase | null = null
 try {
   database = new StorageDatabase(storageConfigFromEnv())
-  console.log(`[storage] ready path=${database.path} schema=${database.schemaVersion}`)
+  operationalLog('INFO', 'storage.ready', { path: database.path, schemaVersion: database.schemaVersion })
 } catch (error) {
   const message = error instanceof StorageInitializationError ? error.message : String(error)
-  console.error(`[storage] disabled: ${message}`)
+  operationalLog('ERROR', 'storage.disabled', { error: message })
 }
 const repositories = database ? createStorageRepositories(database) : null
 const cache = new MarketDataCache(client, modelConfig, repositories)
@@ -32,24 +34,33 @@ const venueHttp = new FetchJsonTransport(venueHttpConfigFromEnv({ timeoutMs: mod
 const venueFeeds = new MultiVenueFeedManager(createVenueAdapters(venueHttp), repositories, multiVenueFeedConfigFromEnv())
 const opportunities = new OpportunityService(venueFeeds, repositories)
 const maintenance = new StorageMaintenanceService(repositories)
+const operations = new OperationsService({ snapshot: service, venueFeeds, transport: venueHttp, opportunities, maintenance })
 
-await registerRoutes(app, service, repositories, venueFeeds, opportunities)
+await registerRoutes(app, service, repositories, venueFeeds, opportunities, operations)
 
-const shutdown = async () => {
+let shuttingDown = false
+const shutdown = async (signal: string) => {
+  if (shuttingDown) return
+  shuttingDown = true
+  operations.beginShutdown(signal)
+  operationalLog('INFO', 'server.shutdown.started', { signal })
   service.stop()
   opportunities.stop()
   venueFeeds.stop()
   maintenance.stop()
   await app.close()
   database?.close()
-  process.exit(0)
+  operationalLog('INFO', 'server.shutdown.completed', { signal })
+  process.exitCode = 0
 }
-process.on('SIGINT', () => void shutdown())
-process.on('SIGTERM', () => void shutdown())
+process.on('SIGINT', () => void shutdown('SIGINT'))
+process.on('SIGTERM', () => void shutdown('SIGTERM'))
 
 await app.listen({ port, host })
-console.log(`[api] listening on http://${host}:${port}`)
+operationalLog('INFO', 'server.listening', { host, port, storageEnabled: repositories !== null })
 void service.start()
-void venueFeeds.start().catch((error: unknown) => console.error(`[venue-feeds] startup failed: ${error instanceof Error ? error.message : String(error)}`))
+void venueFeeds.start().catch((error: unknown) => operationalLog('ERROR', 'venue_feeds.startup_failed', {
+  error: error instanceof Error ? error.message : String(error),
+}))
 opportunities.start()
 maintenance.start()

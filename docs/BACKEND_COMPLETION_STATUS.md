@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 17 — Observability**
+**Milestone 18 — VPS Deployment Readiness**
 
 ## Completed
 
@@ -329,10 +329,30 @@ must not be rewritten; corrections are appended as new notes.
   batch/current-row/service-status verification.
 - `npm run test:retention`, typecheck, and lint: PASS. Rust was not introduced.
 
+### 2026-08-24 — Milestone 17: Observability
+
+- Added lightweight `GET /api/system/operations` telemetry with process uptime and
+  memory, snapshot cycles/duration/coverage, event and alert counts, venue REST and
+  stream state, discovery/tracking coverage, request queues/retries/failures/circuit
+  state, storage writes, opportunity calculations, and retention runs.
+- Added cumulative per-origin logical request, wire-attempt, success, failure,
+  retry, and circuit-rejection counters while preserving existing network status.
+- Added one-line structured JSON startup, shutdown, snapshot, collection, and
+  failure records. Credential-shaped keys, query values, and bearer values are
+  redacted and strings are bounded.
+- Venue-health persistence failures are isolated and retried on the next matching
+  state rather than escaping stream or collection callbacks.
+- Graceful SIGINT/SIGTERM shutdown is idempotent and stops collection, scans,
+  streams, maintenance, HTTP listening, and SQLite in order.
+- Added `docs/OBSERVABILITY.md` and deterministic redaction, telemetry API,
+  counter, circuit, and shutdown-state tests.
+- `npm run test:observability`, network, venue-feed, opportunity, API, typecheck,
+  and lint: PASS.
+
 ## In Progress
 
-- Add lightweight structured operational telemetry for startup, collection,
-  venue/request state, storage, event detection, snapshots, and opportunities.
+- Add a provider-neutral single-VPS production build/start path, persistent data
+  volume, healthcheck, environment documentation, and container verification.
 
 ## Blockers
 
@@ -386,8 +406,9 @@ must not be rewritten; corrections are appended as new notes.
 | Consolidated data-quality and null/zero tests | PASS | 2026-08-24 |
 | Bounded network and circuit tests | PASS | 2026-08-24 |
 | Read-only backend profile and bounded retention | PASS | 2026-08-24 |
+| Structured observability, redaction, and shutdown state | PASS | 2026-08-24 |
 
 ## Next Action
 
-Expose structured operational state and counters without adding heavyweight
-infrastructure or logging secrets.
+Prepare and verify local and Docker-compatible production startup without adding
+Kubernetes or cloud-provider assumptions.

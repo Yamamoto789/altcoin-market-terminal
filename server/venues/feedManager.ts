@@ -6,6 +6,7 @@ import type {
 import { ResilientVenueStream, type ResilientStreamConfig } from './resilientStream.ts'
 import { venueStreamProtocols } from './streamProtocols.ts'
 import { browserWebSocketFactory, type VenueStreamProtocol, type VenueStreamSnapshot, type WebSocketFactory } from './streamTypes.ts'
+import { operationalLog } from '../observability/operationalLog.ts'
 
 export interface VenueInstrumentFeed {
   instrument: NormalizedInstrument
@@ -98,6 +99,13 @@ export class MultiVenueFeedManager {
   private timer: ReturnType<typeof setInterval> | null = null
   private started = false
   private refreshing: Promise<void> | null = null
+  private refreshCycles = 0
+  private lastRefreshStartedAt: number | null = null
+  private lastRefreshCompletedAt: number | null = null
+  private lastRefreshDurationMs: number | null = null
+  private storageWrites = 0
+  private storageWriteFailures = 0
+  private storageLastError: string | null = null
 
   constructor(
     adapters: VenueAdapter[],
@@ -133,8 +141,25 @@ export class MultiVenueFeedManager {
 
   async refresh(): Promise<void> {
     if (this.refreshing) return this.refreshing
+    const startedAt = this.now()
+    this.lastRefreshStartedAt = startedAt
+    this.refreshCycles += 1
     this.refreshing = Promise.allSettled(this.runtimes.map((runtime) => this.refreshVenue(runtime))).then(() => undefined)
-    try { await this.refreshing } finally { this.refreshing = null }
+    try {
+      await this.refreshing
+    } finally {
+      this.lastRefreshCompletedAt = this.now()
+      this.lastRefreshDurationMs = this.lastRefreshCompletedAt - startedAt
+      this.refreshing = null
+      const snapshot = this.snapshot()
+      operationalLog('INFO', 'venue_collection.completed', {
+        durationMs: this.lastRefreshDurationMs,
+        venues: snapshot.venues.map((venue) => ({
+          venue: venue.venue, state: venue.health.state, discovered: venue.instrumentsDiscovered,
+          tracked: venue.instrumentsTracked, failures: venue.failureCount,
+        })),
+      })
+    }
   }
 
   snapshot(): MultiVenueFeedSnapshot {
@@ -154,6 +179,22 @@ export class MultiVenueFeedManager {
 
   capabilities() {
     return Object.fromEntries(this.runtimes.map((runtime) => [runtime.adapter.venue, { ...runtime.adapter.capabilities }]))
+  }
+
+  operationalStatus() {
+    const snapshot = this.snapshot()
+    return {
+      started: this.started, refreshing: this.refreshing !== null, refreshIntervalMs: this.config.restPollMs,
+      refreshCycles: this.refreshCycles, lastRefreshStartedAt: this.lastRefreshStartedAt,
+      lastRefreshCompletedAt: this.lastRefreshCompletedAt, lastRefreshDurationMs: this.lastRefreshDurationMs,
+      coverage: {
+        venues: snapshot.venues.length,
+        discovered: snapshot.venues.reduce((sum, venue) => sum + venue.instrumentsDiscovered, 0),
+        tracked: snapshot.venues.reduce((sum, venue) => sum + venue.instrumentsTracked, 0),
+        feeds: snapshot.feeds.length,
+      },
+      storage: { writes: this.storageWrites, writeFailures: this.storageWriteFailures, lastError: this.storageLastError },
+    }
   }
 
   private async refreshVenue(runtime: VenueRuntime): Promise<void> {
@@ -251,15 +292,23 @@ export class MultiVenueFeedManager {
     const status = this.status(runtime, this.now())
     const signature = `${status.health.state}|${status.health.error ?? ''}|${status.failureCount}`
     if (signature === runtime.lastPersistedSignature) return
-    runtime.lastPersistedSignature = signature
-    this.storage.venueHealth.record({
-      venue: status.venue, observedAt: status.health.observedAt, state: status.health.state,
-      lastSuccessfulAt: status.health.lastSuccessfulAt, failureCount: status.failureCount,
-      details: {
-        error: status.health.error, instrumentsDiscovered: status.instrumentsDiscovered,
-        instrumentsTracked: status.instrumentsTracked, restLastSuccessfulAt: status.restLastSuccessfulAt,
-        streamLastMessageAt: status.streamLastMessageAt, reconnectAttempt: status.reconnectAttempt,
-      },
-    })
+    try {
+      this.storage.venueHealth.record({
+        venue: status.venue, observedAt: status.health.observedAt, state: status.health.state,
+        lastSuccessfulAt: status.health.lastSuccessfulAt, failureCount: status.failureCount,
+        details: {
+          error: status.health.error, instrumentsDiscovered: status.instrumentsDiscovered,
+          instrumentsTracked: status.instrumentsTracked, restLastSuccessfulAt: status.restLastSuccessfulAt,
+          streamLastMessageAt: status.streamLastMessageAt, reconnectAttempt: status.reconnectAttempt,
+        },
+      })
+      runtime.lastPersistedSignature = signature
+      this.storageWrites += 1
+      this.storageLastError = null
+    } catch (error) {
+      this.storageWriteFailures += 1
+      this.storageLastError = errorMessage(error)
+      operationalLog('ERROR', 'storage.venue_health_persistence_failed', { venue: status.venue, error: this.storageLastError })
+    }
   }
 }

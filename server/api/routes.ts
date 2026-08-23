@@ -15,6 +15,7 @@ import { parseOpportunityKind, type OpportunityService } from '../services/oppor
 import { VENUE_IDS, type ApiSnapshot, type Paginated } from './contracts.ts'
 import type { MarketType } from '../venues/types.ts'
 import { buildDataQualitySnapshot } from '../domain/dataQuality.ts'
+import type { OperationsService } from '../services/operationsService.ts'
 
 const staleAfterMs = 20 * 60_000
 const ALERT_RULE_TYPES = new Set<AlertRuleType>([
@@ -49,6 +50,7 @@ export async function registerRoutes(
   storage: StorageRepositories | null = null,
   venueFeeds: MultiVenueFeedManager | null = null,
   opportunities: OpportunityService | null = null,
+  operations: OperationsService | null = null,
 ) {
   let watchlist: string[] = []
   const currentSnapshot = () => {
@@ -99,6 +101,10 @@ export async function registerRoutes(
   }
   app.get('/api/health', async () => systemHealth())
   app.get('/api/system/health', async () => systemHealth())
+  app.get('/api/system/operations', async (_request, reply) => {
+    if (!operations) return reply.code(503).send({ error: { code: 'OPERATIONS_UNAVAILABLE', message: 'Operational telemetry is unavailable.' } })
+    return operations.snapshot()
+  })
   app.get('/api/data-quality', async (_request, reply) => {
     const snapshot = dataQuality()
     if (!snapshot) return reply.code(503).send({ error: { code: 'DATA_QUALITY_UNAVAILABLE', message: 'Venue feeds or opportunity scanner are unavailable.' } })

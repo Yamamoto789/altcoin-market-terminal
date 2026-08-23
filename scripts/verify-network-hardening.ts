@@ -27,6 +27,13 @@ assert.equal(retryCalls, 3)
 assert.deepEqual(waits, [50, 200], '429 should honor Retry-After, then use bounded exponential backoff')
 assert.equal(retryTransport.status()[0].circuit, 'CLOSED')
 assert.equal(retryTransport.status()[0].consecutiveFailures, 0)
+assert.deepEqual({
+  requests: retryTransport.status()[0].totalRequests,
+  attempts: retryTransport.status()[0].totalAttempts,
+  successes: retryTransport.status()[0].totalSuccesses,
+  failures: retryTransport.status()[0].totalFailures,
+  retries: retryTransport.status()[0].totalRetries,
+}, { requests: 1, attempts: 3, successes: 1, failures: 0, retries: 2 })
 
 let permanentCalls = 0
 const permanent = new FetchJsonTransport({ timeoutMs: 1_000, retryLimit: 3, circuitFailureThreshold: 1 }, {
@@ -50,6 +57,7 @@ await assert.rejects(() => circuit.request({ url: 'https://circuit.test/data' })
 assert.equal(circuit.status()[0].circuit, 'OPEN')
 await assert.rejects(() => circuit.request({ url: 'https://circuit.test/data' }), VenueCircuitOpenError)
 assert.equal(circuitCalls, 2, 'open circuit must not call fetch')
+assert.equal(circuit.status()[0].circuitRejections, 1)
 circuitAt += 100
 assert.equal(circuit.status()[0].circuit, 'HALF_OPEN')
 recover = true

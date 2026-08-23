@@ -28,6 +28,7 @@ are JSON `null`; measured zero remains `0`. Errors consistently use:
 ## Cached route families
 
 - Health: `GET /api/health`, `GET /api/system/health`
+- Operations: `GET /api/system/operations`
 - Data quality: `GET /api/data-quality`, `GET /api/data-quality/:venue`
 - Venues: `GET /api/venues`, `/api/venues/status`, `/api/venues/feeds`,
   `/api/venues/:venue/health`
@@ -50,3 +51,11 @@ are JSON `null`; measured zero remains `0`. Errors consistently use:
 Venue names and market types are validated. Unknown kinds and malformed pagination
 return stable 400 errors. Existing v0.1.1 routes and response fields remain in place;
 new operational fields are additive.
+
+## Operations
+
+- `GET /api/health` and `GET /api/system/health` expose combined readiness and
+  cached venue/opportunity health.
+- `GET /api/system/operations` exposes process-local counters, timings, coverage,
+  sanitized request/circuit state, storage writes, retention, and graceful-shutdown
+  state. Reading it never calls an exchange. See `docs/OBSERVABILITY.md`.

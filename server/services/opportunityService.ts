@@ -21,6 +21,13 @@ export class OpportunityService {
   private timer: ReturnType<typeof setInterval> | null = null
   private lastError: string | null = null
   private readonly signatures = new Map<string, string>()
+  private calculationAttempts = 0
+  private calculationSuccesses = 0
+  private calculationFailures = 0
+  private lastDurationMs: number | null = null
+  private persistedWrites = 0
+  private storageWriteFailures = 0
+  private alertsDetected = 0
 
   constructor(
     private readonly venueFeeds: MultiVenueFeedManager,
@@ -41,6 +48,8 @@ export class OpportunityService {
   }
 
   rebuild(): OpportunityScanSnapshot {
+    const startedAt = Date.now()
+    this.calculationAttempts += 1
     try {
       const previousOpportunities = this.alertOpportunities(this.current)
       const feeds = this.venueFeeds.snapshot()
@@ -48,8 +57,12 @@ export class OpportunityService {
       this.persistChanged()
       this.evaluateAlerts(previousOpportunities)
       this.lastError = null
+      this.calculationSuccesses += 1
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
+      this.calculationFailures += 1
+    } finally {
+      this.lastDurationMs = Date.now() - startedAt
     }
     return this.current
   }
@@ -76,6 +89,12 @@ export class OpportunityService {
       targetNotional: this.config.targetNotional,
       notionals: this.config.notionals,
       feeSources: Object.fromEntries(Object.entries(this.config.fees).map(([venue, fee]) => [venue, fee.source])),
+      operations: {
+        calculations: { attempts: this.calculationAttempts, successes: this.calculationSuccesses, failures: this.calculationFailures,
+          lastDurationMs: this.lastDurationMs },
+        storage: { writes: this.persistedWrites, writeFailures: this.storageWriteFailures },
+        alertsDetected: this.alertsDetected,
+      },
     }
   }
 
@@ -89,12 +108,18 @@ export class OpportunityService {
       const netEdgePct = row.kind === 'CROSS_EXCHANGE' ? row.netEdgePct : null
       const signature = JSON.stringify([row.classification, grossEdgePct, netEdgePct, row.riskFlags])
       if (signature === this.signatures.get(row.id)) continue
-      this.signatures.set(row.id, signature)
-      this.storage.opportunities.save({
-        id: row.id, kind: row.kind, canonicalAsset: row.asset, computedAt: row.updatedAt,
-        classification: row.classification, grossEdgePct, netEdgePct,
-        stale: this.current.stale, payload: row, quality: { riskFlags: row.riskFlags },
-      })
+      try {
+        this.storage.opportunities.save({
+          id: row.id, kind: row.kind, canonicalAsset: row.asset, computedAt: row.updatedAt,
+          classification: row.classification, grossEdgePct, netEdgePct,
+          stale: this.current.stale, payload: row, quality: { riskFlags: row.riskFlags },
+        })
+        this.signatures.set(row.id, signature)
+        this.persistedWrites += 1
+      } catch (error) {
+        this.storageWriteFailures += 1
+        throw error
+      }
     }
   }
 
@@ -114,7 +139,12 @@ export class OpportunityService {
       symbols: [], previousSymbols: [],
       opportunities: this.alertOpportunities(this.current), previousOpportunities,
     })
-    for (const event of events) this.storage.alerts.recordEvent(event)
+    for (const event of events) {
+      if (this.storage.alerts.recordEvent(event)) {
+        this.alertsDetected += 1
+        this.persistedWrites += 1
+      }
+    }
   }
 }
 

@@ -10,6 +10,7 @@ import { evaluateAlertRules } from '../domain/alerts.ts'
 import type { BinanceMarketStructureService } from './marketStructureService.ts'
 import { MarketDataCache } from './marketDataCache.ts'
 import type { StorageRepositories } from '../storage/types.ts'
+import { operationalLog } from '../observability/operationalLog.ts'
 
 export interface CurrentModelSnapshot {
   event: MarketEvent
@@ -48,6 +49,16 @@ export class SnapshotService {
   private modelTimer: NodeJS.Timeout | null = null
   private tickerTimer: NodeJS.Timeout | null = null
   private storageLastError: string | null = null
+  private rebuildAttempts = 0
+  private rebuildSuccesses = 0
+  private rebuildFailures = 0
+  private lastRebuildStartedAt: number | null = null
+  private lastRebuildCompletedAt: number | null = null
+  private lastRebuildDurationMs: number | null = null
+  private storageWrites = 0
+  private storageWriteFailures = 0
+  private alertsDetected = 0
+  private eventDetections = 0
 
   constructor(
     private readonly cache: MarketDataCache,
@@ -63,7 +74,7 @@ export class SnapshotService {
       await this.rebuild()
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
-      console.error(`[snapshot] startup failed: ${this.lastError}`)
+      operationalLog('ERROR', 'snapshot.startup_failed', { error: this.lastError })
     } finally {
       this.initialized = true
       this.scheduleModelRefresh()
@@ -88,7 +99,7 @@ export class SnapshotService {
         await this.rebuild()
       } catch (error) {
         this.lastError = error instanceof Error ? error.message : String(error)
-        console.error(`[snapshot] refresh failed: ${this.lastError}`)
+        operationalLog('ERROR', 'snapshot.refresh_failed', { error: this.lastError })
       } finally {
         this.scheduleModelRefresh()
       }
@@ -99,6 +110,8 @@ export class SnapshotService {
     if (this.building) return this.current
     this.building = true
     const started = Date.now()
+    this.rebuildAttempts += 1
+    this.lastRebuildStartedAt = started
     const previousMarket = this.marketCurrent
     const previousModel = this.current
     try {
@@ -123,16 +136,18 @@ export class SnapshotService {
         },
       }
       this.current = next
+      if (event.status === 'ACTIVE' && previousModel?.event.id !== event.id) this.eventDetections += 1
       this.persistSnapshot(next)
       this.evaluateAndPersistAlerts(market, next, previousMarket, previousModel)
       this.lastError = null
       this.noEventCandidate = null
-      console.log('[snapshot]', JSON.stringify({
+      this.rebuildSuccesses += 1
+      operationalLog('INFO', 'snapshot.completed', {
         event: event.id, requestedSymbols: next.diagnostics.requested, computedSymbols: next.diagnostics.computed,
         excludedSymbols: next.diagnostics.excluded, modelDurationMs: next.diagnostics.durationMs,
         binanceRequests: next.diagnostics.requestCount, snapshotTimestamp: next.computedAt,
         medianDrawdown: event.medianDrawdownPct, medianRecovery: median(next.assets.map((asset) => asset.recovery.recoveryPct)),
-      }))
+      })
       return next
     } catch (error) {
       if (error instanceof NoActiveEventError) {
@@ -140,10 +155,19 @@ export class SnapshotService {
         this.evaluateAndPersistAlerts(this.marketCurrent!, null, previousMarket, previousModel)
         this.lastError = null
         this.noEventCandidate = error.worstCandidate
+        this.rebuildSuccesses += 1
+        operationalLog('INFO', 'snapshot.completed', {
+          event: null, marketComputedAt: this.marketCurrent?.computedAt ?? null,
+          computedSymbols: this.marketCurrent?.coverage.computed ?? 0,
+          durationMs: Date.now() - started,
+        })
         return null
       }
+      this.rebuildFailures += 1
       throw error
     } finally {
+      this.lastRebuildCompletedAt = Date.now()
+      this.lastRebuildDurationMs = this.lastRebuildCompletedAt - started
       this.building = false
     }
   }
@@ -181,10 +205,16 @@ export class SnapshotService {
         })) ?? [],
         opportunities: [],
       })
-      for (const event of events) this.storage.alerts.recordEvent(event)
+      for (const event of events) {
+        if (this.storage.alerts.recordEvent(event)) {
+          this.alertsDetected += 1
+          this.storageWrites += 1
+        }
+      }
     } catch (error) {
       this.storageLastError = error instanceof Error ? error.message : String(error)
-      console.error(`[storage] alert evaluation failed: ${this.storageLastError}`)
+      this.storageWriteFailures += 1
+      operationalLog('ERROR', 'storage.alert_evaluation_failed', { error: this.storageLastError })
     }
   }
 
@@ -195,10 +225,12 @@ export class SnapshotService {
         id: `MARKET:${snapshot.computedAt}`, computedAt: snapshot.computedAt,
         stale: false, coverage: snapshot.coverage, payload: snapshot, createdAt: Date.now(),
       })
+      this.storageWrites += 1
       this.storageLastError = null
     } catch (error) {
       this.storageLastError = error instanceof Error ? error.message : String(error)
-      console.error(`[storage] always-on market persistence failed: ${this.storageLastError}`)
+      this.storageWriteFailures += 1
+      operationalLog('ERROR', 'storage.market_persistence_failed', { error: this.storageLastError })
     }
   }
 
@@ -218,6 +250,7 @@ export class SnapshotService {
         anchors, payload: snapshot.event, createdAt: existing?.createdAt ?? snapshot.computedAt,
         updatedAt: snapshot.computedAt, closedAt: snapshot.event.closedAt,
       })
+      this.storageWrites += 1
       this.storage.stressDiagnostics.save({
         barOpenAt: snapshot.diagnostics.eventStartDiagnostic.barOpenAt,
         barCloseAt: snapshot.diagnostics.eventStartDiagnostic.barCloseAt,
@@ -228,15 +261,21 @@ export class SnapshotService {
         payload: snapshot.diagnostics.eventStartDiagnostic,
         createdAt: snapshot.computedAt,
       })
+      this.storageWrites += 1
       this.storage.eventSnapshots.save(snapshot.event.id, 'OVERVIEW', snapshot.computedAt, snapshot.overview, snapshot.coverage)
+      this.storageWrites += 1
       this.storage.eventSnapshots.save(snapshot.event.id, 'ROTATION', snapshot.computedAt, snapshot.assets, snapshot.coverage)
+      this.storageWrites += 1
       this.storage.eventSnapshots.save(snapshot.event.id, 'MARKET_MAP', snapshot.computedAt, snapshot.marketMap, snapshot.coverage)
+      this.storageWrites += 1
       this.storage.eventSymbols.saveMany(snapshot.event.id, snapshot.computedAt,
         [...snapshot.details].map(([symbol, detail]) => ({ symbol, payload: detail })), snapshot.coverage)
+      this.storageWrites += 1
       this.storageLastError = null
     } catch (error) {
       this.storageLastError = error instanceof Error ? error.message : String(error)
-      console.error(`[storage] snapshot persistence failed: ${this.storageLastError}`)
+      this.storageWriteFailures += 1
+      operationalLog('ERROR', 'storage.snapshot_persistence_failed', { error: this.storageLastError })
     }
   }
 
@@ -270,6 +309,19 @@ export class SnapshotService {
         lastError: this.storageLastError ?? cache.storageLastError,
       },
       marketStructure: this.marketStructure?.status() ?? null,
+    }
+  }
+
+  operationalStatus() {
+    return {
+      rebuilds: {
+        attempts: this.rebuildAttempts, successes: this.rebuildSuccesses, failures: this.rebuildFailures,
+        lastStartedAt: this.lastRebuildStartedAt, lastCompletedAt: this.lastRebuildCompletedAt,
+        lastDurationMs: this.lastRebuildDurationMs,
+      },
+      coverage: this.marketCurrent?.coverage ?? null,
+      event: { activeId: this.getActiveEvent()?.id ?? null, detections: this.eventDetections, alertsDetected: this.alertsDetected },
+      storage: { writes: this.storageWrites, writeFailures: this.storageWriteFailures, lastError: this.storageLastError },
     }
   }
 }

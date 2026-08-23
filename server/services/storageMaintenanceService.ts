@@ -34,6 +34,9 @@ export class StorageMaintenanceService {
   private running = false
   private lastResult: RetentionResult | null = null
   private lastError: string | null = null
+  private attempts = 0
+  private successes = 0
+  private failures = 0
 
   constructor(
     private readonly storage: StorageRepositories | null,
@@ -56,6 +59,7 @@ export class StorageMaintenanceService {
   run(): RetentionResult | null {
     if (!this.storage || this.running) return this.lastResult
     this.running = true
+    this.attempts += 1
     const now = this.now()
     const policy: RetentionPolicy = {
       candleBefore: now - this.config.candleRetentionMs,
@@ -68,9 +72,11 @@ export class StorageMaintenanceService {
     try {
       this.lastResult = this.storage.maintenance.prune(policy)
       this.lastError = null
+      this.successes += 1
       return this.lastResult
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
+      this.failures += 1
       return this.lastResult
     } finally {
       this.running = false
@@ -83,6 +89,7 @@ export class StorageMaintenanceService {
         candles: this.config.candleRetentionMs, marketStructure: this.config.marketStructureRetentionMs,
         liquidations: this.config.liquidationRetentionMs, venueHealth: this.config.venueHealthRetentionMs,
         stressDiagnostics: this.config.stressDiagnosticRetentionMs,
-      }, batchSize: this.config.batchSize, lastResult: this.lastResult, lastError: this.lastError }
+      }, batchSize: this.config.batchSize, attempts: this.attempts, successes: this.successes, failures: this.failures,
+      lastResult: this.lastResult, lastError: this.lastError }
   }
 }

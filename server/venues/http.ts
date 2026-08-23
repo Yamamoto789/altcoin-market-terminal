@@ -43,6 +43,12 @@ export interface TransportOriginStatus {
   lastFailureAt: number | null
   lastError: string | null
   circuitOpenedAt: number | null
+  totalRequests: number
+  totalAttempts: number
+  totalSuccesses: number
+  totalFailures: number
+  totalRetries: number
+  circuitRejections: number
 }
 
 const finiteEnv = (value: string | undefined, fallback: number, minimum: number): number => {
@@ -151,6 +157,7 @@ export class FetchJsonTransport implements JsonHttpTransport {
       if (value !== undefined) url.searchParams.set(key, String(value))
     }
     const runtime = this.runtime(url.origin)
+    runtime.totalRequests += 1
     return this.withOriginSlot(runtime, async () => {
       this.assertCircuit(runtime)
       await this.enforceInterval(runtime)
@@ -158,6 +165,7 @@ export class FetchJsonTransport implements JsonHttpTransport {
       for (let attempt = 0; attempt <= this.config.retryLimit; attempt += 1) {
         const startedAt = this.dependencies.now()
         runtime.lastRequestAt = startedAt
+        runtime.totalAttempts += 1
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs)
         try {
@@ -173,17 +181,20 @@ export class FetchJsonTransport implements JsonHttpTransport {
           }
           const data = await response.json() as T
           const receivedAt = this.dependencies.now()
+          runtime.totalSuccesses += 1
           this.recordSuccess(runtime, receivedAt)
           return { data, receivedAt, latencyMs: receivedAt - startedAt }
         } catch (error) {
           lastError = error instanceof Error ? error : new Error(String(error))
           const permanent = error instanceof VenueHttpError && error.status < 500 && ![408, 418, 429].includes(error.status)
           if (permanent || attempt >= this.config.retryLimit) {
+            runtime.totalFailures += 1
             if (permanent) this.recordSuccess(runtime, this.dependencies.now())
             else this.recordFailure(runtime, lastError)
             throw lastError
           }
           const serverDelay = error instanceof VenueHttpError ? error.retryAfterMs : null
+          runtime.totalRetries += 1
           await this.dependencies.sleep(serverDelay ?? this.backoff(attempt))
         } finally {
           clearTimeout(timeout)
@@ -207,6 +218,9 @@ export class FetchJsonTransport implements JsonHttpTransport {
       lastFailureAt: runtime.lastFailureAt,
       lastError: runtime.lastError,
       circuitOpenedAt: runtime.circuitOpenedAt,
+      totalRequests: runtime.totalRequests, totalAttempts: runtime.totalAttempts,
+      totalSuccesses: runtime.totalSuccesses, totalFailures: runtime.totalFailures,
+      totalRetries: runtime.totalRetries, circuitRejections: runtime.circuitRejections,
     })).sort((a, b) => a.origin.localeCompare(b.origin))
   }
 
@@ -217,6 +231,8 @@ export class FetchJsonTransport implements JsonHttpTransport {
       origin, circuit: 'CLOSED', consecutiveFailures: 0, inFlight: 0, queued: 0,
       lastRequestAt: null, lastSuccessfulAt: null, lastFailureAt: null, lastError: null,
       circuitOpenedAt: null, active: 0, queue: [], halfOpenProbe: false,
+      totalRequests: 0, totalAttempts: 0, totalSuccesses: 0, totalFailures: 0,
+      totalRetries: 0, circuitRejections: 0,
     }
     this.runtimes.set(origin, runtime)
     return runtime
@@ -251,12 +267,19 @@ export class FetchJsonTransport implements JsonHttpTransport {
 
   private assertCircuit(runtime: OriginRuntime): void {
     if (runtime.circuit === 'HALF_OPEN' && runtime.halfOpenProbe) {
+      runtime.circuitRejections += 1
       throw new VenueCircuitOpenError(runtime.origin, (runtime.circuitOpenedAt ?? this.dependencies.now()) + this.circuitCooldownMs)
     }
     if (runtime.circuit !== 'OPEN' || runtime.circuitOpenedAt === null) return
     const retryAt = runtime.circuitOpenedAt + this.circuitCooldownMs
-    if (this.dependencies.now() < retryAt) throw new VenueCircuitOpenError(runtime.origin, retryAt)
-    if (runtime.halfOpenProbe) throw new VenueCircuitOpenError(runtime.origin, retryAt)
+    if (this.dependencies.now() < retryAt) {
+      runtime.circuitRejections += 1
+      throw new VenueCircuitOpenError(runtime.origin, retryAt)
+    }
+    if (runtime.halfOpenProbe) {
+      runtime.circuitRejections += 1
+      throw new VenueCircuitOpenError(runtime.origin, retryAt)
+    }
     runtime.circuit = 'HALF_OPEN'
     runtime.halfOpenProbe = true
   }
