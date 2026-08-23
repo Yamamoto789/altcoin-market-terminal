@@ -75,6 +75,16 @@ theoretical; the backend never fabricates fee tiers or order-book capacity. See
 `docs/STREAMING.md`, `docs/RELATIVE_VALUE.md`, `docs/ARBITRAGE.md`, and
 `docs/API.md`.
 
+`/api/system/operations` exposes bounded process-local collection, request,
+snapshot, opportunity, storage, and retention counters. Structured logs redact
+credential-shaped values. Live SQLite retention uses independent windows and never
+touches research cache/output. See `docs/OBSERVABILITY.md` and
+`docs/PERFORMANCE.md`.
+
+Production can run directly with `npm start` or through the non-root backend
+Dockerfile with `/app/data` persisted. SIGINT/SIGTERM drain startup and collection
+work before SQLite closes. See `docs/DEPLOYMENT.md` and `docs/SECURITY.md`.
+
 Paginated 15-minute history is incrementally stored in `.cache/research/binance/15m`; reproducible reports are written to `research/output`. Validation slices on `candle.closeTime <= evaluationAt`, so future lows, milestones, EMA interactions, ranks, and recovery maxima cannot leak into an earlier snapshot.
 
 Multi-event research ranks the point-in-time universe using the median of seven pre-onset daily quote-volume totals. Listing history, continuous EMA/FOMO warm-up, and liquidity must all exist before onset. Evaluation horizons begin at `eventDetectedAt`, events receive equal aggregate weight, and a 24-hour research cooldown prevents one selloff from being counted repeatedly. `HISTORICAL_BREADTH` is a research-only, fixed profile (`median=-8`, breadth10=25, breadth15=8, breadth20=4, minimumConditions=2`) that also requires median or breadth10 to qualify, preventing nested tail breadth conditions from opening a tail-only event. It does not change live detection. Use `--stress-profile=PHASE2_LIVE` for sensitivity checks.

@@ -22,6 +22,16 @@
   crossing evaluation, watchlist entry/exit triggers, and preserved audit events.
 - Official Binance OI, funding, live-liquidation, and closed-kline taker-flow
   normalization, bounded centralized collection, persistence, and cached APIs.
+- Deterministic market-structure state classification and point-in-time Research V2
+  coverage pipeline, kept separate from Frozen V1.
+- Public Binance, OKX, Bybit, and Hyperliquid normalized adapters plus resilient
+  WebSocket feeds, slower REST capability refresh, and venue failure isolation.
+- Same-unit relative value, bounded depth/VWAP/slippage, fee-aware opportunity
+  scanning, theoretical/actionable-quality semantics, persistence, and alerts.
+- Completed typed API, consolidated data quality, per-origin pacing/retry/circuits,
+  bounded storage retention, read-only profiling, and structured operations state.
+- Direct and non-root Docker single-VPS deployment paths with persistent SQLite,
+  readiness healthcheck, graceful shutdown, security audit, and no execution scope.
 
 ## v0.1.1 — No-event UX and bilingual UI
 

@@ -176,4 +176,10 @@ does not build outcome fields. See [RESEARCH_V2.md](RESEARCH_V2.md).
 - `npm run verify` does not download market history or run OOS/sensitivity suites.
 - Historical caches and raw feature/observation tables are local and ignored.
 - Frozen V1 outputs remain independent of later performance refactors.
-- No execution, order placement, or account credential path exists in v0.1.0.
+- No execution, order placement, private-account, or exchange-credential path exists
+  in the current backend.
+- Live retention operates only on configured SQLite time-series families; it never
+  traverses research cache/output or Frozen V1 artifacts.
+- Operations, deployment, and security boundaries are documented in
+  [OBSERVABILITY.md](OBSERVABILITY.md), [DEPLOYMENT.md](DEPLOYMENT.md), and
+  [SECURITY.md](SECURITY.md).

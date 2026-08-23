@@ -61,6 +61,28 @@ Factor validation keeps the event-eligible median, complete point-in-time univer
 
 Volume Z is a robust comparison of recovery-window mean quote volume with equal-length historical baseline windows. Taker Buy is the ratio of taker-buy base volume to total base volume over the evaluated recovery path. Neither is order flow from private accounts.
 
+## Market-structure explanation
+
+The separate market-structure engine aligns price, OI, funding, liquidation, and
+closed-kline taker flow at one explicit evaluation time. It returns `RISK_REBUILD`,
+`SHORT_COVERING`, `LEVERAGED_CHASE`, `FAILED_RECOVERY`, `NEUTRAL`, or `INCOMPLETE`
+from transparent thresholds. Confidence means source completeness only; it is not
+direction probability, expected return, or validated Alpha. Missing history remains
+`null`, while zero is used only for a measured zero over proven coverage.
+
+## Relative value and opportunities
+
+Multi-venue relative value uses executable buy ask versus sell bid for direction
+and labels raw mid spreads theoretical. Fair values group only matching base, quote,
+and settle units. Funding annualization is shown only when the actual interval is
+known. The depth model walks available levels with explicit quantity/multiplier
+units and never extrapolates beyond the book.
+
+An opportunity can be `ACTIONABLE` only when books are live, fresh, aligned,
+same-unit, deep enough for the target notional, both fees are explicitly configured,
+and modeled net edge is positive. This is input-quality classification, not a trade
+instruction or guarantee of simultaneous fills.
+
 ## Research interpretation
 
 These definitions produce descriptive measurements. A measurement becomes a supported predictive factor only after an adequate pre-registered OOS result. Frozen V1's Recovery Slope 2h primary hypothesis failed to replicate, so the current model must not be described as validated Alpha.

@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 20 — Testing and Final Audit**
+**COMPLETE — Milestones 1–20 verified**
 
 ## Completed
 
@@ -390,11 +390,39 @@ must not be rewritten; corrections are appended as new notes.
 - Added `docs/SECURITY.md` covering localhost defaults, reverse-proxy authentication,
   firewall/TLS, log redaction, frontend-public configuration, and no-execution scope.
 
+### 2026-08-24 — Milestone 20: Testing and final audit
+
+- Added a completion contract that requires every deterministic backend suite in
+  `npm run verify`, keeps every public live smoke separate, excludes OOS/sensitivity,
+  checks the completed API/document set, and verifies the Frozen V1 spec hash.
+- Corrected stale README limitations and completed architecture, model, backend,
+  changelog, deployment, performance, observability, security, API, data-quality,
+  market-structure, multi-venue, relative-value, and arbitrage documentation.
+- Final `npm ci`: PASS — 330 packages installed, 331 audited, 0 vulnerabilities.
+- Final `npm run verify`: PASS from the clean install, including frontend state,
+  repository/model, always-on market, structure/state, migrations/restart, events,
+  alerts, Research V1 regression/V2 coverage, four adapters/feeds, relative value,
+  opportunities/depth/fees, API, quality, networking, retention, observability,
+  deployment, security, completion contract, typecheck, lint, and production build.
+- Final public smokes: Binance PASS (527 active USDT perpetuals); market structure
+  PASS (BTC OI/funding plus live liquidation connection, no event fabricated);
+  venue REST PASS (4,583 Binance / 2,006 OKX / 1,414 Bybit / 558 Hyperliquid);
+  venue streams PASS (all four connected with BTC bid/ask); relative value PASS
+  (6 pairs, 3 same-unit executable-input pairs); opportunities PASS (6 cross rows,
+  all correctly theoretical because default fees are unknown); production PASS
+  (health and clean SIGTERM).
+- Remaining explicit limitations: historical liquidation before captured coverage,
+  historical multi-venue books, stablecoin FX conversion, authenticated fee tiers,
+  private account state, execution, and Hyperliquid dated futures are unavailable.
+  Docker image build was not run because no Docker/Podman daemon is installed.
+- Frozen V1 spec SHA-256 remains
+  `aa2b8cb51a06b963a0c609c169ec913d0a8f65a6b3ec02f736ac433a8274ccb6`;
+  protected paths have no diff. Primary OOS and sensitivity were not rerun.
+
 ## In Progress
 
-- Run final clean-install verification, all deterministic backend tests, safe public
-  live smokes, documentation audit, secret/large-file audit, status/diff, and Frozen
-  V1 integrity checks without rerunning OOS or sensitivity.
+- None. Backend scope is complete; no merge, tag, release, or execution work was
+  performed.
 
 ## Blockers
 
@@ -423,7 +451,7 @@ must not be rewritten; corrections are appended as new notes.
 | Check | Status | Last run |
 |---|---|---|
 | `npm ci` | PASS | 2026-08-24 |
-| `npm run verify` | PASS (Milestone 1) | 2026-08-24 |
+| `npm run verify` | PASS (final clean install) | 2026-08-24 |
 | Storage migrations | PASS | 2026-08-24 |
 | Restart persistence | PASS | 2026-08-24 |
 | `npm run smoke:binance` | PASS | 2026-08-24 |
@@ -453,8 +481,12 @@ must not be rewritten; corrections are appended as new notes.
 | Docker/VPS deployment contract | PASS (static; Docker unavailable locally) | 2026-08-24 |
 | Repository/current-history secret and execution audit | PASS (0 findings) | 2026-08-24 |
 | Production dependency audit | PASS (0 vulnerabilities) | 2026-08-24 |
+| Completion contract and documentation matrix | PASS | 2026-08-24 |
+| Final public Binance/structure/venue/feed/RV/opportunity smokes | PASS | 2026-08-24 |
+| Final production startup/SIGTERM smoke | PASS | 2026-08-24 |
+| Frozen V1 spec/protected-path integrity | PASS | 2026-08-24 |
 
 ## Next Action
 
-Complete the final documentation and verification matrix, then report exact live
-coverage, unsupported capabilities, commits, and protected-research integrity.
+No automatic next action. Keep the branch unmerged and unreleased until explicitly
+reviewed; build the Docker image on the target Docker-capable VPS before deployment.

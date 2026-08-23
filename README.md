@@ -16,7 +16,9 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.
 - Presents Overview, Rotation, Symbol Detail, and Market Map views.
 - Supports historical event replay, point-in-time universe construction, event-equal factor validation, and frozen out-of-sample research.
-- Persists instruments, closed candles, events, snapshots, diagnostics, watchlists, and future market-structure/opportunity records in local SQLite.
+- Persists instruments, closed candles, events, snapshots, diagnostics, watchlists,
+  market-structure observations, venue health, alerts, and opportunity states in
+  local SQLite.
 - Serves durable event archives and the latest overview, rotation, map, and symbol
   snapshots after backend restart.
 - Persists watchlists plus deterministic alert rules/events with acknowledgement.
@@ -29,6 +31,10 @@ The application may still use the original product name, **Altcoin Rotation Inte
   OI, funding, liquidations, taker flow, and M6 states without outcome mining.
 - Normalizes public Binance, OKX, Bybit, and Hyperliquid instruments and market-data
   capabilities for spot, perpetual, and supported dated-future markets.
+- Maintains isolated public WebSocket/REST venue feeds, same-unit relative value,
+  bounded book walking, and fee/slippage/depth-aware opportunity scans.
+- Distinguishes theoretical rows from actionable-quality inputs; unknown fees,
+  stale/misaligned data, unit mismatch, or insufficient depth cannot be actionable.
 
 ## Screens / interface
 
@@ -161,9 +167,10 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 
 - Sector taxonomy is static, and many symbols remain in `Other`.
 - Historical delisted-contract eligibility is reconstructed from archive-month availability rather than exact intramonth listing timestamps.
-- The system does not execute trades and does not model slippage or execution costs.
-- Multi-exchange relative value, depth/slippage, and arbitrage scanning remain
-  later backend-completion milestones.
+- The system does not execute trades. Scanner fee inputs are operator-configured,
+  and book-walk slippage is a bounded snapshot estimate rather than a fill guarantee.
+- Stablecoin/quote conversion, authenticated fee tiers, private account state,
+  hedge execution, exit modeling, and historical multi-venue books are unavailable.
 - Recovery-derived factors are descriptive unless independently validated; Frozen V1 did not validate Recovery Slope 2h as Alpha.
 - Research results do not include execution costs unless an artifact explicitly states otherwise.
 

@@ -16,7 +16,8 @@
 - 比較相對 BTC、ETH 與維護中 sector taxonomy 的恢復強度。
 - 提供 Overview、Rotation、Symbol Detail 與 Market Map 介面。
 - 支援歷史事件重播、point-in-time universe、event-equal factor validation 與 frozen out-of-sample research。
-- 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、watchlists，以及後續 market-structure／opportunity records。
+- 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、
+  watchlists、market-structure observations、venue health、alerts 與 opportunity states。
 - Backend restart 後仍可讀取 durable event archive，以及各 event 最新的 overview、
   rotation、map 與 symbol snapshots。
 - 保存 watchlists 與 deterministic alert rules/events，並支援 acknowledgement。
@@ -29,6 +30,10 @@
   Funding、Liquidation、Taker 與 M6 states，但不進行 outcome mining。
 - 統一 Binance、OKX、Bybit 與 Hyperliquid 的公開 instruments／market-data
   capabilities，涵蓋 spot、perpetual 與官方支援的 dated futures。
+- 維護彼此隔離的公開 WebSocket／REST venue feeds、同單位 relative value、
+  bounded order-book walking，以及包含 fee／slippage／depth 的 opportunity scanner。
+- 清楚區分 theoretical 與 actionable-quality；未知費率、stale／misaligned
+  data、單位不符或 depth 不足時不得標為 actionable。
 
 ## 畫面與介面
 
@@ -160,9 +165,10 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 
 - Sector taxonomy 是靜態維護，許多 symbols 仍分類為 `Other`。
 - 歷史下架合約的 eligibility 是從 archive month availability 重建，並非精確到月內 listing timestamp。
-- 系統不執行交易，也不模擬 slippage 或 execution cost。
-- Multi-exchange relative value、depth／slippage 與 arbitrage scanner 仍屬後續
-  backend-completion milestones。
+- 系統不執行交易。Scanner fee 由 operator 明確設定，而 book-walk slippage
+  只是有界 snapshot estimate，不是成交保證。
+- Stablecoin／quote conversion、authenticated fee tier、private account state、
+  hedge execution、exit modeling 與 historical multi-venue books 目前不可用。
 - Recovery-derived factors 在獨立驗證前都屬描述性指標；Frozen V1 並未將 Recovery Slope 2h 驗證為 Alpha。
 - 除非 artifact 明確說明，研究結果不包含 execution cost。
 
