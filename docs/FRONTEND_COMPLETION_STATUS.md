@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F11 — Complete EN / zh-TW coverage**
+**F12 — State handling + 1440/1280 visual polish**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -36,8 +36,8 @@ are appended rather than rewriting prior results.
 | F8 | Watchlist + Alerts | COMPLETE |
 | F9 | Venue Health + Operations | COMPLETE |
 | F10 | Unified Symbol Detail | COMPLETE |
-| F11 | Complete EN / zh-TW coverage | IN PROGRESS |
-| F12 | State handling + 1440/1280 visual polish | PENDING |
+| F11 | Complete EN / zh-TW coverage | COMPLETE |
+| F12 | State handling + 1440/1280 visual polish | IN PROGRESS |
 | F13 | Live backend integration QA | PENDING |
 | F14 | Documentation + final audit | PENDING |
 
@@ -191,6 +191,20 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, deterministic current-market,
   market-structure, relative-value and opportunity contracts, and build — PASS.
 - Diff audit: unified frontend symbol page and ledger only; protected paths untouched.
+
+### 2026-08-24 — F11: Complete EN / zh-TW coverage
+
+- Added one display-only enum translation map for market-structure states,
+  classifications, quality/freshness, lifecycle states, and all seven alert types.
+- Applied locale-aware display labels to structure tables/maps, unified symbol
+  sections, Watchlist, Event History, and operational scanner status.
+- Extended primitive literal translation so enum badges across the new workspaces
+  localise automatically while wire values and URL parameters remain unchanged.
+- Preserved the frozen non-translated set: tickers, venue names, reason codes, risk
+  flags, technical abbreviations, interval codes, and contract types.
+- Targeted verification: typecheck, lint, frontend locale/state contract, and
+  production build — PASS.
+- Diff audit: frontend i18n/display consumers and ledger only; protected paths untouched.
 
 ## Blockers
 

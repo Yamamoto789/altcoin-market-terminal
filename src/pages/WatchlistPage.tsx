@@ -5,6 +5,7 @@ import { useActiveEvent, usePollingSnapshot, useRotation, useWatchlist } from '@
 import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
 import { DASH, pct, price, signedPct } from '@/design/format'
+import { enumLabel } from '@/i18n/display'
 
 export default function WatchlistPage() {
   const navigate = useNavigate()
@@ -50,9 +51,9 @@ export default function WatchlistPage() {
               <td><button type="button" className="btn" onClick={(event) => { event.stopPropagation(); toggle(row.symbol) }}>×</button></td>
               <td className="n text-ink-hi">{row.symbol}</td><td className="n">{price(row.market?.lastClose)}</td><td className="n">{signedPct(row.market?.returnsPct.h24)}</td>
               <td className="n">{pct(row.recovery?.recovery.recoveryPct)}</td><td className="n">{row.recovery?.recovery.recoveryPercentile?.toFixed(1) ?? DASH}</td>
-              <td>{row.structure ? <span className={`ms-${row.structure.state.toLowerCase().replace('_', '-')}`}>{row.structure.state.replaceAll('_', ' ')}</span> : DASH}</td>
+              <td>{row.structure ? <span className={`ms-${row.structure.state.toLowerCase().replace('_', '-')}`}>{enumLabel(row.structure.state, locale)}</span> : DASH}</td>
               <td className="n">{row.structure?.funding.rate == null ? DASH : pct(row.structure.funding.rate * 100, 4)}</td><td className="n">{signedPct(row.structure?.openInterest.changePct)}</td>
-              <td>BINANCE</td><td><Badge variant={row.structure?.dataQuality.stale || row.market?.dataQuality.missing.length ? 'b-warn' : 'b-up'}>{row.structure?.dataQuality.stale ? 'STALE' : row.market ? 'FRESH' : 'MISSING'}</Badge></td><td>{emaState}</td>
+              <td>BINANCE</td><td><Badge variant={row.structure?.dataQuality.stale || row.market?.dataQuality.missing.length ? 'b-warn' : 'b-up'}>{enumLabel(row.structure?.dataQuality.stale ? 'STALE' : row.market ? 'FRESH' : 'MISSING', locale)}</Badge></td><td>{emaState}</td>
             </tr>
           })}</tbody>
         </table>

@@ -27,6 +27,7 @@ import {
 import { DASH, notional, pct, percentile, signedPct, utcTime } from '@/design/format'
 import type { EmaState, MarketMapPoint, Quadrant, Sector } from '@contracts/types'
 import type { MarketStructureState, StructureResult } from '@/data/terminal-types'
+import { enumLabel } from '@/i18n/display'
 
 const EMA_ORDER: EmaState[] = [
   'LEADER',
@@ -82,7 +83,7 @@ function StructureMap({ rows, selected, onSelect, locale }: { rows: StructureRes
     </Panel>
     <aside className="flex w-[400px] shrink-0 flex-col overflow-auto bg-panel">
       <div className="ph"><span className="pt">{locale === 'zh-TW' ? '狀態分布' : 'State Breakdown'}</span><span className="n text-[9.5px] text-ink-3">{rows.length}</span></div>
-      {(Object.keys(STRUCTURE_INK) as MarketStructureState[]).map((state) => <div className="mr border-b border-rule" key={state}><span className={`ms-${state.toLowerCase().replace('_', '-')}`}>{state.replaceAll('_', ' ')}</span><span className="mv">{counts[state] ?? 0}</span></div>)}
+      {(Object.keys(STRUCTURE_INK) as MarketStructureState[]).map((state) => <div className="mr border-b border-rule" key={state}><span className={`ms-${state.toLowerCase().replace('_', '-')}`}>{enumLabel(state, locale)}</span><span className="mv">{counts[state] ?? 0}</span></div>)}
       {chosen ? <><div className="ph"><span className="pt">{locale === 'zh-TW' ? '已選取' : 'Selected'}</span></div><div className="p-3"><div className="n text-[18px] text-ink-hi">{chosen.symbol}</div><div className="mt-3 grid grid-cols-2 gap-2"><div><Label>{locale === 'zh-TW' ? '價格' : 'Price'}</Label><div className="n mt-1">{pct(chosen.price.changePct)}</div></div><div><Label>{locale === 'zh-TW' ? '未平倉量' : 'Open interest'}</Label><div className="n mt-1">{pct(chosen.openInterest.changePct)}</div></div></div><button type="button" className="btn pri mt-4 w-full" onClick={() => onSelect(chosen.symbol)}>{locale === 'zh-TW' ? '開啟結構證據' : 'Open structure evidence'}</button></div></> : null}
     </aside>
   </div>

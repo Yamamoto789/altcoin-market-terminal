@@ -5,6 +5,7 @@ import { usePollingSnapshot } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
 import { DASH, pct, utcTime } from '@/design/format'
+import { enumLabel } from '@/i18n/display'
 
 export default function EventArchivePage() {
   const repo = useRepository()
@@ -38,7 +39,7 @@ export default function EventArchivePage() {
               {events.map((event) => (
                 <tr key={event.id}>
                   <td className="n text-ink-hi">{event.id}</td>
-                  <td><Badge variant={event.status === 'ACTIVE' ? 'b-up' : 'b-none'}>{event.status}</Badge></td>
+                  <td><Badge variant={event.status === 'ACTIVE' ? 'b-up' : 'b-none'}>{enumLabel(event.status, locale)}</Badge></td>
                   <td>{event.regime}</td>
                   <td className="n">{utcTime(event.startedAt)} UTC</td>
                   <td className="n">{utcTime(event.eventDetectedAt)} UTC</td>

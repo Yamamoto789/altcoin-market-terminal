@@ -6,6 +6,8 @@ import { usePollingSnapshot, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import type { MarketStructureState, StructureResult } from '@/data/terminal-types'
 import { DASH, pct, signedPct, utcStamp } from '@/design/format'
+import { useI18n } from '@/i18n'
+import { enumLabel } from '@/i18n/display'
 
 const states: MarketStructureState[] = ['RISK_REBUILD', 'SHORT_COVERING', 'LEVERAGED_CHASE', 'FAILED_RECOVERY', 'NEUTRAL', 'INCOMPLETE']
 const badgeClass: Record<MarketStructureState, string> = {
@@ -14,9 +16,10 @@ const badgeClass: Record<MarketStructureState, string> = {
 }
 
 function Evidence({ row, onClose }: { row: StructureResult; onClose: () => void }) {
+  const { locale } = useI18n()
   return <aside className="flex w-[492px] shrink-0 flex-col border-l border-rule-2 bg-panel">
     <div className="flex h-11 items-center gap-3 border-b border-rule-2 px-4">
-      <span className="n text-[14px] text-ink-hi">{row.symbol}</span><Badge variant={badgeClass[row.state]}>{row.state}</Badge>
+      <span className="n text-[14px] text-ink-hi">{row.symbol}</span><Badge variant={badgeClass[row.state]}>{enumLabel(row.state, locale)}</Badge>
       <button className="btn ml-auto" onClick={onClose}>ESC · CLOSE</button>
     </div>
     <div className="grid grid-cols-2 gap-px bg-rule p-px">
@@ -39,6 +42,7 @@ function Evidence({ row, onClose }: { row: StructureResult; onClose: () => void 
 }
 
 export default function MarketStructurePage() {
+  const { locale } = useI18n()
   const repository = useRepository()
   const { symbols: watchlist } = useWatchlist()
   const [params, setParams] = useSearchParams()
@@ -64,11 +68,11 @@ export default function MarketStructurePage() {
     {result.error ? <ErrorBanner title="MARKET STRUCTURE UNAVAILABLE" detail={result.error.message} action={<button className="btn" onClick={result.reload}>Retry</button>} /> : null}
     <div className="flex h-[118px] shrink-0 border-b border-rule-2 bg-panel">
       <div className="w-[250px] border-r border-rule-2 p-4"><Label>STATE DISTRIBUTION</Label><div className="mt-3 n text-[24px] text-ink-hi">{result.data?.coverage.computed ?? DASH}</div><div className="mt-2 text-[10px] text-ink-3">descriptive positioning states · no score</div></div>
-      {states.map((state) => { const count = result.data?.stateCounts[state] ?? 0; const total = result.data?.coverage.computed ?? 0; return <button key={state} onClick={() => update('state', selectedState === state ? null : state)} className="flex flex-1 flex-col justify-center gap-2 border-r border-rule px-3 text-left"><Badge variant={badgeClass[state]}>{state}</Badge><div className="n text-[18px] text-ink-hi">{count}</div><MiniBar width={100} value={total ? count / total * 100 : 0} color="#A98BE8" /></button> })}
+      {states.map((state) => { const count = result.data?.stateCounts[state] ?? 0; const total = result.data?.coverage.computed ?? 0; return <button key={state} onClick={() => update('state', selectedState === state ? null : state)} className="flex flex-1 flex-col justify-center gap-2 border-r border-rule px-3 text-left"><Badge variant={badgeClass[state]}>{enumLabel(state, locale)}</Badge><div className="n text-[18px] text-ink-hi">{count}</div><MiniBar width={100} value={total ? count / total * 100 : 0} color="#A98BE8" /></button> })}
     </div>
     <div className="flex h-[70px] shrink-0 flex-wrap items-center gap-2 border-b border-rule-2 bg-panel-2 px-3">
       <input className="q" placeholder="Symbol…" value={params.get('q') ?? ''} onChange={(event) => update('q', event.target.value || null)} />
-      {states.map((state) => <button key={state} className={`chip ${selectedState === state ? 'on' : ''}`} onClick={() => update('state', selectedState === state ? null : state)}>{state} {result.data?.stateCounts[state] ?? 0}</button>)}
+      {states.map((state) => <button key={state} className={`chip ${selectedState === state ? 'on' : ''}`} onClick={() => update('state', selectedState === state ? null : state)}>{enumLabel(state, locale)} {result.data?.stateCounts[state] ?? 0}</button>)}
       <span className="ml-auto n text-[9px] text-ink-3">Data Completeness · DATA_COMPLETENESS_ONLY</span>
     </div>
     <div className="flex min-h-0 flex-1">
@@ -79,7 +83,7 @@ export default function MarketStructurePage() {
           <td className="l text-ink-hi">{row.symbol}</td><td>{signedPct(row.price.changePct,2)}</td><td>{signedPct(row.openInterest.changePct,2)}</td>
           <td>{row.funding.rate === null ? <span className="dash">—</span> : pct(row.funding.rate * 100,4)}</td><td>{row.funding.change === null ? <span className="dash">—</span> : pct(row.funding.change * 100,4)}</td><td>{row.takerFlow.imbalance?.toFixed(3) ?? DASH}</td>
           <td>{row.liquidations.longNotional === null ? DASH : `$${(row.liquidations.longNotional/1e6).toFixed(2)}M`}</td><td>{row.liquidations.shortNotional === null ? DASH : `$${(row.liquidations.shortNotional/1e6).toFixed(2)}M`}</td><td>{row.liquidations.imbalance?.toFixed(2) ?? DASH}</td><td>{row.liquidations.coverage}</td>
-          <td className="l"><Badge variant={badgeClass[row.state]}>{row.state}</Badge></td><td>{pct(row.dataQuality.completeness*100,0)}</td><td><Badge variant={row.dataQuality.stale ? 'q-stale' : row.dataQuality.criticalInputsComplete ? 'q-fresh' : 'q-partial'}>{row.dataQuality.stale ? 'STALE' : row.dataQuality.criticalInputsComplete ? 'FRESH' : 'PARTIAL'}</Badge></td>
+          <td className="l"><Badge variant={badgeClass[row.state]}>{enumLabel(row.state, locale)}</Badge></td><td>{pct(row.dataQuality.completeness*100,0)}</td><td><Badge variant={row.dataQuality.stale ? 'q-stale' : row.dataQuality.criticalInputsComplete ? 'q-fresh' : 'q-partial'}>{enumLabel(row.dataQuality.stale ? 'STALE' : row.dataQuality.criticalInputsComplete ? 'FRESH' : 'PARTIAL', locale)}</Badge></td>
         </tr>)}</tbody></table>}
       </div>
       {selected ? <Evidence row={selected} onClose={() => update('symbol', null)} /> : null}

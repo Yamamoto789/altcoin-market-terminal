@@ -6,6 +6,7 @@ import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
 import { DASH, notional, pct, price, utcTime } from '@/design/format'
 import type { Opportunity, OpportunityKind } from '@/data/terminal-types'
+import { enumLabel } from '@/i18n/display'
 
 const TABS: { slug: string; kind: OpportunityKind; en: string; zh: string }[] = [
   { slug: 'cross-exchange', kind: 'CROSS_EXCHANGE', en: 'Cross Exchange', zh: '跨交易所' },
@@ -55,7 +56,7 @@ export default function ArbitragePage() {
   const columns = zh ? ['分類', '資產', '方向', '市場', '買入 Ask', '賣出 Bid', '原始基差', '毛邊際', '費用', '滑價', '淨邊際', '深度', '資金差', '年齡', '新鮮度', '風險標記'] : ['Class', 'Asset', 'Direction', 'Markets', 'Buy Ask', 'Sell Bid', 'Raw Basis', 'Gross', 'Fees', 'Slip', 'Net Edge', 'Depth', 'Fund Δ', 'Age', 'Fresh', 'Risk Flags']
 
   return <AppShell module={zh ? '套利機會' : 'Arbitrage'} watchCount={symbols.length} keys={[]} status={[
-    { key: zh ? '掃描器' : 'Scanner', value: status.data?.running ? 'RUNNING' : 'STOPPED' }, { key: zh ? '類型' : 'Kind', value: active.kind },
+    { key: zh ? '掃描器' : 'Scanner', value: enumLabel(status.data?.running ? 'RUNNING' : 'STOPPED', locale) }, { key: zh ? '類型' : 'Kind', value: active.kind },
     { key: zh ? '決策名義金額' : 'Decision notional', value: notional(requestedNotional) }, { key: zh ? '最近計算' : 'Last calc', value: scan.snapshot ? `${utcTime(scan.snapshot.computedAt)} UTC` : DASH },
   ]}>
     {scan.snapshot?.stale ? <StaleRibbon since={`${utcTime(scan.snapshot.computedAt)} UTC`} /> : null}
