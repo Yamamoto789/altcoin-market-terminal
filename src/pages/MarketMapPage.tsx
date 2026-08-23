@@ -10,7 +10,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
 import { Badge, Chip, ErrorBanner, Label, Panel } from '@/components/primitives'
 import { MarketMapScatter } from '@/components/charts/Statistical'
-import { useActiveEvent, useMarketMap, useWatchlist } from '@/data/hooks'
+import { useActiveEvent, useMarketMap, usePollingSnapshot, useWatchlist } from '@/data/hooks'
+import { useRepository } from '@/data/repository'
 import { useAppData } from '@/data/app-state'
 import { useI18n } from '@/i18n'
 import {
@@ -25,6 +26,7 @@ import {
 } from '@/design/state'
 import { DASH, notional, pct, percentile, signedPct, utcTime } from '@/design/format'
 import type { EmaState, MarketMapPoint, Quadrant, Sector } from '@contracts/types'
+import type { MarketStructureState, StructureResult } from '@/data/terminal-types'
 
 const EMA_ORDER: EmaState[] = [
   'LEADER',
@@ -45,6 +47,45 @@ const EMA_INK: Record<EmaState, string> = {
   EMA200_REJECTED: '#DC8A55',
   BOUNCE: '#8A94A2',
   BROKEN: '#D2665F',
+}
+
+const STRUCTURE_INK: Record<MarketStructureState, string> = {
+  RISK_REBUILD: '#74ADDA', SHORT_COVERING: '#8DD7C2', LEVERAGED_CHASE: '#B7A1E8',
+  FAILED_RECOVERY: '#D58B68', NEUTRAL: '#8993A1', INCOMPLETE: '#565E6A',
+}
+
+function StructureMap({ rows, selected, onSelect, locale }: { rows: StructureResult[]; selected: string | null; onSelect: (symbol: string) => void; locale: 'en' | 'zh-TW' }) {
+  const complete = rows.filter((row) => row.price.changePct !== null && row.openInterest.changePct !== null)
+  const xExtent = Math.max(1, ...complete.map((row) => Math.abs(row.price.changePct ?? 0)))
+  const yExtent = Math.max(1, ...complete.map((row) => Math.abs(row.openInterest.changePct ?? 0)))
+  const chosen = rows.find((row) => row.symbol === selected) ?? rows[0] ?? null
+  const counts = rows.reduce<Partial<Record<MarketStructureState, number>>>((acc, row) => ({ ...acc, [row.state]: (acc[row.state] ?? 0) + 1 }), {})
+  return <div className="flex min-h-0 flex-1">
+    <Panel title={locale === 'zh-TW' ? '價格 × 未平倉量結構地圖' : 'Price × Open Interest Structure Map'} note={`${complete.length} / ${rows.length} plottable`} className="min-w-0 flex-1 border-r border-rule-2">
+      <div className="min-h-0 flex-1 p-3">
+        <svg className="h-full w-full" viewBox="0 0 1000 620" role="img" aria-label="Market structure scatter">
+          <rect x="70" y="30" width="880" height="520" fill="#0A0D11" stroke="#1B212A" />
+          <line x1="510" y1="30" x2="510" y2="550" stroke="#39424E" strokeDasharray="4 4" />
+          <line x1="70" y1="290" x2="950" y2="290" stroke="#39424E" strokeDasharray="4 4" />
+          <text x="510" y="600" textAnchor="middle" fill="#77808C" fontSize="12">{locale === 'zh-TW' ? '價格變化 %' : 'Price change %'}</text>
+          <text x="20" y="290" textAnchor="middle" fill="#77808C" fontSize="12" transform="rotate(-90 20 290)">{locale === 'zh-TW' ? '未平倉量變化 %' : 'Open interest change %'}</text>
+          {complete.map((row) => {
+            const x = 510 + ((row.price.changePct ?? 0) / xExtent) * 420
+            const y = 290 - ((row.openInterest.changePct ?? 0) / yExtent) * 240
+            return <g key={row.symbol} onClick={() => onSelect(row.symbol)} className="cursor-pointer">
+              <circle cx={x} cy={y} r={row.symbol === chosen?.symbol ? 8 : 5} fill={STRUCTURE_INK[row.state]} stroke={row.symbol === chosen?.symbol ? '#F3F6FA' : 'none'} />
+              {row.symbol === chosen?.symbol ? <text x={x + 11} y={y + 4} fill="#F3F6FA" fontSize="11">{row.symbol}</text> : null}
+            </g>
+          })}
+        </svg>
+      </div>
+    </Panel>
+    <aside className="flex w-[400px] shrink-0 flex-col overflow-auto bg-panel">
+      <div className="ph"><span className="pt">{locale === 'zh-TW' ? '狀態分布' : 'State Breakdown'}</span><span className="n text-[9.5px] text-ink-3">{rows.length}</span></div>
+      {(Object.keys(STRUCTURE_INK) as MarketStructureState[]).map((state) => <div className="mr border-b border-rule" key={state}><span className={`ms-${state.toLowerCase().replace('_', '-')}`}>{state.replaceAll('_', ' ')}</span><span className="mv">{counts[state] ?? 0}</span></div>)}
+      {chosen ? <><div className="ph"><span className="pt">{locale === 'zh-TW' ? '已選取' : 'Selected'}</span></div><div className="p-3"><div className="n text-[18px] text-ink-hi">{chosen.symbol}</div><div className="mt-3 grid grid-cols-2 gap-2"><div><Label>{locale === 'zh-TW' ? '價格' : 'Price'}</Label><div className="n mt-1">{pct(chosen.price.changePct)}</div></div><div><Label>{locale === 'zh-TW' ? '未平倉量' : 'Open interest'}</Label><div className="n mt-1">{pct(chosen.openInterest.changePct)}</div></div></div><button type="button" className="btn pri mt-4 w-full" onClick={() => onSelect(chosen.symbol)}>{locale === 'zh-TW' ? '開啟結構證據' : 'Open structure evidence'}</button></div></> : null}
+    </aside>
+  </div>
 }
 
 function QuadrantGrid({
@@ -185,12 +226,17 @@ function InactiveMarketMap() {
 
 export default function MarketMapPage() {
   const navigate = useNavigate()
-  const app = useAppData()
   const { t, locale } = useI18n()
   const [params, setParams] = useSearchParams()
-  const { data: event } = useActiveEvent()
+  const { data: activeEvent } = useActiveEvent()
+  const repo = useRepository()
+  const requestedEventId = params.get('event')
+  const archive = usePollingSnapshot(repo.listEventArchive ? () => repo.listEventArchive!(100) : undefined, 'map-events', 60_000, Boolean(requestedEventId))
+  const event = requestedEventId ? archive.data?.find((item) => item.id === requestedEventId) ?? null : activeEvent
   const { symbols: watchlist, toggle: toggleWatch } = useWatchlist()
   const [colorBy, setColorBy] = useState<'EMA State' | 'Sector'>('EMA State')
+  const mode = params.get('mode') === 'market-structure' ? 'market-structure' : 'recovery'
+  const structure = usePollingSnapshot(repo.getMarketStructure ? () => repo.getMarketStructure!() : undefined, 'map-structure', 60_000, mode === 'market-structure')
 
   const sector = (params.get('sector') as Sector | 'All') ?? 'All'
   const selected = params.get('symbol')
@@ -250,8 +296,8 @@ export default function MarketMapPage() {
         </div>
       }
       status={[
-        { key: t('shell.event'), value: app.state === 'NO_ACTIVE_EVENT' ? t('shell.none') : event?.id ?? DASH },
-        { key: locale === 'zh-TW' ? '已繪製' : 'Plotted', value: `${points.length} / ${event?.universeSize ?? 0}` },
+        { key: t('shell.event'), value: mode === 'market-structure' ? (locale === 'zh-TW' ? '不適用' : 'N/A') : event?.id ?? t('shell.none') },
+        { key: locale === 'zh-TW' ? '已繪製' : 'Plotted', value: mode === 'market-structure' ? `${structure.data?.coverage.computed ?? 0} / ${structure.data?.coverage.requested ?? 0}` : `${points.length} / ${event?.universeSize ?? 0}` },
         { key: locale === 'zh-TW' ? '篩選' : 'Filter', value: `${t('rotation.liquidity')} ≥ $40M` },
         { key: t('common.lastCalc'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : DASH },
       ]}
@@ -261,7 +307,8 @@ export default function MarketMapPage() {
         { key: 'C', action: locale === 'zh-TW' ? '顏色模式' : 'Colour mode' },
       ]}
     >
-      {app.state !== 'ACTIVE_EVENT' ? <InactiveMarketMap /> : <>
+      <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-rule-2 bg-panel-2 px-[14px]"><Label>{locale === 'zh-TW' ? '地圖模式' : 'Map mode'}</Label><Chip active={mode === 'recovery'} onClick={() => patch({ mode: null })}>{locale === 'zh-TW' ? '事件恢復' : 'Event Recovery'}</Chip><Chip active={mode === 'market-structure'} onClick={() => patch({ mode: 'market-structure', event: null })}>{locale === 'zh-TW' ? '市場結構' : 'Market Structure'}</Chip></div>
+      {mode === 'market-structure' ? <>{structure.error ? <ErrorBanner title="Market structure map unavailable" detail={structure.error.message} /> : null}<StructureMap rows={structure.data?.rows ?? []} selected={selected} locale={locale} onSelect={(symbol) => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)} /></> : !event ? <InactiveMarketMap /> : <>
       {error ? <ErrorBanner title="Market map could not be computed" detail={error.message} /> : null}
 
       <div className="flex min-h-0 flex-1">

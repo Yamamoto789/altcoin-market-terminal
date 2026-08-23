@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F4 — Event History + Rotation + Market Map integration**
+**F5 — Basis / Relative Value**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -29,8 +29,8 @@ are appended rather than rewriting prior results.
 | F1 | Data contracts / routing / shared polling | COMPLETE |
 | F2 | Always-On Overview | COMPLETE |
 | F3 | Market Structure | COMPLETE |
-| F4 | Event History + Rotation + Market Map integration | IN PROGRESS |
-| F5 | Basis / Relative Value | PENDING |
+| F4 | Event History + Rotation + Market Map integration | COMPLETE |
+| F5 | Basis / Relative Value | IN PROGRESS |
 | F6 | Funding Comparison | PENDING |
 | F7 | Arbitrage Scanner + opportunity detail + depth/slippage | PENDING |
 | F8 | Watchlist + Alerts | PENDING |
@@ -93,6 +93,20 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, deterministic market-structure state/API
   tests, and production build — PASS.
 - Diff audit: no backend, research, handoff, or frozen design file changed.
+
+### 2026-08-24 — F4: Event History + Rotation + Market Map integration
+
+- Added the durable event archive with backend event metadata and direct actions to
+  reopen an event in Rotation or Market Map.
+- Made `?event=` authoritative on Rotation and recovery Map, including closed events
+  when there is no live active event; filters and selections remain URL-shareable.
+- Added the `?mode=market-structure` Map mode using backend price/OI observations,
+  categorical state colours, state breakdown, and a direct evidence-panel action.
+- Kept Event Recovery explicitly inactive when no selected event exists and kept
+  Market Structure independent of the event-recovery model.
+- Targeted verification: typecheck, lint, frontend-state contract,
+  market-structure state/API contract, and production build — PASS.
+- Diff audit: frontend pages, route registration, and ledger only; protected paths untouched.
 
 ## Blockers
 

@@ -25,7 +25,7 @@ import {
 import { Icon } from '@/components/primitives/Icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { RS_COLORS, RelativeStrengthChart } from '@/components/charts/Statistical'
-import { useActiveEvent, useRotation, useSymbolDetail, useWatchlist } from '@/data/hooks'
+import { useActiveEvent, usePollingSnapshot, useRotation, useSymbolDetail, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useAppData } from '@/data/app-state'
 import { useI18n } from '@/i18n'
@@ -408,7 +408,11 @@ export default function RotationPage() {
   const app = useAppData()
   const { t, locale } = useI18n()
   const [params, setParams] = useSearchParams()
-  const { data: event } = useActiveEvent()
+  const { data: activeEvent } = useActiveEvent()
+  const repo = useRepository()
+  const requestedEventId = params.get('event')
+  const archive = usePollingSnapshot(repo.listEventArchive ? () => repo.listEventArchive!(100) : undefined, 'rotation-events', 60_000, Boolean(requestedEventId))
+  const event = requestedEventId ? archive.data?.find((item) => item.id === requestedEventId) ?? null : activeEvent
   const { symbols: watchlist, toggle: toggleWatch } = useWatchlist()
 
   const sector = (params.get('sector') as Sector | 'All') ?? 'All'
@@ -584,10 +588,10 @@ export default function RotationPage() {
         </div>
       }
       status={[
-        { key: t('shell.event'), value: app.state === 'NO_ACTIVE_EVENT' ? t('shell.none') : event?.id ?? DASH },
+        { key: t('shell.event'), value: event?.id ?? t('shell.none') },
         { key: t('common.interval'), value: event?.interval ?? '15m' },
-        { key: t('rotation.rows'), value: app.state === 'NO_ACTIVE_EVENT' ? DASH : `${data?.matched ?? 0} / ${data?.universeSize ?? 0}` },
-        { key: app.state === 'ACTIVE_EVENT' ? t('common.lastCalc') : t('common.lastPoll'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : app.lastPolledAt ? `${utcTime(app.lastPolledAt)} UTC` : DASH },
+        { key: t('rotation.rows'), value: event ? `${data?.matched ?? 0} / ${data?.universeSize ?? 0}` : DASH },
+        { key: event ? t('common.lastCalc') : t('common.lastPoll'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : app.lastPolledAt ? `${utcTime(app.lastPolledAt)} UTC` : DASH },
       ]}
       keys={[
         { key: 'J K', action: locale === 'zh-TW' ? '移動' : 'Move' },
@@ -596,7 +600,7 @@ export default function RotationPage() {
         { key: '/', action: t('common.search') },
       ]}
     >
-      {app.state !== 'ACTIVE_EVENT' ? <RotationNonActiveState /> : <>
+      {!event ? <RotationNonActiveState /> : <>
       {/* ── filter bar ───────────────────────────────────────────── */}
       <div className="shrink-0 border-b border-rule-2 bg-panel-2">
         <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]">
