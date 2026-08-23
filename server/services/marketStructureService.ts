@@ -56,6 +56,7 @@ export class BinanceMarketStructureService {
   private lastError: string | null = null
   private building = false
   private liquidationSessionId: string | null = null
+  private readonly inFlight = new Set<Promise<void>>()
 
   constructor(
     private readonly client: BinanceClient,
@@ -69,10 +70,10 @@ export class BinanceMarketStructureService {
   start(): void {
     if (!this.stopped) return
     this.stopped = false
-    void this.refreshAll()
-    this.timers.push(setInterval(() => void this.refreshOpenInterest(), this.config.oiRefreshMs))
-    this.timers.push(setInterval(() => void this.refreshCurrentFunding(), this.config.fundingRefreshMs))
-    this.timers.push(setInterval(() => void this.refreshFundingHistory(), this.config.historyRefreshMs))
+    this.launch(() => this.refreshAll())
+    this.timers.push(setInterval(() => this.launch(() => this.refreshOpenInterest()), this.config.oiRefreshMs))
+    this.timers.push(setInterval(() => this.launch(() => this.refreshCurrentFunding()), this.config.fundingRefreshMs))
+    this.timers.push(setInterval(() => this.launch(() => this.refreshFundingHistory()), this.config.historyRefreshMs))
     this.connectLiquidations()
   }
 
@@ -83,6 +84,15 @@ export class BinanceMarketStructureService {
     this.finishLiquidationSession()
     this.websocket?.close()
     this.websocket = null
+  }
+
+  async settle(): Promise<void> { await Promise.allSettled([...this.inFlight]) }
+
+  private launch(operation: () => Promise<void>): void {
+    const task = operation().catch((error: unknown) => {
+      this.lastError = error instanceof Error ? error.message : String(error)
+    }).finally(() => this.inFlight.delete(task))
+    this.inFlight.add(task)
   }
 
   private selectedSymbols(): string[] {

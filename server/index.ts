@@ -39,6 +39,8 @@ const operations = new OperationsService({ snapshot: service, venueFeeds, transp
 await registerRoutes(app, service, repositories, venueFeeds, opportunities, operations)
 
 let shuttingDown = false
+let snapshotStartup: Promise<void> | null = null
+let venueFeedStartup: Promise<void> | null = null
 const shutdown = async (signal: string) => {
   if (shuttingDown) return
   shuttingDown = true
@@ -49,6 +51,9 @@ const shutdown = async (signal: string) => {
   venueFeeds.stop()
   maintenance.stop()
   await app.close()
+  await Promise.allSettled([
+    snapshotStartup ?? Promise.resolve(), venueFeedStartup ?? Promise.resolve(), service.settle(),
+  ])
   database?.close()
   operationalLog('INFO', 'server.shutdown.completed', { signal })
   process.exitCode = 0
@@ -58,8 +63,8 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'))
 
 await app.listen({ port, host })
 operationalLog('INFO', 'server.listening', { host, port, storageEnabled: repositories !== null })
-void service.start()
-void venueFeeds.start().catch((error: unknown) => operationalLog('ERROR', 'venue_feeds.startup_failed', {
+snapshotStartup = service.start()
+venueFeedStartup = venueFeeds.start().catch((error: unknown) => operationalLog('ERROR', 'venue_feeds.startup_failed', {
   error: error instanceof Error ? error.message : String(error),
 }))
 opportunities.start()

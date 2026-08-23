@@ -1,0 +1,80 @@
+# Single-VPS Deployment
+
+The production target is one Linux VPS running the public-data backend and a
+persistent SQLite volume. It requires no exchange credentials, order permissions,
+Kubernetes, or cloud-provider service. Put TLS and access policy in a conventional
+reverse proxy if the API is exposed beyond localhost.
+
+## Local development remains unchanged
+
+```bash
+npm ci
+npm run dev
+```
+
+## Direct production process
+
+Install Node.js 26, create a dedicated unprivileged user and writable data
+directory, then run from a pinned checkout:
+
+```bash
+npm ci
+npm run verify
+NODE_ENV=production \
+API_HOST=127.0.0.1 \
+API_PORT=8787 \
+DATABASE_PATH=/var/lib/alt-monitor/deleveraging-monitor.sqlite \
+npm start
+```
+
+Use systemd or another process supervisor to restart failures and send `SIGTERM`
+during deploys. Allow at least 90 seconds for the first public-data snapshot.
+`SIGTERM` and `SIGINT` trigger ordered graceful shutdown. Check readiness at
+`GET /api/health` and diagnose service/request state at
+`GET /api/system/operations`.
+
+Do not run two backend processes against the same SQLite path. Back up the database
+after stopping the service, or use a SQLite-aware online backup tool that includes
+WAL state. Test restore procedures on a separate path.
+
+## Docker
+
+Build and run on a Docker-capable host:
+
+```bash
+docker build -t alt-monitor-backend:local .
+docker volume create alt-monitor-data
+docker run -d \
+  --name alt-monitor-backend \
+  --restart unless-stopped \
+  -p 127.0.0.1:8787:8787 \
+  -v alt-monitor-data:/app/data \
+  alt-monitor-backend:local
+```
+
+The image installs the lockfile with `npm ci --omit=dev`, runs as the built-in
+non-root `node` user, persists SQLite under `/app/data`, and includes a readiness
+healthcheck. The narrow `.dockerignore` excludes local databases, caches, research
+outputs, Git history, frontend sources, and design artifacts from the build context.
+The container intentionally runs the backend only; serve the `npm run build`
+frontend output through a reverse proxy/static host and route `/api` to port 8787.
+
+To apply a new image, stop and replace the container while retaining the named
+volume. Docker sends `SIGTERM`; allow the default grace period for Fastify, streams,
+timers, and SQLite to close. Never bake `.env` into an image. Supply non-secret
+configuration with `--env-file` or individual `-e` flags; any future credentials
+must be server-side runtime variables only.
+
+## Network and capacity
+
+- Bind to `127.0.0.1` when a reverse proxy is on the same VPS; otherwise restrict
+  port 8787 with the host firewall.
+- Outbound HTTPS/WSS access is needed for public Binance, OKX, Bybit, and
+  Hyperliquid data. Venue failures degrade independently.
+- See `.env.example` for bounded requests and retention, `docs/NETWORK.md` for
+  retry/circuit semantics, `docs/PERFORMANCE.md` for storage sizing, and
+  `docs/OBSERVABILITY.md` for operational fields.
+- The Docker definition can be verified structurally with
+  `npm run test:deployment`; perform the actual `docker build` on a host with a
+  Docker daemon. `npm run smoke:production` is the explicit public-network process
+  startup and graceful-shutdown smoke command.

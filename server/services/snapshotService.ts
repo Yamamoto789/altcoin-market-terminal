@@ -59,6 +59,7 @@ export class SnapshotService {
   private storageWriteFailures = 0
   private alertsDetected = 0
   private eventDetections = 0
+  private stopped = true
 
   constructor(
     private readonly cache: MarketDataCache,
@@ -68,8 +69,10 @@ export class SnapshotService {
   ) {}
 
   async start(): Promise<void> {
+    this.stopped = false
     try {
       await this.cache.initialize()
+      if (this.stopped) return
       this.marketStructure?.start()
       await this.rebuild()
     } catch (error) {
@@ -77,20 +80,26 @@ export class SnapshotService {
       operationalLog('ERROR', 'snapshot.startup_failed', { error: this.lastError })
     } finally {
       this.initialized = true
-      this.scheduleModelRefresh()
-      this.tickerTimer = setInterval(() => void this.cache.refreshTickers().catch((error: unknown) => {
-        this.lastError = error instanceof Error ? error.message : String(error)
-      }), this.config.tickerRefreshMs)
+      if (!this.stopped) {
+        this.scheduleModelRefresh()
+        this.tickerTimer = setInterval(() => void this.cache.refreshTickers().catch((error: unknown) => {
+          this.lastError = error instanceof Error ? error.message : String(error)
+        }), this.config.tickerRefreshMs)
+      }
     }
   }
 
   stop(): void {
+    this.stopped = true
     if (this.modelTimer) clearTimeout(this.modelTimer)
     if (this.tickerTimer) clearInterval(this.tickerTimer)
     this.marketStructure?.stop()
   }
 
+  async settle(): Promise<void> { await this.marketStructure?.settle() }
+
   private scheduleModelRefresh(): void {
+    if (this.stopped) return
     const now = Date.now()
     const nextBoundary = Math.floor(now / this.config.intervalMs) * this.config.intervalMs + this.config.intervalMs
     this.modelTimer = setTimeout(async () => {
@@ -101,7 +110,7 @@ export class SnapshotService {
         this.lastError = error instanceof Error ? error.message : String(error)
         operationalLog('ERROR', 'snapshot.refresh_failed', { error: this.lastError })
       } finally {
-        this.scheduleModelRefresh()
+        if (!this.stopped) this.scheduleModelRefresh()
       }
     }, nextBoundary - now + this.config.refreshDelayMs)
   }

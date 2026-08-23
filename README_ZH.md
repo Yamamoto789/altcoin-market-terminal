@@ -131,6 +131,9 @@ npm run dev:api
 
 只有需要本機 override 時才將 `.env.example` 複製為 `.env`。所有 `.env` 檔案均已被忽略。
 
+需要直接 production process，或使用 non-root Docker、persistent SQLite 與
+healthcheck 部署時，請參閱 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+
 ## 驗證
 
 ```bash

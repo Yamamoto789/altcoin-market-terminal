@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 18 — VPS Deployment Readiness**
+**Milestone 19 — Security and Configuration**
 
 ## Completed
 
@@ -349,10 +349,32 @@ must not be rewritten; corrections are appended as new notes.
 - `npm run test:observability`, network, venue-feed, opportunity, API, typecheck,
   and lint: PASS.
 
+### 2026-08-24 — Milestone 18: VPS deployment readiness
+
+- Added `npm start` for the production API while preserving `npm ci` plus
+  `npm run dev` local development. The `tsx` runtime is now a production lockfile
+  dependency rather than relying on dev-only installation.
+- Added a provider-neutral Node 26 multi-stage Dockerfile with production-only
+  dependencies, non-root execution, `/app/data` SQLite volume, port 8787, and a
+  readiness-aware healthcheck. The build context allowlists only required source.
+- Added `docs/DEPLOYMENT.md` for direct supervised startup, reverse proxy/firewall,
+  backups, Docker volume/image replacement, health/operations checks, environment,
+  graceful shutdown, and capacity references. No Kubernetes or cloud-specific
+  service was introduced.
+- Fixed a shutdown race found by the live process smoke: startup/collection work is
+  now drained before SQLite closes, stopped snapshot startup cannot schedule new
+  timers, and market-structure background requests are tracked to settlement.
+- `npm run smoke:production`: PASS — temporary production SQLite initialized, API
+  listened and answered health, SIGTERM drained work, and exit code was zero.
+- `npm run test:deployment`: PASS for runner, runtime dependency, non-root user,
+  persistent volume, narrow context, healthcheck, and operator documentation.
+- Docker/Podman is not installed on this Mac, so an actual image build was not
+  claimed; the documented build command remains for the Docker-capable VPS.
+
 ## In Progress
 
-- Add a provider-neutral single-VPS production build/start path, persistent data
-  volume, healthcheck, environment documentation, and container verification.
+- Audit repository and runtime configuration for secrets, frontend credential
+  exposure, unsafe network methods, order execution, and tracked sensitive files.
 
 ## Blockers
 
@@ -407,8 +429,10 @@ must not be rewritten; corrections are appended as new notes.
 | Bounded network and circuit tests | PASS | 2026-08-24 |
 | Read-only backend profile and bounded retention | PASS | 2026-08-24 |
 | Structured observability, redaction, and shutdown state | PASS | 2026-08-24 |
+| Production process startup and graceful SIGTERM smoke | PASS | 2026-08-24 |
+| Docker/VPS deployment contract | PASS (static; Docker unavailable locally) | 2026-08-24 |
 
 ## Next Action
 
-Prepare and verify local and Docker-compatible production startup without adding
-Kubernetes or cloud-provider assumptions.
+Complete the secret/config/execution-surface audit and add deterministic safeguards
+without introducing market-data credentials or order-placement capabilities.

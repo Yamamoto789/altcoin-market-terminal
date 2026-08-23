@@ -132,6 +132,9 @@ npm run dev:api
 
 Copy `.env.example` to `.env` only when local overrides are needed. `.env` files are ignored.
 
+For a direct production process or a non-root Docker deployment with persistent
+SQLite storage and health checks, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Verification
 
 ```bash
