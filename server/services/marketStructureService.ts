@@ -55,13 +55,16 @@ export class BinanceMarketStructureService {
   private lastLiquidationAt: number | null = null
   private lastError: string | null = null
   private building = false
+  private liquidationSessionId: string | null = null
 
   constructor(
     private readonly client: BinanceClient,
     private readonly cache: MarketDataCache,
     private readonly storage: StorageRepositories | null,
     private readonly config: MarketStructureServiceConfig,
-  ) {}
+  ) {
+    this.storage?.coverageIntervals.closeDangling('BINANCE', 'LIQUIDATION')
+  }
 
   start(): void {
     if (!this.stopped) return
@@ -77,6 +80,7 @@ export class BinanceMarketStructureService {
     this.stopped = true
     this.timers.forEach(clearInterval)
     this.timers = []
+    this.finishLiquidationSession()
     this.websocket?.close()
     this.websocket = null
   }
@@ -172,7 +176,18 @@ export class BinanceMarketStructureService {
       this.websocket = websocket
       websocket.addEventListener('open', () => {
         this.reconnectAttempt = 0
-        this.liquidationCoverageFrom ??= Date.now()
+        const startedAt = Date.now()
+        this.liquidationCoverageFrom = startedAt
+        this.liquidationSessionId = `BINANCE:LIQUIDATION:${startedAt}`
+        try {
+          this.storage?.coverageIntervals.start({
+            id: this.liquidationSessionId, venue: 'BINANCE', feed: 'LIQUIDATION',
+            startedAt, endedAt: null,
+            details: { source: 'OFFICIAL_LIVE_STREAM', historicalBackfillAvailable: false },
+          })
+        } catch (error) {
+          this.lastError = `Unable to persist liquidation coverage: ${error instanceof Error ? error.message : String(error)}`
+        }
       })
       websocket.addEventListener('message', (event) => {
         if (typeof event.data !== 'string') return
@@ -191,7 +206,10 @@ export class BinanceMarketStructureService {
           this.recomputeStates([row.symbol])
         } catch { /* malformed frames do not kill the stream */ }
       })
-      websocket.addEventListener('close', () => this.scheduleReconnect())
+      websocket.addEventListener('close', () => {
+        this.finishLiquidationSession()
+        this.scheduleReconnect()
+      })
       websocket.addEventListener('error', () => { this.lastError = 'Binance liquidation stream error' })
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
@@ -203,6 +221,16 @@ export class BinanceMarketStructureService {
     if (this.stopped) return
     const delay = Math.min(30_000, 500 * 2 ** this.reconnectAttempt++)
     setTimeout(() => this.connectLiquidations(), delay)
+  }
+
+  private finishLiquidationSession(): void {
+    try {
+      if (this.liquidationSessionId) this.storage?.coverageIntervals.finish(this.liquidationSessionId, Date.now())
+    } catch (error) {
+      this.lastError = `Unable to close liquidation coverage: ${error instanceof Error ? error.message : String(error)}`
+    }
+    this.liquidationSessionId = null
+    this.liquidationCoverageFrom = null
   }
 
   private recomputeStates(symbols = this.selectedSymbols()): void {

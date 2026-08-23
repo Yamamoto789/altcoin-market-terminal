@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { StorageDatabase } from '../database.ts'
 import type {
-  AlertEvent, AlertRule, Candle15mRecord, InstrumentRecord, InstrumentUpsert, MarketStructureObservation,
+  AlertEvent, AlertRule, Candle15mRecord, DataCoverageInterval, InstrumentRecord, InstrumentUpsert, MarketStructureObservation,
   OpportunitySnapshot, StorageRepositories, StoredEvent, VenueHealthObservation,
 } from '../types.ts'
 
@@ -344,6 +344,51 @@ export class VenueHealthRepository {
   }
 }
 
+export class DataCoverageIntervalRepository {
+  constructor(private readonly database: DatabaseSync) {}
+
+  start(interval: DataCoverageInterval): void {
+    this.database.prepare(`
+      INSERT INTO data_coverage_intervals (id, venue, feed, started_at, ended_at, details_json)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(interval.id, interval.venue, interval.feed, timestamp(interval.startedAt, 'startedAt'),
+      interval.endedAt, encode(interval.details))
+  }
+
+  finish(id: string, endedAt: number): boolean {
+    const result = this.database.prepare(`
+      UPDATE data_coverage_intervals SET ended_at = ?
+      WHERE id = ? AND ended_at IS NULL AND started_at <= ?
+    `).run(timestamp(endedAt, 'endedAt'), id, endedAt)
+    return Number(result.changes) > 0
+  }
+
+  closeDangling(venue: DataCoverageInterval['venue'], feed: DataCoverageInterval['feed']): number {
+    const result = this.database.prepare(`
+      UPDATE data_coverage_intervals SET ended_at = started_at
+      WHERE venue = ? AND feed = ? AND ended_at IS NULL
+    `).run(venue, feed)
+    return Number(result.changes)
+  }
+
+  list(
+    venue: DataCoverageInterval['venue'], feed: DataCoverageInterval['feed'],
+    from = 0, to = Number.MAX_SAFE_INTEGER,
+  ): DataCoverageInterval[] {
+    const rows = this.database.prepare(`
+      SELECT * FROM data_coverage_intervals
+      WHERE venue = ? AND feed = ? AND started_at <= ?
+        AND (ended_at IS NULL OR ended_at >= ?)
+      ORDER BY started_at
+    `).all(venue, feed, to, from) as Record<string, unknown>[]
+    return rows.map((row) => ({
+      id: String(row.id), venue: String(row.venue) as DataCoverageInterval['venue'],
+      feed: String(row.feed) as DataCoverageInterval['feed'], startedAt: Number(row.started_at),
+      endedAt: row.ended_at === null ? null : Number(row.ended_at), details: decode(String(row.details_json)),
+    }))
+  }
+}
+
 export class OpportunityRepository {
   constructor(private readonly database: DatabaseSync) {}
 
@@ -466,6 +511,7 @@ export function createStorageRepositories(storage: StorageDatabase): StorageRepo
     eventSnapshots: new EventSnapshotRepository(database), eventSymbols: new EventSymbolRepository(storage),
     watchlists: new WatchlistRepository(storage),
     marketStructure: new MarketStructureRepository(database, storage), venueHealth: new VenueHealthRepository(database),
+    coverageIntervals: new DataCoverageIntervalRepository(database),
     opportunities: new OpportunityRepository(database), alerts: new AlertRepository(database),
   }
 }

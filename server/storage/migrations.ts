@@ -222,6 +222,25 @@ export const migrations: readonly Migration[] = [
       CREATE INDEX alert_events_rule_triggered_idx ON alert_events (rule_id, triggered_at DESC);
     `,
   },
+  {
+    version: 4,
+    name: 'data_coverage_intervals',
+    sql: `
+      CREATE TABLE data_coverage_intervals (
+        id TEXT PRIMARY KEY,
+        venue TEXT NOT NULL,
+        feed TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        details_json TEXT NOT NULL,
+        CHECK (ended_at IS NULL OR ended_at >= started_at)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX data_coverage_venue_feed_started_idx
+        ON data_coverage_intervals (venue, feed, started_at);
+      CREATE INDEX data_coverage_open_idx
+        ON data_coverage_intervals (venue, feed) WHERE ended_at IS NULL;
+    `,
+  },
 ]
 
 const checksum = (migration: Migration) => createHash('sha256').update(`${migration.version}:${migration.name}:${migration.sql}`).digest('hex')

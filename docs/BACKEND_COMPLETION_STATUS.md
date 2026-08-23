@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 7 — Market-Structure Research V2**
+**Milestone 8 — Normalized Multi-Exchange Domain**
 
 ## Completed
 
@@ -140,9 +140,39 @@ must not be rewritten; corrections are appended as new notes.
 - `npm run verify`: PASS. Frozen V1 paths unchanged; Primary OOS and sensitivity
   were not run.
 
+### 2026-08-24 — Milestone 7: Market-structure Research V2
+
+- Added a separate `server/research/v2/` namespace with point-in-time features for
+  OI delta, funding delta/state, liquidation imbalance, taker imbalance,
+  Price × OI, Price × Funding, and the M6 state classification.
+- Enforced `knownAt <= evaluationAt` for every selected source and retained
+  explicit missing/stale values. Future fixture rows are ignored deterministically.
+- Reused historical listing/warm-up/liquidity eligibility and PRE_ONSET universe
+  timing; evaluation remains anchored to `eventDetectedAt`.
+- Enforced Development/OOS separation and event-level coverage aggregation. Every
+  row records `outcomeEvaluationPerformed = false`; no future return, Alpha mining,
+  threshold tuning, or composite score was added.
+- Added migration 4 and durable liquidation WebSocket coverage intervals. Unknown
+  restart gaps cannot be represented as zero-event coverage; pre-migration raw
+  liquidations do not prove continuous coverage.
+- Added an offline local-SQLite coverage CLI with durable-event and existing
+  point-in-time event/universe input modes. Outputs are local-only under
+  `research/output/v2/`.
+- Initial Development coverage audit: 3 events / 300 observations; usable OI
+  0 events / 0 observations; Funding 1 / 73; Liquidations 0 / 0; Taker 1 / 100;
+  classifiable M6 0 / 0; fully complete M6 0 / 0. Missing OI/liquidation history
+  was not fabricated or projected backward.
+- Funding coverage at the evaluated event horizons is
+  `1784649600002..1787389200002`; taker coverage is
+  `1787053499999..1787390099999`; proven event-time OI and liquidation coverage
+  are absent.
+- Deterministic Research V2, storage, M6 regression, type, and lint tests: PASS.
+  Frozen V1 was unchanged; Primary OOS and sensitivity were not run.
+
 ## In Progress
 
-- Research V2 point-in-time market-structure feature namespace and coverage report.
+- Shared normalized instrument, capability, quote, funding, OI, mark/index, depth,
+  and venue-health contracts for Binance, OKX, Bybit, and Hyperliquid adapters.
 
 ## Blockers
 
@@ -161,6 +191,8 @@ must not be rewritten; corrections are appended as new notes.
 - Use a 4h default M6 explanation window with conservative thresholds documented in
   `docs/MARKET_STRUCTURE.md`; do not tune them against future returns.
 - Treat liquidation capture coverage independently from observed zero events.
+- Research V2 coverage precedes explanatory analysis. Development and OOS samples
+  cannot be mixed; a future predictive hypothesis requires a separate freeze.
 
 ## Test Status
 
@@ -178,9 +210,11 @@ must not be rewritten; corrections are appended as new notes.
 | Binance market-structure deterministic/live | PASS | 2026-08-24 |
 | Market-structure state engine/API | PASS | 2026-08-24 |
 | Full `npm run verify` (Milestone 6) | PASS | 2026-08-24 |
+| Research V2 point-in-time/coverage | PASS | 2026-08-24 |
+| Initial Research V2 Development coverage report | PASS (coverage-only) | 2026-08-24 |
 
 ## Next Action
 
-Create the separate Research V2 namespace and produce a point-in-time historical
-coverage report for OI, funding, liquidation, taker flow, and complete M6 states
-before evaluating any predictive outcome.
+Define the shared multi-exchange domain and explicit per-venue capability matrix,
+then implement fixture-backed Binance, OKX, Bybit, and Hyperliquid adapters without
+duplicating unrelated client architectures.

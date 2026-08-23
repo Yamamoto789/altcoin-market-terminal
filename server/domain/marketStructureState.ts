@@ -129,6 +129,7 @@ export interface MarketStructureStateBuildInput {
   currentFunding: CurrentFundingState | null
   liquidations: NormalizedLiquidation[]
   liquidationCoverageFrom: number | null
+  liquidationCoverageTo?: number | null
 }
 
 export interface MarketStructureStateResult {
@@ -179,8 +180,10 @@ export interface MarketStructureStateResult {
     observedQuoteVolume: number | null
     coverage: LiquidationCoverage
     coverageFrom: number | null
+    coverageTo: number | null
     observedFrom: number | null
     observedTo: number | null
+    latestKnownAt: number | null
   }
   takerFlow: {
     buyBase: number | null
@@ -279,17 +282,23 @@ export function buildMarketStructureState(
   const flow = takerFlowFromCandles(windowCandles)
   const takerKnownAt = currentCandle?.closeTime ?? null
   const takerStale = takerKnownAt !== null && input.evaluationAt - takerKnownAt > thresholds.takerStaleAfterMs
-  const liquidationCoverage: LiquidationCoverage = input.liquidationCoverageFrom === null || input.liquidationCoverageFrom > windowEnd
+  const liquidationCoverageTo = input.liquidationCoverageTo ?? null
+  const liquidationCoverage: LiquidationCoverage = input.liquidationCoverageFrom === null
+    || input.liquidationCoverageFrom > windowEnd
+    || (liquidationCoverageTo !== null && liquidationCoverageTo < windowStart)
     ? 'NONE'
-    : input.liquidationCoverageFrom > windowStart ? 'PARTIAL' : 'FULL'
+    : input.liquidationCoverageFrom <= windowStart
+      && (liquidationCoverageTo === null || liquidationCoverageTo >= windowEnd) ? 'FULL' : 'PARTIAL'
   const liquidationObservedFrom = liquidationCoverage === 'NONE' ? null : Math.max(windowStart, input.liquidationCoverageFrom!)
+  const liquidationObservedTo = liquidationCoverage === 'NONE'
+    ? null : Math.min(windowEnd, liquidationCoverageTo ?? windowEnd)
   const observedVolumeCandles = liquidationObservedFrom === null
-    ? [] : windowCandles.filter((row) => row.closeTime > liquidationObservedFrom)
+    ? [] : windowCandles.filter((row) => row.closeTime > liquidationObservedFrom && row.closeTime <= liquidationObservedTo!)
   const observedQuoteVolume = liquidationCoverage === 'NONE' || !observedVolumeCandles.length
     ? null : observedVolumeCandles.reduce((sum, candle) => sum + candle.quoteVolume, 0)
   const liquidationRows = input.liquidations.filter((row) =>
     liquidationObservedFrom !== null && row.knownAt <= input.evaluationAt
-    && row.exchangeTimestamp > liquidationObservedFrom && row.exchangeTimestamp <= windowEnd)
+    && row.exchangeTimestamp > liquidationObservedFrom && row.exchangeTimestamp <= liquidationObservedTo!)
   const observedLongNotional = liquidationCoverage === 'NONE'
     ? null : liquidationRows.filter((row) => row.side === 'LONG').reduce((sum, row) => sum + row.notional, 0)
   const observedShortNotional = liquidationCoverage === 'NONE'
@@ -409,8 +418,10 @@ export function buildMarketStructureState(
         ? (observedLongNotional! - observedShortNotional!) / observedLiquidationTotal : null,
       observedShortToQuoteVolumePct, observedQuoteVolume, coverage: liquidationCoverage,
       coverageFrom: input.liquidationCoverageFrom,
+      coverageTo: liquidationCoverageTo,
       observedFrom: liquidationObservedFrom,
-      observedTo: liquidationCoverage === 'NONE' ? null : windowEnd,
+      observedTo: liquidationObservedTo,
+      latestKnownAt: liquidationRows.length ? Math.max(...liquidationRows.map((row) => row.knownAt)) : null,
     },
     takerFlow: {
       buyBase: flow.takerBuyBase, sellBase: flow.takerSellBase, buyRatio: flow.takerBuyRatio,

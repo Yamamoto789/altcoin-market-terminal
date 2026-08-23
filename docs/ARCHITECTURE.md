@@ -128,6 +128,11 @@ Frozen specification and OOS artifacts
 
 `server/research/` and `scripts/research*.ts` are offline-only. They reconstruct historical contract availability, enforce closed-bar information boundaries, select event-time universes, validate factors at frozen evaluation/forward horizons, and emit reproducible reports.
 
+`server/research/v2/` is a separate market-structure namespace. Its coverage
+pipeline reuses point-in-time historical universes, selects only market-structure
+observations known by evaluation time, enforces Development/OOS separation, and
+does not build outcome fields. See [RESEARCH_V2.md](RESEARCH_V2.md).
+
 ### Historical feature matrix
 
 `HistoricalFeatureMatrix` precomputes reusable symbol-local rolling drawdown and historical liquidity values once. At each timestamp, the expensive eligible cross-section is sorted once and exact prefix slices produce Top50, Top100, Top200, and all-eligible diagnostics. The old implementation remains a deterministic regression oracle. Universe-dependent stress statistics and factor validation are still recomputed from the correct selected slice.

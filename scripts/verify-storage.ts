@@ -50,6 +50,11 @@ try {
     knownAt: now, ingestedAt: now, value: { openInterest: 10 }, quality: { complete: true },
   })
   repositories.venueHealth.record({ venue: 'BINANCE', observedAt: now, state: 'CONNECTED', lastSuccessfulAt: now, failureCount: 0, details: {} })
+  repositories.coverageIntervals.start({
+    id: 'COVERAGE-1', venue: 'BINANCE', feed: 'LIQUIDATION', startedAt: now - 10,
+    endedAt: null, details: { source: 'fixture' },
+  })
+  assert.equal(repositories.coverageIntervals.finish('COVERAGE-1', now), true)
   repositories.opportunities.save({
     id: 'OPP-1', kind: 'CROSS_EXCHANGE', canonicalAsset: 'BTC', computedAt: now,
     classification: 'THEORETICAL', grossEdgePct: 0.2, netEdgePct: null, stale: false,
@@ -83,6 +88,8 @@ try {
   assert.equal((persisted.eventSymbols.get('EVT-TEST', 'btcusdt')?.payload as { asset: { symbol: string } }).asset.symbol, 'BTCUSDT')
   assert.equal(persisted.marketStructure.list(instrument.id, 'OPEN_INTEREST', 0, now).length, 1)
   assert.equal(persisted.venueHealth.latest()[0]?.state, 'CONNECTED')
+  assert.deepEqual(persisted.coverageIntervals.list('BINANCE', 'LIQUIDATION', 0, now)
+    .map((row) => [row.startedAt, row.endedAt]), [[now - 10, now]])
   assert.equal(persisted.opportunities.latest('CROSS_EXCHANGE')[0]?.netEdgePct, null)
   assert.equal(persisted.alerts.listRules(true)[0]?.id, 'RULE-1')
   assert.equal(persisted.alerts.acknowledge('ALERT-1', now + 1)?.status, 'ACKNOWLEDGED')

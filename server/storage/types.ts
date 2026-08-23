@@ -78,6 +78,15 @@ export interface VenueHealthObservation {
   details: unknown
 }
 
+export interface DataCoverageInterval {
+  id: string
+  venue: VenueId
+  feed: 'LIQUIDATION'
+  startedAt: number
+  endedAt: number | null
+  details: unknown
+}
+
 export interface OpportunitySnapshot {
   id: string
   kind: 'CROSS_EXCHANGE' | 'FUNDING' | 'BASIS'
@@ -136,6 +145,7 @@ export interface StorageRepositories {
   watchlists: import('./repositories/coreRepositories.ts').WatchlistRepository
   marketStructure: import('./repositories/coreRepositories.ts').MarketStructureRepository
   venueHealth: import('./repositories/coreRepositories.ts').VenueHealthRepository
+  coverageIntervals: import('./repositories/coreRepositories.ts').DataCoverageIntervalRepository
   opportunities: import('./repositories/coreRepositories.ts').OpportunityRepository
   alerts: import('./repositories/coreRepositories.ts').AlertRepository
 }

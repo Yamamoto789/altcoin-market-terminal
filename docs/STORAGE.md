@@ -47,6 +47,11 @@ Migration 3 adds alert rules and immutable trigger events with indexes for enabl
 rule lookup, trigger history, status, and acknowledgement. Deleting a rule uses
 `ON DELETE SET NULL` so the historical alert event remains auditable.
 
+Migration 4 adds explicit feed-coverage intervals. The Binance liquidation
+collector starts and closes one interval per WebSocket session. Abruptly abandoned
+open intervals are closed conservatively at their start on the next collector
+startup, preventing downtime from being misrepresented as zero-event coverage.
+
 JSON columns retain source-specific or evolving payload detail beside normalized
 identity, timestamp, status, and quality fields. Missing financial values remain
 SQL `NULL`; they are not converted to zero.

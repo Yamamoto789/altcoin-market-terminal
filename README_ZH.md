@@ -25,6 +25,8 @@
 - 以透明且 deterministic 的規則，將 cached market structure 分為 risk rebuild、
   short covering、leveraged chase、failed recovery、neutral 或 incomplete；
   completeness confidence 並不是交易預測。
+- 提供獨立的 Research V2 point-in-time feature／coverage pipeline，檢查 OI、
+  Funding、Liquidation、Taker 與 M6 states，但不進行 outcome mining。
 
 ## 畫面與介面
 
@@ -98,6 +100,7 @@ Primary result:            FAILED_TO_REPLICATE
 Secondary retention／EMA-hold hypothesis 同樣失敗。這些負面結果不會否定終端在監控市場狀態、恢復幾何與橫截面結構方面的描述性用途；但它們表示目前沒有證據支持被測試的 predictive Alpha claim。
 
 詳細方法請參閱 [docs/RESEARCH.md](docs/RESEARCH.md)，不可變更的研究 artifacts 位於 `research/output/oos/frozen-v1/`。
+Market-structure coverage 方法另見 [docs/RESEARCH_V2.md](docs/RESEARCH_V2.md)。
 
 ## 安裝
 

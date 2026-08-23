@@ -55,6 +55,8 @@ not direction probability, expected return, trade confidence, or Alpha strength.
   `null` unless capture covered the whole window. Separate observed metrics retain
   genuine partial-window values. A complete captured window with no events is a
   real zero; absent history is `null`.
+- WebSocket coverage is persisted as explicit connection intervals. Restarts and
+  disconnects cannot silently turn an uncovered gap into a zero-liquidation window.
 - Liquidation intensity is short-liquidation notional divided by observed closed-
   candle quote volume. The default elevated threshold is 0.1%; it is cross-asset
   interpretable and does not depend on an arbitrary absolute USD cutoff.

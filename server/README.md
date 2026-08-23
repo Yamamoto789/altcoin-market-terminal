@@ -51,7 +51,14 @@ npm run validate:factors -- --event-start 2026-07-15T00:00:00Z --evaluation-hour
 npm run research:download -- --from=2026-02-24 --to=2026-08-23
 npm run research:events -- --from=2026-02-24 --to=2026-08-23 --universe=100
 npm run research:validate -- --from=2026-02-24 --to=2026-08-23 --universe=100
+npm run research:v2:coverage -- --sample=DEVELOPMENT
 ```
+
+Research V2 is coverage-first and point-in-time. It exposes OI/funding deltas,
+liquidation/taker imbalance, Price × OI, Price × Funding, and M6 state fields only
+when their source `knownAt` is no later than evaluation. It never mixes Development
+and OOS events or creates future-outcome fields. Liquidation WebSocket sessions are
+persisted as explicit coverage intervals so restarts cannot fabricate zero events.
 
 Paginated 15-minute history is incrementally stored in `.cache/research/binance/15m`; reproducible reports are written to `research/output`. Validation slices on `candle.closeTime <= evaluationAt`, so future lows, milestones, EMA interactions, ranks, and recovery maxima cannot leak into an earlier snapshot.
 

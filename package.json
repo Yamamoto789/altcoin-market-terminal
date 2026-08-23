@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.server.json",
     "lint": "eslint .",
-    "verify": "npm run typecheck && npm run lint && npm run test:frontend-state && npm run verify:data && npm run test:model && npm run test:market-state && npm run test:market-structure && npm run test:market-structure-state && npm run test:storage && npm run test:event-history && npm run test:alerts && npm run test:research-cache && npm run build",
+    "verify": "npm run typecheck && npm run lint && npm run test:frontend-state && npm run verify:data && npm run test:model && npm run test:market-state && npm run test:market-structure && npm run test:market-structure-state && npm run test:storage && npm run test:event-history && npm run test:alerts && npm run test:research-cache && npm run test:research-v2 && npm run build",
     "verify:data": "node --experimental-strip-types scripts/verify-repository.ts",
     "test:model": "tsx scripts/verify-model.ts",
     "test:market-state": "tsx scripts/verify-market-state.ts",
@@ -22,6 +22,7 @@
     "test:event-history": "tsx scripts/verify-event-history.ts",
     "test:alerts": "tsx scripts/verify-alerts.ts",
     "test:research-cache": "tsx scripts/verify-research-feature-matrix.ts",
+    "test:research-v2": "tsx scripts/verify-research-v2.ts",
     "test:frontend-state": "tsx scripts/verify-frontend-state.ts",
     "smoke:binance": "tsx scripts/smoke-binance.ts",
     "smoke:market-structure": "tsx scripts/smoke-market-structure.ts",
@@ -30,7 +31,8 @@
     "research:download": "tsx scripts/research.ts download",
     "research:events": "node --max-old-space-size=8192 --import tsx scripts/research.ts events",
     "research:validate": "node --max-old-space-size=8192 --import tsx scripts/research.ts validate",
-    "research:oos": "node --max-old-space-size=8192 --import tsx scripts/research-oos.ts"
+    "research:oos": "node --max-old-space-size=8192 --import tsx scripts/research-oos.ts",
+    "research:v2:coverage": "tsx scripts/research-v2.ts coverage"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",

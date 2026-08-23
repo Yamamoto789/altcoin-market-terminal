@@ -25,6 +25,8 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Classifies cached market structure as risk rebuild, short covering, leveraged
   chase, failed recovery, neutral, or incomplete using transparent deterministic
   rules; completeness confidence is not a trading forecast.
+- Provides a separate Research V2 point-in-time feature and coverage pipeline for
+  OI, funding, liquidations, taker flow, and M6 states without outcome mining.
 
 ## Screens / interface
 
@@ -98,6 +100,8 @@ Primary result:            FAILED_TO_REPLICATE
 The secondary retention/EMA-hold hypothesis also failed. These negative results do not invalidate the terminal's descriptive use for monitoring market state, recovery geometry, and cross-sectional structure; they do mean that the tested predictive Alpha claim is unsupported.
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) and the immutable artifacts under `research/output/oos/frozen-v1/`.
+Market-structure coverage methodology is documented separately in
+[docs/RESEARCH_V2.md](docs/RESEARCH_V2.md).
 
 ## Installation
 
