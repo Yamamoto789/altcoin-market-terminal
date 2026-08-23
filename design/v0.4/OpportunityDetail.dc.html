@@ -1,0 +1,535 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    /* ═══ v0.4 tokens — lifted verbatim from src/index.css / design/v0.1.1.
+       --op is the operational blue already present in the badge system
+       (#74ADDA, b-monitor / b-reclaim / b-load). v0.4 promotes it to a named
+       token; it is not a new colour. ═══ */
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A; --ink-off:#454D58;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --op:#74ADDA; --op-2:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+
+    /* numerics */
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)} .dn{color:var(--down-hi)} .fl{color:var(--ink-2)}
+    /* null is not zero. Em-dash is the only null glyph in a numeric cell. */
+    .dash{font-family:var(--f-mono);color:#3A424D}
+
+    /* badges — v0.1.1 set, unchanged */
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader,.b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend,.b-strong,.b-rot{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim,.b-monitor,.b-load,.b-op{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing,.b-recovering,.b-crash,.b-warn,.b-broad{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected,.b-weak,.b-severe,.b-early{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce,.b-mild,.b-none,.b-empty{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken,.b-cap,.b-extreme,.b-err,.b-risk{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-fomo{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .b-plan{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+    /* v0.1.1 INACTIVE variant */
+    .b-inact{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — data-quality vocabulary. One treatment per condition,
+       used identically on every screen. ═══ */
+    .q{display:inline-block;font:500 8.5px/1.15 var(--f-mono);letter-spacing:.07em;padding:2px 4px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .q-fresh{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .q-stale{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .q-missing{color:#7C8593;border-color:#272E38;background:#0E1217}
+    .q-partial{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .q-future{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .q-unsup{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — market-structure states. Deliberately NOT the up/down ramp:
+       these are descriptive positioning labels, never buy/sell. ═══ */
+    .ms{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.05em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .ms-risk{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .ms-short{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .ms-chase{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .ms-failed{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .ms-neutral{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .ms-incomplete{color:#565E6A;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — opportunity classification. Operational blue = quality gates
+       satisfied. Green is reserved for measured positive return and never
+       marks a classification. ═══ */
+    .cls{display:inline-block;font:600 9px/1.15 var(--f-mono);letter-spacing:.09em;padding:3.5px 6px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .cls-act{color:#0A1620;background:#74ADDA;border-color:#74ADDA}
+    .cls-theo{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+
+    /* chrome */
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:13px 14px 5px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .p{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .hatch{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(138,148,162,.045) 7px 8px)}
+
+    /* ═══ v0.4 — section band. The device that keeps CURRENT MARKET and
+       EVENT RECOVERY from ever reading as one surface. ═══ */
+    .sec{height:30px;flex-shrink:0;display:flex;align-items:center;gap:11px;padding:0 14px;background:#0C1015;border-top:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2)}
+    .sec-k{font:600 10.5px/1 var(--f-sans);letter-spacing:.19em;text-transform:uppercase;color:var(--ink-hi)}
+    .sec-d{font:400 9.5px/1 var(--f-sans);color:var(--ink-3)}
+    .sec-bar{width:3px;height:14px;display:block;flex-shrink:0}
+
+    /* controls */
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .f.qon{color:var(--ink-hi);background:#1B2530;border-color:#3C4C5E}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .tab{font:500 10.5px/1 var(--f-mono);letter-spacing:.06em;padding:6px 10px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px}
+    .tab:hover{color:var(--ink-hi);border-color:#34404E}
+    .tab.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .kbd{font:400 9px/1 var(--f-mono);color:var(--ink-2);border:1px solid var(--rule-2);padding:2px 4px;background:#141920;border-radius:1px}
+    .sel-ctl{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid var(--rule-2);background:#0D1116;cursor:pointer;border-radius:1px}
+    .sel-ctl:hover{border-color:#34404E}
+    input.q-in{background:#0D1116;border:1px solid var(--rule-2);color:var(--ink-hi);font:400 11px/1 var(--f-mono);padding:0 8px;height:26px;width:150px;border-radius:1px;outline:none}
+    input.q-in::placeholder{color:var(--ink-3)}
+
+    /* language selector — v0.1.1, unchanged */
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+
+    /* dense table */
+    table.rt{table-layout:fixed;border-collapse:collapse;width:100%}
+    table.rt th{position:sticky;top:0;z-index:2;background:#10141A;font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:0 7px;height:28px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap;cursor:pointer;user-select:none}
+    table.rt th:hover{color:var(--ink-hi);background:#151B22}
+    table.rt th.l{text-align:left}
+    table.rt th.act{color:var(--accent)}
+    table.rt td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 7px;height:26px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+    table.rt td.l{text-align:left}
+    table.rt tr{cursor:pointer}
+    table.rt tbody tr:hover td{background:#11161C}
+    table.rt tr.sel td{background:#141C25;border-bottom-color:#22303C}
+    table.rt tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+    /* a fenced column group: used where a value must not read as part of the
+       ranking it sits beside */
+    table.rt th.fence,table.rt td.fence{border-left:1px solid var(--rule-2)}
+    /* a cell holding prose rather than a value: wraps and sets its own height.
+       Value cells never wrap — column alignment is load-bearing in a scanner. */
+    table.rt td.wrap{white-space:normal;line-height:1.45;padding-top:7px;padding-bottom:7px;height:auto;text-overflow:clip}
+    table.rt tr.tall td{height:auto;vertical-align:top;padding-top:7px;padding-bottom:7px}
+
+    /* metric rows */
+    .mg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+
+    /* inactive vocabulary — static by definition. No pulse outside INITIALIZING. */
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .inact-hd{font:500 10.5px/1 var(--f-mono);letter-spacing:.09em;color:var(--ink-2)}
+    .note{font:400 10px/1.5 var(--f-sans);color:var(--ink-3)}
+    .sk{background:#161B22;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite}
+    .sk2{background:#12171D;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite;animation-delay:.35s}
+    @keyframes ari-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+    @media (prefers-reduced-motion: reduce){.sk,.sk2{animation:none;opacity:.7}}
+
+    /* zh-TW type metric — v0.1.1 rule, unchanged */
+    [data-locale='zh-TW'] .lbl,[data-locale='zh-TW'] .pt,[data-locale='zh-TW'] .grp,[data-locale='zh-TW'] .sec-k{text-transform:none;letter-spacing:0}
+    [data-locale='zh-TW'] .lbl{font-size:9.5px}
+    [data-locale='zh-TW'] .inact,[data-locale='zh-TW'] .note{line-height:1.75}
+    [data-locale='zh-TW'] table.rt th{text-transform:none;letter-spacing:.02em;font-size:9.5px}
+  </style>
+</helmet>
+
+<div style="width:1440px;height:1088px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ TOP BAR · 40px — global chrome, v0.1.1 geometry.
+       Four independent facts, never collapsed: Event · Recovery Model ·
+       Venues · Feed. v0.4 adds only the Venues cell. ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2);flex-shrink:0">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="#C99A3A" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="#C99A3A" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 14px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi);white-space:nowrap">Arbitrage</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Event</span>
+      <span class="b b-none">NONE</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Recovery Model</span>
+      <span class="b b-none">INACTIVE</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Venues</span>
+      <span class="b b-warn">3 / 4</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;height:100%">
+      <div style="padding:0 10px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)" role="group" aria-label="Interface language">
+        <button type="button" class="lang on" aria-pressed="true">EN</button>
+        <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+        <button type="button" class="lang" aria-pressed="false">繁中</button>
+      </div>
+      <div style="padding:0 14px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+        <span style="width:5px;height:5px;background:var(--amber);border-radius:50%;display:block"></span>
+        <span class="n" style="font-size:10.5px;color:var(--amber)">4 venues · 1 STALE</span>
+      </div>
+      <div style="padding:0 14px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+        <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+    <!-- ═══ NAV RAIL · 176px — v0.1.1 geometry and type. v0.4 regroups the
+         items into MARKET / RELATIVE VALUE / WORKSPACE / SYSTEM. ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:9px">Market</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Overview</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Structure</span><span class="n" style="font-size:9px;color:var(--ink-3)">100</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Rotation</span><span class="n" style="font-size:9px;color:var(--ink-3)">523</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Map</span></div>
+      <div class="grp">Relative Value</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Basis</span><span class="n" style="font-size:9px;color:var(--ink-3)">38</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Funding</span><span class="n" style="font-size:9px;color:var(--ink-3)">61</span></div>
+      <div class="nav on"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Arbitrage</span><span class="n" style="font-size:9px;color:var(--op)">3</span></div>
+      <div class="grp">Workspace</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Watchlist</span><span class="n" style="font-size:9px;color:var(--ink-3)">7</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Alerts</span><span class="n" style="font-size:9px;color:var(--accent)">2</span></div>
+      <div class="grp">System</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Venue Health</span><span class="n" style="font-size:9px;color:var(--ink-3)">4/4</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Operations</span></div>
+      <div style="flex-grow:1"></div>
+      <!-- venue strip — the multi-venue equivalent of the single feed dot -->
+      <div style="border-top:1px solid var(--rule);padding:9px 12px">
+        <div class="lbl" style="margin-bottom:7px">Venues</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Binance</span><span class="n" style="font-size:9px;color:var(--ink-3)">18ms</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">OKX</span><span class="n" style="font-size:9px;color:var(--ink-3)">41ms</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--amber);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Bybit</span><span class="n" style="font-size:9px;color:var(--amber)">STALE</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Hyperliquid</span><span class="n" style="font-size:9px;color:var(--ink-3)">96ms</span></div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--rule);padding:9px 12px">
+        <div class="lbl" style="margin-bottom:7px">Chart Legend</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:2px;background:var(--ema20);display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA20 · structure</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:2px;background:var(--ema200);display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA200 · regime</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CONTENT ═══ -->
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)">
+
+      <!-- ── OPPORTUNITY HEADER · 118px ── -->
+      <div style="height:118px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel)">
+        <div style="width:428px;flex-shrink:0;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:9px;border-right:1px solid var(--rule)">
+          <div style="display:flex;align-items:center;gap:10px">
+            <button type="button" class="f">← Arbitrage</button>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">CROSS_EXCHANGE · id xe-sui-bn-okx</span>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:11px">
+            <span style="font:600 20px/1 var(--f-sans);letter-spacing:.03em;color:var(--ink-hi)">SUI</span>
+            <span class="n" style="font-size:13px;color:var(--ink-2)">Binance PERP → OKX PERP</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="cls cls-theo" style="font-size:11px;padding:5px 8px">THEORETICAL</span>
+            <span class="n" style="font-size:10.5px;color:var(--amber)">blocked by FEE_UNKNOWN</span>
+          </div>
+        </div>
+        <div style="flex-grow:1;display:flex;align-items:stretch">
+          <sc-for list="{{headline}}" as="h" hint-placeholder-count="6">
+            <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:16px 13px;display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0">
+              <span class="lbl">{{h.k}}</span>
+              <span class="n" style="font-size:19px;line-height:1;color:{{h.c}}">{{h.v}}</span>
+              <span class="n" style="font-size:9.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis">{{h.sub}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="flex-grow:1;display:flex;min-height:0">
+
+        <!-- ── DEPTH LADDER ── -->
+        <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--panel);border-right:1px solid var(--rule-2)">
+          <div class="ph">
+            <span class="pt">Depth &amp; Slippage Ladder</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">bounded book walk · no extrapolation beyond the snapshot</span>
+          </div>
+          <div style="flex-shrink:0">
+            <table class="rt">
+              <thead><tr>
+                <th class="l" style="width:78px">Notional</th>
+                <th style="width:86px">Buy VWAP</th>
+                <th style="width:66px">Buy Slip</th>
+                <th style="width:86px">Sell VWAP</th>
+                <th style="width:66px">Sell Slip</th>
+                <th style="width:70px">Total Slip</th>
+                <th class="fence" style="width:74px">Net Edge</th>
+                <th style="width:88px">Avail. Depth</th>
+                <th style="width:76px">Capacity</th>
+                <th class="l" style="width:118px">Liquidity</th>
+              </tr></thead>
+              <tbody>
+                <sc-for list="{{tiers}}" as="t" hint-placeholder-count="6">
+                  <tr class="{{t.cls}}">
+                    <td class="l" style="color:{{t.nc}};box-shadow:{{t.rail}}">{{t.n}}</td>
+                    <td style="color:{{t.c}}">{{t.buy}}</td>
+                    <td style="color:{{t.c}}">{{t.bslip}}</td>
+                    <td style="color:{{t.c}}">{{t.sell}}</td>
+                    <td style="color:{{t.c}}">{{t.sslip}}</td>
+                    <td style="color:{{t.tsc}}">{{t.tslip}}</td>
+                    <td class="fence" style="color:{{t.netC}}">{{t.net}}</td>
+                    <td style="color:{{t.c}}">{{t.depth}}</td>
+                    <td style="color:{{t.capC}}">{{t.cap}}</td>
+                    <td class="l"><span class="q {{t.lqc}}">{{t.lq}}</span></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="height:34px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 12px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule-2);background:var(--panel-2)">
+            <span class="n" style="font-size:10px;color:var(--ink-3)">Decision notional <span style="color:var(--ink-hi)">$10,000</span></span>
+            <span class="n" style="font-size:10px;color:var(--ink-3)">Available depth is what the snapshot actually shows. Capacity stops there; nothing is extrapolated past the last level.</span>
+          </div>
+
+          <!-- ── EDGE WATERFALL ── -->
+          <div style="flex-shrink:0;padding:14px 14px 10px;border-bottom:1px solid var(--rule-2)">
+            <div class="lbl" style="margin-bottom:12px">Edge Composition · at $10,000</div>
+            <sc-for list="{{waterfall}}" as="w" hint-placeholder-count="6">
+              <div style="height:32px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #10141A">
+                <span style="width:172px;font:400 10.5px/1 var(--f-sans);color:{{w.kc}}">{{w.k}}</span>
+                <svg width="330" height="12" style="display:block;flex-shrink:0">
+                  <rect x="0" y="0" width="330" height="12" fill="#0E1217"></rect>
+                  <rect x="{{w.x}}" y="0" width="{{w.w}}" height="12" fill="{{w.c}}"></rect>
+                  <rect x="0" y="0" width="1" height="12" fill="#2A323C"></rect>
+                </svg>
+                <span class="n" style="width:88px;text-align:right;font-size:11.5px;color:{{w.vc}}">{{w.v}}</span>
+                <span class="n" style="flex-grow:1;font-size:9.5px;color:var(--ink-3)">{{w.note}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <!-- ── BOOK SNAPSHOT ── -->
+          <div style="flex-grow:1;display:flex;min-height:0">
+            <div style="flex:1 1 0;padding:12px 14px;border-right:1px solid var(--rule);min-width:0">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+                <span class="lbl">Buy book · Binance ask side</span>
+                <span class="q q-fresh">FRESH 1.2s</span>
+              </div>
+              <sc-for list="{{buyBook}}" as="b" hint-placeholder-count="6">
+                <div style="height:20px;display:flex;align-items:center;gap:10px">
+                  <span class="n" style="width:72px;font-size:10px;color:var(--ink)">{{b.px}}</span>
+                  <svg width="100%" height="7" style="display:block;flex-grow:1;min-width:0" viewBox="0 0 200 7" preserveAspectRatio="none">
+                    <rect x="0" y="0" width="{{b.w}}" height="7" fill="#1B2A1F"></rect>
+                  </svg>
+                  <span class="n" style="width:72px;text-align:right;font-size:10px;color:var(--ink-2)">{{b.qty}}</span>
+                  <span class="n" style="width:70px;text-align:right;font-size:10px;color:var(--ink-3)">{{b.cum}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="flex:1 1 0;padding:12px 14px;min-width:0">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+                <span class="lbl">Sell book · OKX bid side</span>
+                <span class="q q-fresh">FRESH 1.4s</span>
+              </div>
+              <sc-for list="{{sellBook}}" as="b" hint-placeholder-count="6">
+                <div style="height:20px;display:flex;align-items:center;gap:10px">
+                  <span class="n" style="width:72px;font-size:10px;color:var(--ink)">{{b.px}}</span>
+                  <svg width="100%" height="7" style="display:block;flex-grow:1;min-width:0" viewBox="0 0 200 7" preserveAspectRatio="none">
+                    <rect x="0" y="0" width="{{b.w}}" height="7" fill="#2A1D1B"></rect>
+                  </svg>
+                  <span class="n" style="width:72px;text-align:right;font-size:10px;color:var(--ink-2)">{{b.qty}}</span>
+                  <span class="n" style="width:70px;text-align:right;font-size:10px;color:var(--ink-3)">{{b.cum}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── RIGHT COLUMN ── -->
+        <div style="width:440px;flex-shrink:0;display:flex;flex-direction:column;background:var(--panel);min-height:0">
+          <div class="ph"><span class="pt">Classification</span><span class="cls cls-theo">THEORETICAL</span></div>
+          <div style="padding:12px 14px;border-bottom:1px solid var(--rule-2)">
+            <sc-for list="{{gates}}" as="g" hint-placeholder-count="6">
+              <div style="height:28px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #10141A">
+                <span class="n" style="width:12px;font-size:11px;color:{{g.c}}">{{g.mark}}</span>
+                <span style="flex-grow:1;font:400 10.5px/1.3 var(--f-sans);color:{{g.kc}}">{{g.k}}</span>
+                <span class="n" style="font-size:10px;color:{{g.vc}}">{{g.v}}</span>
+              </div>
+            </sc-for>
+            <div style="margin-top:11px;padding:9px 10px;border:1px solid var(--rule-2);background:#0D1116">
+              <div class="note" style="line-height:1.55">One failed gate is enough. The row keeps every number it
+                could compute and stays THEORETICAL — it is not hidden, and its gross edge is not promoted.</div>
+            </div>
+          </div>
+
+          <div style="padding:12px 14px;border-bottom:1px solid var(--rule-2)">
+            <div class="lbl" style="margin-bottom:10px">Fees</div>
+            <sc-for list="{{fees}}" as="f" hint-placeholder-count="3">
+              <div style="height:26px;display:flex;align-items:center;border-bottom:1px solid #10141A">
+                <span style="width:150px;font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{f.k}}</span>
+                <span class="n" style="width:96px;font-size:11.5px;color:{{f.c}}">{{f.v}}</span>
+                <span class="n" style="flex-grow:1;text-align:right;font-size:9.5px;color:var(--ink-3)">{{f.src}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="padding:12px 14px;border-bottom:1px solid var(--rule-2)">
+            <div class="lbl" style="margin-bottom:10px">Funding Timing</div>
+            <sc-for list="{{funding}}" as="f" hint-placeholder-count="5">
+              <div style="display:flex;align-items:baseline;justify-content:space-between;height:22px">
+                <span class="n" style="font-size:10px;color:var(--ink-2)">{{f.k}}</span>
+                <span class="n" style="font-size:10.5px;color:{{f.c}}">{{f.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="padding:12px 14px;flex-grow:1;min-height:0">
+            <div class="lbl" style="margin-bottom:10px">Risk Flags &amp; Data Quality</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px">
+              <span class="q q-stale">FEE_UNKNOWN</span>
+              <span class="q q-fresh">QUOTES FRESH</span>
+              <span class="q q-fresh">DEPTH FRESH</span>
+              <span class="q q-fresh">UNITS MATCH</span>
+            </div>
+            <sc-for list="{{quality}}" as="q" hint-placeholder-count="5">
+              <div style="display:flex;align-items:baseline;justify-content:space-between;height:21px">
+                <span class="n" style="font-size:10px;color:var(--ink-2)">{{q.k}}</span>
+                <span class="n" style="font-size:10px;color:{{q.c}}">{{q.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR · 24px — v0.1.1 geometry ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 12px;gap:16px">
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">OPPORTUNITY xe-sui-bn-okx</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">CROSS_EXCHANGE</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">THEORETICAL</span>
+    <span class="n" style="font-size:9.5px;color:var(--amber)">BLOCKER FEE_UNKNOWN</span>
+    <div style="flex-grow:1"></div>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">TIERS $1k $5k $10k $25k $50k $100k</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">UPDATED 19:32:04 UTC</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-off)">Esc back</span>
+  </div>
+</div>
+
+</x-dc>
+<script data-dc-script data-props='{}'>
+
+class Component extends DCLogic {
+  renderVals() {
+    const ink = '#CDD5DF', hi = '#F1F4F8', am = '#D2AB4E', dim = '#3A424D', up = '#43C892', dn = '#DB6660', g2 = '#848D9B', g3 = '#565E6A', op = '#74ADDA'
+    return {
+      headline: [
+        { k: 'Raw Basis', v: '+0.0384%', c: ink, sub: 'mid to mid' },
+        { k: 'Gross Edge', v: '+0.0288%', c: ink, sub: 'ask to bid, top of book' },
+        { k: 'Fees', v: 'UNKNOWN', c: g3, sub: 'OKX leg not configured' },
+        { k: 'Slippage', v: '0.0094%', c: ink, sub: 'both legs at $10k' },
+        { k: 'Net Edge', v: '—', c: dim, sub: 'undefined without both fees' },
+        { k: 'Capacity', v: '$28,400', c: ink, sub: 'before depth is exhausted' }
+      ],
+      tiers: [
+        { n: '$1,000', nc: ink, rail: 'none', cls: '', c: ink, buy: '2.081800', bslip: '0.0000%', sell: '2.082400', sslip: '0.0000%', tslip: '0.0000%', tsc: ink, net: '—', netC: dim, depth: '$28,400', cap: '100%', capC: ink, lq: 'SUFFICIENT', lqc: 'q-fresh' },
+        { n: '$5,000', nc: ink, rail: 'none', cls: '', c: ink, buy: '2.081840', bslip: '0.0019%', sell: '2.082360', sslip: '0.0019%', tslip: '0.0038%', tsc: ink, net: '—', netC: dim, depth: '$28,400', cap: '100%', capC: ink, lq: 'SUFFICIENT', lqc: 'q-fresh' },
+        { n: '$10,000', nc: hi, rail: 'inset 3px 0 0 #C99A3A', cls: 'sel', c: hi, buy: '2.081898', bslip: '0.0047%', sell: '2.082302', sslip: '0.0047%', tslip: '0.0094%', tsc: hi, net: '—', netC: dim, depth: '$28,400', cap: '100%', capC: hi, lq: 'SUFFICIENT', lqc: 'q-fresh' },
+        { n: '$25,000', nc: ink, rail: 'none', cls: '', c: ink, buy: '2.082140', bslip: '0.0163%', sell: '2.082058', sslip: '0.0164%', tslip: '0.0327%', tsc: am, net: '—', netC: dim, depth: '$28,400', cap: '100%', capC: am, lq: 'SUFFICIENT', lqc: 'q-stale' },
+        { n: '$50,000', nc: g2, rail: 'none', cls: 'hatch', c: g2, buy: '—', bslip: '—', sell: '—', sslip: '—', tslip: '—', tsc: dim, net: '—', netC: dim, depth: '$28,400', cap: '57%', capC: am, lq: 'INSUFFICIENT', lqc: 'q-partial' },
+        { n: '$100,000', nc: g2, rail: 'none', cls: 'hatch', c: g2, buy: '—', bslip: '—', sell: '—', sslip: '—', tslip: '—', tsc: dim, net: '—', netC: dim, depth: '$28,400', cap: '28%', capC: am, lq: 'INSUFFICIENT', lqc: 'q-partial' }
+      ],
+      waterfall: [
+        { k: 'Raw basis · mid to mid', kc: '#848D9B', x: 0, w: 96, c: '#2A323C', v: '+0.0384%', vc: ink, note: 'theoretical reference only' },
+        { k: 'Gross edge · ask to bid', kc: '#CDD5DF', x: 0, w: 72, c: '#254662', v: '+0.0288%', vc: ink, note: 'executable top of book' },
+        { k: '− Buy leg fee', kc: '#CDD5DF', x: 0, w: 0, c: 'none', v: 'UNKNOWN', vc: g3, note: 'Binance 0.0400% configured' },
+        { k: '− Sell leg fee', kc: '#CDD5DF', x: 0, w: 0, c: 'none', v: 'UNKNOWN', vc: g3, note: 'OKX not configured' },
+        { k: '− Modelled slippage', kc: '#CDD5DF', x: 0, w: 24, c: '#4C3E1D', v: '-0.0094%', vc: ink, note: 'both legs at $10k' },
+        { k: 'Net edge', kc: '#F1F4F8', x: 0, w: 0, c: 'none', v: '—', vc: dim, note: 'cannot be computed; not rendered as 0.0000%' }
+      ],
+      buyBook: [
+        { px: '2.081800', w: 34, qty: '3,120', cum: '$6,494' },
+        { px: '2.081900', w: 52, qty: '4,780', cum: '$16,447' },
+        { px: '2.082000', w: 28, qty: '2,540', cum: '$21,736' },
+        { px: '2.082100', w: 19, qty: '1,720', cum: '$25,317' },
+        { px: '2.082200', w: 12, qty: '1,090', cum: '$27,587' },
+        { px: '2.082300', w: 6, qty: '390', cum: '$28,400' }
+      ],
+      sellBook: [
+        { px: '2.082400', w: 41, qty: '3,740', cum: '$7,788' },
+        { px: '2.082300', w: 47, qty: '4,260', cum: '$16,660' },
+        { px: '2.082200', w: 31, qty: '2,810', cum: '$22,512' },
+        { px: '2.082100', w: 17, qty: '1,540', cum: '$25,718' },
+        { px: '2.082000', w: 10, qty: '920', cum: '$27,633' },
+        { px: '2.081900', w: 4, qty: '368', cum: '$28,400' }
+      ],
+      gates: [
+        { mark: '✓', c: op, k: 'Both legs fresh and time-aligned', kc: '#CDD5DF', v: '0.7s · skew 0.3s', vc: ink },
+        { mark: '✓', c: op, k: 'Quote and settle units match', kc: '#CDD5DF', v: 'USDT · USDT', vc: ink },
+        { mark: '✓', c: op, k: 'Both depth snapshots fresh', kc: '#CDD5DF', v: '1.2s · 1.4s', vc: ink },
+        { mark: '✓', c: op, k: 'Depth sufficient at $10,000', kc: '#CDD5DF', v: '$28,400 available', vc: ink },
+        { mark: '✗', c: am, k: 'Both taker fees explicit', kc: '#F1F4F8', v: 'OKX unknown', vc: am },
+        { mark: '·', c: '#2F3946', k: 'Net edge > 0.00%', kc: '#565E6A', v: 'not evaluated', vc: g3 }
+      ],
+      fees: [
+        { k: 'Buy leg · Binance', v: '0.0400%', c: ink, src: 'ENV_OVERRIDE' },
+        { k: 'Sell leg · OKX', v: 'UNKNOWN', c: g3, src: 'not configured' },
+        { k: 'Total', v: '—', c: dim, src: 'incomplete' }
+      ],
+      funding: [
+        { k: 'Binance rate · interval', v: '0.0042% · 8h', c: ink },
+        { k: 'OKX rate · interval', v: '0.0121% · 8h', c: ink },
+        { k: 'Differential', v: '+0.0079%', c: hi },
+        { k: 'Next funding · both legs', v: '2026-08-25 03:00 UTC', c: ink },
+        { k: 'Window mismatch', v: 'false', c: ink }
+      ],
+      quality: [
+        { k: 'Buy quote age', v: '0.7s', c: ink },
+        { k: 'Sell quote age', v: '0.9s', c: ink },
+        { k: 'Leg timestamp skew', v: '0.3s', c: ink },
+        { k: 'Depth snapshot age', v: '1.2s / 1.4s', c: ink },
+        { k: 'Risk class', v: 'MED', c: am },
+        { k: 'Last state change', v: '19:31:58 UTC', c: ink }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

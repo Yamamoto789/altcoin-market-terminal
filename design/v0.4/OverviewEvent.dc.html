@@ -1,0 +1,719 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    /* ═══ v0.4 tokens — lifted verbatim from src/index.css / design/v0.1.1.
+       --op is the operational blue already present in the badge system
+       (#74ADDA, b-monitor / b-reclaim / b-load). v0.4 promotes it to a named
+       token; it is not a new colour. ═══ */
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A; --ink-off:#454D58;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --op:#74ADDA; --op-2:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+
+    /* numerics */
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)} .dn{color:var(--down-hi)} .fl{color:var(--ink-2)}
+    /* null is not zero. Em-dash is the only null glyph in a numeric cell. */
+    .dash{font-family:var(--f-mono);color:#3A424D}
+
+    /* badges — v0.1.1 set, unchanged */
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader,.b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend,.b-strong,.b-rot{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim,.b-monitor,.b-load,.b-op{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing,.b-recovering,.b-crash,.b-warn,.b-broad{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected,.b-weak,.b-severe,.b-early{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce,.b-mild,.b-none,.b-empty{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken,.b-cap,.b-extreme,.b-err,.b-risk{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-fomo{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .b-plan{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+    /* v0.1.1 INACTIVE variant */
+    .b-inact{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — data-quality vocabulary. One treatment per condition,
+       used identically on every screen. ═══ */
+    .q{display:inline-block;font:500 8.5px/1.15 var(--f-mono);letter-spacing:.07em;padding:2px 4px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .q-fresh{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .q-stale{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .q-missing{color:#7C8593;border-color:#272E38;background:#0E1217}
+    .q-partial{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .q-future{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .q-unsup{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — market-structure states. Deliberately NOT the up/down ramp:
+       these are descriptive positioning labels, never buy/sell. ═══ */
+    .ms{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.05em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .ms-risk{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .ms-short{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .ms-chase{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .ms-failed{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .ms-neutral{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .ms-incomplete{color:#565E6A;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — opportunity classification. Operational blue = quality gates
+       satisfied. Green is reserved for measured positive return and never
+       marks a classification. ═══ */
+    .cls{display:inline-block;font:600 9px/1.15 var(--f-mono);letter-spacing:.09em;padding:3.5px 6px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .cls-act{color:#0A1620;background:#74ADDA;border-color:#74ADDA}
+    .cls-theo{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+
+    /* chrome */
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:13px 14px 5px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .p{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .hatch{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(138,148,162,.045) 7px 8px)}
+
+    /* ═══ v0.4 — section band. The device that keeps CURRENT MARKET and
+       EVENT RECOVERY from ever reading as one surface. ═══ */
+    .sec{height:30px;flex-shrink:0;display:flex;align-items:center;gap:11px;padding:0 14px;background:#0C1015;border-top:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2)}
+    .sec-k{font:600 10.5px/1 var(--f-sans);letter-spacing:.19em;text-transform:uppercase;color:var(--ink-hi)}
+    .sec-d{font:400 9.5px/1 var(--f-sans);color:var(--ink-3)}
+    .sec-bar{width:3px;height:14px;display:block;flex-shrink:0}
+
+    /* controls */
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .f.qon{color:var(--ink-hi);background:#1B2530;border-color:#3C4C5E}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .tab{font:500 10.5px/1 var(--f-mono);letter-spacing:.06em;padding:6px 10px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px}
+    .tab:hover{color:var(--ink-hi);border-color:#34404E}
+    .tab.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .kbd{font:400 9px/1 var(--f-mono);color:var(--ink-2);border:1px solid var(--rule-2);padding:2px 4px;background:#141920;border-radius:1px}
+    .sel-ctl{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid var(--rule-2);background:#0D1116;cursor:pointer;border-radius:1px}
+    .sel-ctl:hover{border-color:#34404E}
+    input.q-in{background:#0D1116;border:1px solid var(--rule-2);color:var(--ink-hi);font:400 11px/1 var(--f-mono);padding:0 8px;height:26px;width:150px;border-radius:1px;outline:none}
+    input.q-in::placeholder{color:var(--ink-3)}
+
+    /* language selector — v0.1.1, unchanged */
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+
+    /* dense table */
+    table.rt{table-layout:fixed;border-collapse:collapse;width:100%}
+    table.rt th{position:sticky;top:0;z-index:2;background:#10141A;font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:0 7px;height:28px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap;cursor:pointer;user-select:none}
+    table.rt th:hover{color:var(--ink-hi);background:#151B22}
+    table.rt th.l{text-align:left}
+    table.rt th.act{color:var(--accent)}
+    table.rt td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 7px;height:26px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+    table.rt td.l{text-align:left}
+    table.rt tr{cursor:pointer}
+    table.rt tbody tr:hover td{background:#11161C}
+    table.rt tr.sel td{background:#141C25;border-bottom-color:#22303C}
+    table.rt tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+    /* a fenced column group: used where a value must not read as part of the
+       ranking it sits beside */
+    table.rt th.fence,table.rt td.fence{border-left:1px solid var(--rule-2)}
+    /* a cell holding prose rather than a value: wraps and sets its own height.
+       Value cells never wrap — column alignment is load-bearing in a scanner. */
+    table.rt td.wrap{white-space:normal;line-height:1.45;padding-top:7px;padding-bottom:7px;height:auto;text-overflow:clip}
+    table.rt tr.tall td{height:auto;vertical-align:top;padding-top:7px;padding-bottom:7px}
+
+    /* metric rows */
+    .mg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+
+    /* inactive vocabulary — static by definition. No pulse outside INITIALIZING. */
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .inact-hd{font:500 10.5px/1 var(--f-mono);letter-spacing:.09em;color:var(--ink-2)}
+    .note{font:400 10px/1.5 var(--f-sans);color:var(--ink-3)}
+    .sk{background:#161B22;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite}
+    .sk2{background:#12171D;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite;animation-delay:.35s}
+    @keyframes ari-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+    @media (prefers-reduced-motion: reduce){.sk,.sk2{animation:none;opacity:.7}}
+
+    /* zh-TW type metric — v0.1.1 rule, unchanged */
+    [data-locale='zh-TW'] .lbl,[data-locale='zh-TW'] .pt,[data-locale='zh-TW'] .grp,[data-locale='zh-TW'] .sec-k{text-transform:none;letter-spacing:0}
+    [data-locale='zh-TW'] .lbl{font-size:9.5px}
+    [data-locale='zh-TW'] .inact,[data-locale='zh-TW'] .note{line-height:1.75}
+    [data-locale='zh-TW'] table.rt th{text-transform:none;letter-spacing:.02em;font-size:9.5px}
+  </style>
+</helmet>
+
+<div style="width:1440px;height:1348px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ TOP BAR · 40px — global chrome, v0.1.1 geometry.
+       Four independent facts, never collapsed: Event · Recovery Model ·
+       Venues · Feed. v0.4 adds only the Venues cell. ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2);flex-shrink:0">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="#C99A3A" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="#C99A3A" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 14px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi);white-space:nowrap">Overview</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Event</span>
+      <span class="b b-broad">EVT-2608-24A</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Recovery Model</span>
+      <span class="b b-rot">ACTIVE</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Venues</span>
+      <span class="b b-warn">3 / 4</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;height:100%">
+      <div style="padding:0 10px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)" role="group" aria-label="Interface language">
+        <button type="button" class="lang on" aria-pressed="true">EN</button>
+        <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+        <button type="button" class="lang" aria-pressed="false">繁中</button>
+      </div>
+      <div style="padding:0 14px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+        <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+        <span class="n" style="font-size:10.5px;color:var(--ink-2)">binance-futures · LIVE · 21ms</span>
+      </div>
+      <div style="padding:0 14px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+        <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+    <!-- ═══ NAV RAIL · 176px — v0.1.1 geometry and type. v0.4 regroups the
+         items into MARKET / RELATIVE VALUE / WORKSPACE / SYSTEM. ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:9px">Market</div>
+      <div class="nav on"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Overview</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Structure</span><span class="n" style="font-size:9px;color:var(--ink-3)">100</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Rotation</span><span class="n" style="font-size:9px;color:var(--ink-3)">523</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Map</span></div>
+      <div class="grp">Relative Value</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Basis</span><span class="n" style="font-size:9px;color:var(--ink-3)">38</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Funding</span><span class="n" style="font-size:9px;color:var(--ink-3)">61</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Arbitrage</span><span class="n" style="font-size:9px;color:var(--op)">3</span></div>
+      <div class="grp">Workspace</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Watchlist</span><span class="n" style="font-size:9px;color:var(--ink-3)">7</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Alerts</span><span class="n" style="font-size:9px;color:var(--accent)">2</span></div>
+      <div class="grp">System</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Venue Health</span><span class="n" style="font-size:9px;color:var(--ink-3)">4/4</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Operations</span></div>
+      <div style="flex-grow:1"></div>
+      <!-- venue strip — the multi-venue equivalent of the single feed dot -->
+      <div style="border-top:1px solid var(--rule);padding:9px 12px">
+        <div class="lbl" style="margin-bottom:7px">Venues</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Binance</span><span class="n" style="font-size:9px;color:var(--ink-3)">18ms</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">OKX</span><span class="n" style="font-size:9px;color:var(--ink-3)">41ms</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--amber);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Bybit</span><span class="n" style="font-size:9px;color:var(--amber)">STALE</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Hyperliquid</span><span class="n" style="font-size:9px;color:var(--ink-3)">96ms</span></div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--rule);padding:9px 12px">
+        <div class="lbl" style="margin-bottom:7px">Chart Legend</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:2px;background:var(--ema20);display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA20 · structure</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:2px;background:var(--ema200);display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA200 · regime</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CONTENT ═══ -->
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)">
+
+      <!-- ── EVENT HEADER BAND · 108px — the v0.1.0 active-event header ── -->
+      <div style="height:108px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel)">
+        <div style="width:434px;flex-shrink:0;padding:13px 18px;display:flex;flex-direction:column;justify-content:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="lbl">Market Event</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">EVT-2608-24A · 15m · USDT-M PERP</span>
+          </div>
+          <div style="font:600 20px/1 var(--f-sans);letter-spacing:.03em;color:var(--ink-hi)">BROAD DELEVERAGING · RECOVERING</div>
+          <div style="display:flex;align-items:center;gap:11px">
+            <span class="b b-recovering" style="font-size:11px;padding:5px 9px;letter-spacing:.14em;font-weight:600">RECOVERING</span>
+            <span class="n" style="font-size:10.5px;color:var(--ink-2)">detected 2026-08-24 06:15 UTC</span>
+            <span class="n" style="font-size:10.5px;color:var(--ink-3)">13h 15m elapsed</span>
+          </div>
+        </div>
+        <div style="flex-grow:1;display:flex;align-items:stretch">
+          <sc-for list="{{statCells}}" as="s" hint-placeholder-count="6">
+            <div style="flex:{{s.flex}} 1 0;border-left:1px solid var(--rule);padding:16px 13px;display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0">
+              <span class="lbl">{{s.k}}</span>
+              <span class="n" style="font-size:19px;line-height:1;letter-spacing:-.01em;color:{{s.c}}">{{s.v}}</span>
+              <span class="n" style="font-size:9.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis">{{s.sub}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <!-- ── REGIME TRACK · 62px — returns unchanged under ACTIVE_EVENT ── -->
+      <div style="height:62px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel-2)">
+        <div style="width:92px;flex-shrink:0;display:flex;align-items:center;padding:0 14px;border-right:1px solid var(--rule)">
+          <span class="lbl" style="line-height:1.4">Regime<br>Track</span>
+        </div>
+        <sc-for list="{{regime}}" as="r" hint-placeholder-count="6">
+          <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px;background:{{r.bg}};min-width:0">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span style="width:5px;height:5px;background:{{r.c}};border-radius:50%;display:block;flex-shrink:0"></span>
+              <span class="n" style="font:600 10px/1 var(--f-mono);letter-spacing:.1em;color:{{r.c}}">{{r.k}}</span>
+            </div>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{r.a}}</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">{{r.b}}</span>
+          </div>
+        </sc-for>
+      </div>
+
+
+      <div class="sec">
+        <span class="sec-bar" style="background:var(--op)"></span>
+        <span class="sec-k">Current Market</span>
+        <span class="sec-d">always on · closed 15m bars · independent of event state</span>
+        <div style="flex-grow:1"></div>
+        <span class="q q-fresh">FRESH</span><span class="n" style="font-size:9.5px;color:var(--ink-3);margin-left:10px">computed 19:30:00 UTC · coverage 95.8%</span>
+      </div>
+
+      <div style="display:flex;flex-shrink:0;min-height:0">
+        <div style="width:3px;flex-shrink:0;background:var(--op)"></div>
+        <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0">
+
+          <div style="flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);height:214px">
+            <div class="p" style="width:456px;flex-shrink:0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">Cross-Sectional Distribution</span><span style="display:flex;align-items:center;gap:8px"><span class="n" style="font-size:9.5px;color:var(--ink-3)">501 / 523 computed</span><span class="q q-fresh">ALL FRESH</span></span></div>
+              <div style="padding:6px 12px 0">
+                <div style="height:22px;display:flex;align-items:center;border-bottom:1px solid var(--rule)">
+                  <span class="lbl" style="width:108px">Window</span>
+                  <span class="lbl" style="width:78px;text-align:right">Median</span>
+                  <span class="lbl" style="width:78px;text-align:right">P25</span>
+                  <span class="lbl" style="width:78px;text-align:right">P10</span>
+                </div>
+                <sc-for list="{{dists}}" as="d" hint-placeholder-count="5">
+                  <div style="height:30px;display:flex;align-items:center;border-bottom:1px solid #10141A">
+                    <span style="width:108px;font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{d.label}}</span>
+                    <span class="n" style="width:78px;text-align:right;font-size:11.5px;color:{{d.mc}}">{{d.med}}</span>
+                    <span class="n" style="width:78px;text-align:right;font-size:11px">{{d.p25}}</span>
+                    <span class="n" style="width:78px;text-align:right;font-size:11px">{{d.p10}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div class="p" style="flex:1 1 0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">Stress Breadth</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">share of computed universe</span></div>
+              <div style="padding:6px 12px 0">
+                <sc-for list="{{breadth}}" as="m" hint-placeholder-count="6">
+                  <div style="height:29px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #10141A">
+                    <span style="width:150px;font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{m.label}}</span>
+                    <span class="n" style="width:48px;text-align:right;font-size:11.5px;color:var(--ink-hi)">{{m.pct}}</span>
+                    <svg width="200" height="9" style="display:block;flex-shrink:0">
+                      <rect x="0" y="0" width="200" height="9" fill="#101419"></rect>
+                      <rect x="0" y="0" width="{{m.w}}" height="9" fill="{{m.c}}"></rect>
+                      <rect x="100" y="0" width="1" height="9" fill="#20262E"></rect>
+                    </svg>
+                    <span class="n" style="width:66px;text-align:right;font-size:10.5px;color:var(--ink-3)">{{m.count}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div class="p" style="width:352px;flex-shrink:0;border:none">
+              <div class="ph"><span class="pt">Stress Conditions</span><span class="b b-broad">ACTIVE</span></div>
+              <div style="padding:11px 12px;border-bottom:1px solid var(--rule)">
+                <div style="display:flex;align-items:baseline;gap:9px">
+                  <span class="n" style="font-size:26px;line-height:1;color:var(--ink-hi)">3</span>
+                  <span class="n" style="font-size:12px;color:var(--ink-3)">/ 4 satisfied</span>
+                  <div style="flex-grow:1"></div>
+                  <span class="n" style="font-size:10px;color:var(--ink-3)">min 2 to open</span>
+                </div>
+                <div style="display:flex;gap:4px;margin-top:9px">
+                  <sc-for list="{{conds}}" as="c" hint-placeholder-count="4"><div style="flex:1 1 0;height:4px;background:{{c.c}}"></div></sc-for>
+                </div>
+                <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px">
+                  <sc-for list="{{conds}}" as="c" hint-placeholder-count="4">
+                    <div style="display:flex;align-items:center;gap:7px">
+                      <span class="n" style="font-size:9.5px;color:{{c.c}};width:8px">{{c.mark}}</span>
+                      <span style="font:400 10px/1.3 var(--f-sans);color:var(--ink-2);flex-grow:1">{{c.label}}</span>
+                      <span class="n" style="font-size:10px;color:{{c.vc}}">{{c.value}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="padding:11px 12px">
+                <div class="lbl" style="margin-bottom:8px">Current 6h Drawdown Median</div>
+                <div style="display:flex;align-items:baseline;gap:10px">
+                  <span class="n" style="font-size:20px;line-height:1;color:var(--ink)">-16.82%</span>
+                  <span class="n" style="font-size:10px;color:var(--ink-3)">trigger ≤ -15.00%</span>
+                </div>
+                <div class="n" style="font-size:10px;color:var(--ink-3);margin-top:7px">this is the live cross-section, not the event's stress peak</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);height:188px">
+            <div class="p" style="width:456px;flex-shrink:0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">EMA Structure</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">494 with EMA200 warm-up</span></div>
+              <div style="padding:8px 12px 0">
+                <sc-for list="{{ema}}" as="e" hint-placeholder-count="5">
+                  <div style="height:29px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #10141A">
+                    <span style="width:14px;height:2px;background:{{e.line}};display:block;flex-shrink:0"></span>
+                    <span style="width:150px;font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{e.label}}</span>
+                    <span class="n" style="width:56px;text-align:right;font-size:11.5px;color:var(--ink-hi)">{{e.v}}</span>
+                    <svg width="120" height="9" style="display:block;flex-shrink:0">
+                      <rect x="0" y="0" width="120" height="9" fill="#101419"></rect>
+                      <rect x="0" y="0" width="{{e.w}}" height="9" fill="{{e.c}}"></rect>
+                    </svg>
+                    <span class="n" style="flex-grow:1;text-align:right;font-size:10px;color:var(--ink-3)">{{e.sub}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div class="p" style="flex:1 1 0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">Volume</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">closed 15m aggregate · 24h</span></div>
+              <div style="padding:8px 12px 0">
+                <sc-for list="{{vol}}" as="v" hint-placeholder-count="4">
+                  <div style="height:29px;display:flex;align-items:baseline;border-bottom:1px solid #10141A">
+                    <span style="flex-grow:1;font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{v.k}}</span>
+                    <span class="n" style="font-size:11.5px;color:var(--ink-hi)">{{v.v}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div class="p" style="width:352px;flex-shrink:0;border:none">
+              <div class="ph"><span class="pt">Taker Flow</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">closed-kline taker buy base</span></div>
+              <div style="padding:12px 12px 0">
+                <div style="display:flex;align-items:baseline;gap:9px">
+                  <span class="n" style="font-size:22px;line-height:1;color:var(--ink-hi)">0.4418</span>
+                  <span class="n" style="font-size:10px;color:var(--ink-3)">aggregate buy ratio</span>
+                </div>
+                <svg width="328" height="14" style="display:block;margin-top:10px">
+                  <rect x="0" y="0" width="328" height="14" fill="#101419"></rect>
+                  <rect x="0" y="0" width="145" height="14" fill="#1B4938"></rect>
+                  <rect x="145" y="0" width="183" height="14" fill="#4C2724"></rect>
+                  <rect x="164" y="0" width="1" height="14" fill="#20262E"></rect>
+                </svg>
+                <div style="display:flex;justify-content:space-between;margin-top:6px">
+                  <span class="n" style="font-size:9.5px;color:#3EB88C">buy 44.18%</span>
+                  <span class="n" style="font-size:9.5px;color:var(--ink-3)">neutral 50.00</span>
+                  <span class="n" style="font-size:9.5px;color:#DC8A55">sell 55.82%</span>
+                </div>
+                <div class="mg" style="margin-top:11px">
+                  <div class="mr" style="padding-left:0;padding-right:0"><span class="mk">Aggregate imbalance</span><span class="mv">-0.1164</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="sec">
+        <span class="sec-bar" style="background:var(--accent)"></span>
+        <span class="sec-k">Event Recovery</span>
+        <span class="sec-d">event-relative · anchored to EVT-2608-24A structural lows</span>
+        <div style="flex-grow:1"></div>
+        <span class="b b-recovering">RECOVERING</span><span class="n" style="font-size:9.5px;color:var(--ink-3);margin-left:10px">448 / 501 ranked</span>
+      </div>
+
+      <div style="display:flex;flex-shrink:0;min-height:0">
+        <div style="width:3px;flex-shrink:0;background:var(--accent)"></div>
+        <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0">
+
+          <div style="flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);height:230px">
+            <div class="p" style="width:432px;flex-shrink:0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">Recovery Distribution</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">fixed buckets · 448 ranked</span></div>
+              <div style="flex-grow:1;padding:14px 14px 10px;display:flex;align-items:flex-end;gap:12px">
+                <sc-for list="{{recDist}}" as="d" hint-placeholder-count="5">
+                  <div style="flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:7px">
+                    <span class="n" style="font-size:11px;color:var(--ink-hi)">{{d.n}}</span>
+                    <div style="width:100%;height:{{d.h}}px;background:{{d.c}};border-top:1px solid {{d.b}}"></div>
+                    <span class="n" style="font-size:9px;color:var(--ink-3)">{{d.k}}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="height:30px;flex-shrink:0;border-top:1px solid var(--rule);display:flex;align-items:center;padding:0 14px;gap:14px">
+                <span class="n" style="font-size:10px;color:var(--ink-3)">median</span>
+                <span class="n" style="font-size:11px;color:var(--ink-hi)">38.4%</span>
+                <span class="n" style="font-size:10px;color:var(--ink-3)">P25</span>
+                <span class="n" style="font-size:11px;color:var(--ink)">19.7%</span>
+                <span class="n" style="font-size:10px;color:var(--ink-3)">P75</span>
+                <span class="n" style="font-size:11px;color:var(--ink)">61.2%</span>
+              </div>
+            </div>
+
+            <div class="p" style="width:432px;flex-shrink:0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">Crash Severity</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">FOMO high → structural low</span></div>
+              <div style="flex-grow:1;padding:14px 14px 10px;display:flex;align-items:flex-end;gap:12px">
+                <sc-for list="{{crashDist}}" as="d" hint-placeholder-count="4">
+                  <div style="flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:7px">
+                    <span class="n" style="font-size:11px;color:var(--ink-hi)">{{d.n}}</span>
+                    <div style="width:100%;height:{{d.h}}px;background:{{d.c}};border-top:1px solid {{d.b}}"></div>
+                    <span class="b {{d.badge}}" style="font-size:8px">{{d.k}}</span>
+                    <span class="n" style="font-size:9px;color:var(--ink-3)">{{d.r}}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="height:30px;flex-shrink:0;border-top:1px solid var(--rule);display:flex;align-items:center;padding:0 14px;gap:14px">
+                <span class="n" style="font-size:10px;color:var(--ink-3)">median drawdown</span>
+                <span class="n" style="font-size:11px;color:var(--ink-hi)">-24.60%</span>
+                <span class="n" style="font-size:10px;color:var(--ink-3)">worst</span>
+                <span class="n" style="font-size:11px;color:var(--ink)">-57.30%</span>
+              </div>
+            </div>
+
+            <div class="p" style="flex:1 1 0;border:none">
+              <div class="ph"><span class="pt">Recovery Milestones</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">hours from structural low</span></div>
+              <div style="padding:8px 12px 0">
+                <div style="height:22px;display:flex;align-items:center;border-bottom:1px solid var(--rule)">
+                  <span class="lbl" style="width:64px">Level</span>
+                  <span class="lbl" style="width:74px;text-align:right">Reached</span>
+                  <span class="lbl" style="width:64px;text-align:right">Share</span>
+                  <span class="lbl" style="flex-grow:1;text-align:right">Median T</span>
+                </div>
+                <sc-for list="{{miles}}" as="m" hint-placeholder-count="4">
+                  <div style="height:32px;display:flex;align-items:center;border-bottom:1px solid #10141A">
+                    <span class="n" style="width:64px;font-size:11px;color:var(--ink-hi)">{{m.k}}</span>
+                    <span class="n" style="width:74px;text-align:right;font-size:11px;color:var(--ink)">{{m.n}}</span>
+                    <span class="n" style="width:64px;text-align:right;font-size:11px;color:var(--ink-2)">{{m.pct}}</span>
+                    <span class="n" style="flex-grow:1;text-align:right;font-size:11px;color:{{m.tc}}">{{m.t}}</span>
+                  </div>
+                </sc-for>
+                <div style="padding-top:10px">
+                  <div class="note">T100 is unreached by the median symbol. <span class="dash">—</span> is
+                    &quot;never reached&quot;, and is never rendered as 0 hours.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="flex-shrink:0;display:flex;height:246px;border-bottom:1px solid var(--rule-2)">
+            <div class="p" style="width:560px;flex-shrink:0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">Sector Recovery</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">static taxonomy · Other is honest, not a dump</span></div>
+              <div style="padding:6px 12px 0">
+                <div style="height:22px;display:flex;align-items:center;border-bottom:1px solid var(--rule)">
+                  <span class="lbl" style="width:72px">Sector</span>
+                  <span class="lbl" style="width:38px;text-align:right">N</span>
+                  <span class="lbl" style="width:150px;padding-left:12px">Median recovery</span>
+                  <span class="lbl" style="width:104px;padding-left:8px">Above EMA200</span>
+                  <span class="lbl" style="flex-grow:1;text-align:right">Alpha</span>
+                </div>
+                <sc-for list="{{sectors}}" as="s" hint-placeholder-count="7">
+                  <div style="height:27px;display:flex;align-items:center;border-bottom:1px solid #10141A">
+                    <span style="width:72px;font:500 10.5px/1 var(--f-sans);color:{{s.nameC}}">{{s.name}}</span>
+                    <span class="n" style="width:38px;text-align:right;font-size:10.5px;color:var(--ink-3)">{{s.n}}</span>
+                    <div style="width:150px;padding-left:12px;display:flex;align-items:center;gap:8px">
+                      <svg width="96" height="8"><rect x="0" y="0" width="96" height="8" fill="#101419"></rect><rect x="0" y="0" width="{{s.rw}}" height="8" fill="{{s.rc}}"></rect></svg>
+                      <span class="n" style="font-size:10.5px;color:var(--ink)">{{s.rec}}</span>
+                    </div>
+                    <div style="width:104px;padding-left:8px;display:flex;align-items:center;gap:8px">
+                      <svg width="52" height="8"><rect x="0" y="0" width="52" height="8" fill="#101419"></rect><rect x="0" y="0" width="{{s.ew}}" height="8" fill="#2A323C"></rect></svg>
+                      <span class="n" style="font-size:10.5px;color:var(--ink-2)">{{s.ema}}</span>
+                    </div>
+                    <span class="n" style="flex-grow:1;text-align:right;font-size:10.5px;color:{{s.ac}}">{{s.alpha}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <div class="p" style="flex:1 1 0;border:none;border-right:1px solid var(--rule-2)">
+              <div class="ph"><span class="pt">Relative Strength</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">normalised 100 at structural low</span></div>
+              <div style="flex-grow:1;padding:10px 12px">
+                <svg width="100%" height="152" viewBox="0 0 348 152" preserveAspectRatio="none" style="display:block">
+                  <rect x="0" y="0" width="348" height="152" fill="#0A0D11"></rect>
+                  <line x1="0" y1="114" x2="348" y2="114" stroke="#20262E" stroke-width="1"></line>
+                  <line x1="0" y1="76" x2="348" y2="76" stroke="#151A21" stroke-width="1"></line>
+                  <line x1="0" y1="38" x2="348" y2="38" stroke="#151A21" stroke-width="1"></line>
+                  <path d="M0 114 L48 100 L96 92 L144 78 L192 70 L240 55 L288 48 L348 36" fill="none" stroke="#43C892" stroke-width="1.4"></path>
+                  <path d="M0 114 L48 106 L96 99 L144 94 L192 88 L240 82 L288 79 L348 72" fill="none" stroke="#E4EAF2" stroke-width="1.2"></path>
+                  <path d="M0 114 L48 108 L96 104 L144 100 L192 97 L240 93 L288 91 L348 86" fill="none" stroke="#5B93C4" stroke-width="1.2"></path>
+                  <path d="M0 114 L48 112 L96 113 L144 110 L192 112 L240 108 L288 110 L348 105" fill="none" stroke="#848D9B" stroke-width="1" stroke-dasharray="3 2"></path>
+                </svg>
+                <div style="display:flex;flex-wrap:wrap;gap:11px;margin-top:10px">
+                  <div style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:2px;background:#43C892;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">Top decile</span></div>
+                  <div style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:2px;background:#E4EAF2;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">BTC</span></div>
+                  <div style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:2px;background:#5B93C4;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">ETH</span></div>
+                  <div style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:2px;background:#848D9B;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">Universe median</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p" style="width:344px;flex-shrink:0;border:none">
+              <div class="ph"><span class="pt">Event Timing</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">UTC</span></div>
+              <div style="padding:4px 0">
+                <sc-for list="{{timing}}" as="t" hint-placeholder-count="6">
+                  <div class="mr" style="border-bottom:1px solid #10141A">
+                    <span class="mk">{{t.k}}</span>
+                    <span class="mv" style="color:{{t.c}}">{{t.v}}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="padding:10px 12px;border-top:1px solid var(--rule)">
+                <div class="lbl" style="margin-bottom:8px">Stress Diagnostics · peak</div>
+                <sc-for list="{{diag}}" as="d" hint-placeholder-count="3">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline;height:22px">
+                    <span class="n" style="font-size:10px;color:var(--ink-2)">{{d.k}}</span>
+                    <span class="n" style="font-size:10.5px;color:var(--ink-hi)">{{d.v}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:34px;flex-shrink:0;display:flex;align-items:center;padding:0 16px;gap:12px;border-bottom:1px solid var(--rule-2);background:#0A0D11">
+        <span class="lbl">Below the fold</span>
+        <span class="note">Event Phase Log · Rotation Extremes · full Sector Matrix continue in the same
+          EVENT RECOVERY rail. Section order never changes between states: CURRENT MARKET is always
+          first, EVENT RECOVERY is appended when an episode exists.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR · 24px — v0.1.1 geometry ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 12px;gap:16px">
+    <span class="n" style="font-size:9.5px;color:var(--accent)">EVENT EVT-2608-24A</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">15m closed bars</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">UNIVERSE 523</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">RANKED 448</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">FAILED 22</span>
+    <div style="flex-grow:1"></div>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">LAST EVENT CALC 19:30:00 UTC</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">NEXT CLOSE 19:45:00 UTC</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-off)">J K move  ↵ detail  / search</span>
+  </div>
+</div>
+
+</x-dc>
+<script data-dc-script data-props='{}'>
+
+class Component extends DCLogic {
+  renderVals() {
+    const ink = '#CDD5DF', hi = '#F1F4F8'
+    return {
+      statCells: [
+        { k: 'Regime', v: 'RECOVERING', c: '#D2AB4E', sub: 'phase 4 of 6', flex: 1.15 },
+        { k: 'Median Drawdown', v: '-24.60%', c: ink, sub: 'FOMO high → structural low', flex: 1.1 },
+        { k: 'Median Recovery', v: '38.4%', c: hi, sub: '448 ranked symbols', flex: 1 },
+        { k: 'Above EMA200', v: '18.5%', c: hi, sub: '83 / 448', flex: 0.9 },
+        { k: 'New Highs', v: '4', c: hi, sub: 'above pre-event FOMO high', flex: 0.75 },
+        { k: 'Coverage', v: '95.8%', c: hi, sub: '501 computed / 523', flex: 0.95 }
+      ],
+      regime: [
+        { k: 'PRE-EVENT', c: '#565E6A', bg: 'none', a: 'expansion leg', b: 'to 05:45 UTC' },
+        { k: 'DELEVERAGING', c: '#D2665F', bg: 'none', a: 'onset 04:30 UTC', b: 'retrospective' },
+        { k: 'STRESS PEAK', c: '#DC8A55', bg: 'none', a: '07:45 UTC', b: 'median -26.1%' },
+        { k: 'STABILISING', c: '#D2AB4E', bg: 'none', a: '09:30 UTC', b: 'structural lows set' },
+        { k: 'RECOVERING', c: '#D2AB4E', bg: '#15110A', a: 'current phase', b: 'since 11:15 UTC' },
+        { k: 'ROTATION', c: '#2F3946', bg: 'none', a: 'not reached', b: 'requires 50% median' }
+      ],
+      dists: [
+        { label: 'Return 15m', med: '+0.31%', mc: ink, p25: '-0.14%', p10: '-0.71%' },
+        { label: 'Return 1h', med: '+1.02%', mc: ink, p25: '+0.11%', p10: '-1.04%' },
+        { label: 'Return 6h', med: '+3.88%', mc: ink, p25: '+1.20%', p10: '-1.86%' },
+        { label: 'Return 24h', med: '-14.72%', mc: ink, p25: '-21.90%', p10: '-29.44%' },
+        { label: 'Drawdown 6h', med: '-16.82%', mc: hi, p25: '-22.15%', p10: '-28.60%' }
+      ],
+      breadth: [
+        { label: 'Return 6h ≤ -5%', pct: '8.2%', w: 16, c: '#2A323C', count: '41 / 501' },
+        { label: 'Drawdown 6h ≤ -15%', pct: '56.9%', w: 114, c: '#4C3E1D', count: '285 / 501' },
+        { label: 'Drawdown 6h ≤ -20%', pct: '38.5%', w: 77, c: '#563520', count: '193 / 501' },
+        { label: 'Drawdown 6h ≤ -30%', pct: '11.2%', w: 22, c: '#4C2724', count: '56 / 501' },
+        { label: 'Below EMA200', pct: '81.5%', w: 163, c: '#2A323C', count: '403 / 494' },
+        { label: 'Below EMA20', pct: '52.6%', w: 105, c: '#2A323C', count: '260 / 494' }
+      ],
+      conds: [
+        { mark: '✓', c: '#D2AB4E', label: 'Median 6h drawdown ≤ -15.00%', value: '-16.82%', vc: '#CDD5DF' },
+        { mark: '✓', c: '#D2AB4E', label: 'Share ≤ -20% drawdown ≥ 25%', value: '38.5%', vc: '#CDD5DF' },
+        { mark: '✓', c: '#D2AB4E', label: 'Share ≤ -30% drawdown ≥ 8%', value: '11.2%', vc: '#CDD5DF' },
+        { mark: '·', c: '#20262E', label: 'Cross-sectional coverage ≥ 80%', value: '95.8%', vc: '#565E6A' }
+      ],
+      ema: [
+        { label: 'Above EMA20', v: '47.4%', w: 57, c: '#1B4938', sub: '234 / 494', line: '#9B7BE0' },
+        { label: 'Above EMA200', v: '18.4%', w: 22, c: '#4C3E1D', sub: '91 / 494', line: '#E4EAF2' },
+        { label: 'EMA20 > EMA200', v: '15.2%', w: 18, c: '#254662', sub: '75 / 494', line: '#5B93C4' },
+        { label: 'Median dist. EMA20', v: '-0.12%', w: 0, c: 'none', sub: 'below', line: '#9B7BE0' },
+        { label: 'Median dist. EMA200', v: '-11.47%', w: 0, c: 'none', sub: 'below', line: '#E4EAF2' }
+      ],
+      vol: [
+        { k: 'Aggregate quote volume 24h', v: '$96.71B' },
+        { k: 'Closed-candle quote volume 24h', v: '$94.02B' },
+        { k: 'Median symbol quote volume 24h', v: '$41.9M' },
+        { k: 'Ticker coverage', v: '518 / 523' }
+      ],
+      recDist: [
+        { k: '<20%', n: '146', h: 96, c: '#1D0E0D', b: '#4C2724' },
+        { k: '20-50%', n: '158', h: 104, c: '#1A1508', b: '#4C3E1D' },
+        { k: '50-80%', n: '92', h: 61, c: '#0A1620', b: '#254662' },
+        { k: '80-100%', n: '48', h: 32, c: '#0A1C17', b: '#1B4938' },
+        { k: '>100%', n: '4', h: 8, c: '#0A2620', b: '#227A5C' }
+      ],
+      crashDist: [
+        { k: 'MILD', r: '15-20%', n: '191', h: 100, c: '#11151A', b: '#2A323C', badge: 'b-mild' },
+        { k: 'CRASH', r: '20-30%', n: '178', h: 93, c: '#1A1508', b: '#4C3E1D', badge: 'b-crash' },
+        { k: 'SEVERE', r: '30-50%', n: '68', h: 36, c: '#1E130B', b: '#563520', badge: 'b-severe' },
+        { k: 'EXTREME', r: '>50%', n: '11', h: 10, c: '#1D0E0D', b: '#4C2724', badge: 'b-extreme' }
+      ],
+      miles: [
+        { k: 'T25', n: '331', pct: '73.9%', t: '3.8h', tc: '#43C892' },
+        { k: 'T50', n: '198', pct: '44.2%', t: '7.1h', tc: '#CDD5DF' },
+        { k: 'T80', n: '61', pct: '13.6%', t: '11.4h', tc: '#848D9B' },
+        { k: 'T100', n: '4', pct: '0.9%', t: '—', tc: '#3A424D' }
+      ],
+      sectors: [
+        { name: 'L1', nameC: '#CDD5DF', n: '68', rw: 44, rc: '#4C3E1D', rec: '46.1%', ew: 12, ema: '23.5%', alpha: '+2.4%', ac: '#43C892' },
+        { name: 'L2', nameC: '#CDD5DF', n: '31', rw: 39, rc: '#4C3E1D', rec: '40.8%', ew: 9, ema: '17.7%', alpha: '+0.9%', ac: '#43C892' },
+        { name: 'DeFi', nameC: '#CDD5DF', n: '54', rw: 37, rc: '#4C3E1D', rec: '38.6%', ew: 10, ema: '20.4%', alpha: '-0.1%', ac: '#848D9B' },
+        { name: 'AI', nameC: '#CDD5DF', n: '47', rw: 33, rc: '#563520', rec: '34.2%', ew: 6, ema: '12.8%', alpha: '-3.8%', ac: '#DB6660' },
+        { name: 'Gaming', nameC: '#CDD5DF', n: '29', rw: 30, rc: '#563520', rec: '31.7%', ew: 4, ema: '10.3%', alpha: '-5.2%', ac: '#DB6660' },
+        { name: 'Meme', nameC: '#CDD5DF', n: '62', rw: 26, rc: '#563520', rec: '27.4%', ew: 3, ema: '8.1%', alpha: '-9.6%', ac: '#DB6660' },
+        { name: 'Other', nameC: '#848D9B', n: '157', rw: 36, rc: '#4C3E1D', rec: '37.9%', ew: 9, ema: '18.6%', alpha: '-0.4%', ac: '#848D9B' }
+      ],
+      timing: [
+        { k: 'Event onset (retrospective)', v: '04:30:00', c: '#CDD5DF' },
+        { k: 'Event detected (closed bar)', v: '06:15:00', c: '#F1F4F8' },
+        { k: 'Stress peak', v: '07:45:00', c: '#CDD5DF' },
+        { k: 'Median structural low', v: '09:30:00', c: '#CDD5DF' },
+        { k: 'Elapsed since detection', v: '13h 15m', c: '#CDD5DF' },
+        { k: 'Last model tick', v: '19:30:00', c: '#CDD5DF' }
+      ],
+      diag: [
+        { k: 'Peak median drawdown', v: '-26.10%' },
+        { k: 'Peak share ≤ -20%', v: '47.9%' },
+        { k: 'Peak share ≤ -30%', v: '16.4%' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

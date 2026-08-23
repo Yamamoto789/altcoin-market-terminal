@@ -1,0 +1,422 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    /* ═══ v0.4 tokens — lifted verbatim from src/index.css / design/v0.1.1.
+       --op is the operational blue already present in the badge system
+       (#74ADDA, b-monitor / b-reclaim / b-load). v0.4 promotes it to a named
+       token; it is not a new colour. ═══ */
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A; --ink-off:#454D58;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --op:#74ADDA; --op-2:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+
+    /* numerics */
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)} .dn{color:var(--down-hi)} .fl{color:var(--ink-2)}
+    /* null is not zero. Em-dash is the only null glyph in a numeric cell. */
+    .dash{font-family:var(--f-mono);color:#3A424D}
+
+    /* badges — v0.1.1 set, unchanged */
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader,.b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend,.b-strong,.b-rot{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim,.b-monitor,.b-load,.b-op{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing,.b-recovering,.b-crash,.b-warn,.b-broad{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected,.b-weak,.b-severe,.b-early{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce,.b-mild,.b-none,.b-empty{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken,.b-cap,.b-extreme,.b-err,.b-risk{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-fomo{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .b-plan{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+    /* v0.1.1 INACTIVE variant */
+    .b-inact{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — data-quality vocabulary. One treatment per condition,
+       used identically on every screen. ═══ */
+    .q{display:inline-block;font:500 8.5px/1.15 var(--f-mono);letter-spacing:.07em;padding:2px 4px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .q-fresh{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .q-stale{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .q-missing{color:#7C8593;border-color:#272E38;background:#0E1217}
+    .q-partial{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .q-future{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .q-unsup{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — market-structure states. Deliberately NOT the up/down ramp:
+       these are descriptive positioning labels, never buy/sell. ═══ */
+    .ms{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.05em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .ms-risk{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .ms-short{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .ms-chase{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .ms-failed{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .ms-neutral{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .ms-incomplete{color:#565E6A;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — opportunity classification. Operational blue = quality gates
+       satisfied. Green is reserved for measured positive return and never
+       marks a classification. ═══ */
+    .cls{display:inline-block;font:600 9px/1.15 var(--f-mono);letter-spacing:.09em;padding:3.5px 6px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .cls-act{color:#0A1620;background:#74ADDA;border-color:#74ADDA}
+    .cls-theo{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+
+    /* chrome */
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:13px 14px 5px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .p{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .hatch{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(138,148,162,.045) 7px 8px)}
+
+    /* ═══ v0.4 — section band. The device that keeps CURRENT MARKET and
+       EVENT RECOVERY from ever reading as one surface. ═══ */
+    .sec{height:30px;flex-shrink:0;display:flex;align-items:center;gap:11px;padding:0 14px;background:#0C1015;border-top:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2)}
+    .sec-k{font:600 10.5px/1 var(--f-sans);letter-spacing:.19em;text-transform:uppercase;color:var(--ink-hi)}
+    .sec-d{font:400 9.5px/1 var(--f-sans);color:var(--ink-3)}
+    .sec-bar{width:3px;height:14px;display:block;flex-shrink:0}
+
+    /* controls */
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .f.qon{color:var(--ink-hi);background:#1B2530;border-color:#3C4C5E}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .tab{font:500 10.5px/1 var(--f-mono);letter-spacing:.06em;padding:6px 10px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px}
+    .tab:hover{color:var(--ink-hi);border-color:#34404E}
+    .tab.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .kbd{font:400 9px/1 var(--f-mono);color:var(--ink-2);border:1px solid var(--rule-2);padding:2px 4px;background:#141920;border-radius:1px}
+    .sel-ctl{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid var(--rule-2);background:#0D1116;cursor:pointer;border-radius:1px}
+    .sel-ctl:hover{border-color:#34404E}
+    input.q-in{background:#0D1116;border:1px solid var(--rule-2);color:var(--ink-hi);font:400 11px/1 var(--f-mono);padding:0 8px;height:26px;width:150px;border-radius:1px;outline:none}
+    input.q-in::placeholder{color:var(--ink-3)}
+
+    /* language selector — v0.1.1, unchanged */
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+
+    /* dense table */
+    table.rt{table-layout:fixed;border-collapse:collapse;width:100%}
+    table.rt th{position:sticky;top:0;z-index:2;background:#10141A;font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:0 7px;height:28px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap;cursor:pointer;user-select:none}
+    table.rt th:hover{color:var(--ink-hi);background:#151B22}
+    table.rt th.l{text-align:left}
+    table.rt th.act{color:var(--accent)}
+    table.rt td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 7px;height:26px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+    table.rt td.l{text-align:left}
+    table.rt tr{cursor:pointer}
+    table.rt tbody tr:hover td{background:#11161C}
+    table.rt tr.sel td{background:#141C25;border-bottom-color:#22303C}
+    table.rt tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+    /* a fenced column group: used where a value must not read as part of the
+       ranking it sits beside */
+    table.rt th.fence,table.rt td.fence{border-left:1px solid var(--rule-2)}
+    /* a cell holding prose rather than a value: wraps and sets its own height.
+       Value cells never wrap — column alignment is load-bearing in a scanner. */
+    table.rt td.wrap{white-space:normal;line-height:1.45;padding-top:7px;padding-bottom:7px;height:auto;text-overflow:clip}
+    table.rt tr.tall td{height:auto;vertical-align:top;padding-top:7px;padding-bottom:7px}
+
+    /* metric rows */
+    .mg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+
+    /* inactive vocabulary — static by definition. No pulse outside INITIALIZING. */
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .inact-hd{font:500 10.5px/1 var(--f-mono);letter-spacing:.09em;color:var(--ink-2)}
+    .note{font:400 10px/1.5 var(--f-sans);color:var(--ink-3)}
+    .sk{background:#161B22;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite}
+    .sk2{background:#12171D;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite;animation-delay:.35s}
+    @keyframes ari-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+    @media (prefers-reduced-motion: reduce){.sk,.sk2{animation:none;opacity:.7}}
+
+    /* zh-TW type metric — v0.1.1 rule, unchanged */
+    [data-locale='zh-TW'] .lbl,[data-locale='zh-TW'] .pt,[data-locale='zh-TW'] .grp,[data-locale='zh-TW'] .sec-k{text-transform:none;letter-spacing:0}
+    [data-locale='zh-TW'] .lbl{font-size:9.5px}
+    [data-locale='zh-TW'] .inact,[data-locale='zh-TW'] .note{line-height:1.75}
+    [data-locale='zh-TW'] table.rt th{text-transform:none;letter-spacing:.02em;font-size:9.5px}
+  </style>
+</helmet>
+
+<div style="width:1440px;height:1024px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ TOP BAR · 40px — global chrome, v0.1.1 geometry.
+       Four independent facts, never collapsed: Event · Recovery Model ·
+       Venues · Feed. v0.4 adds only the Venues cell. ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2);flex-shrink:0">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="#C99A3A" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="#C99A3A" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 14px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi);white-space:nowrap">Watchlist</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Event</span>
+      <span class="b b-broad">EVT-2608-24A</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Recovery Model</span>
+      <span class="b b-rot">ACTIVE</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 12px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Venues</span>
+      <span class="b b-warn">3 / 4</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;height:100%">
+      <div style="padding:0 10px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)" role="group" aria-label="Interface language">
+        <button type="button" class="lang on" aria-pressed="true">EN</button>
+        <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+        <button type="button" class="lang" aria-pressed="false">繁中</button>
+      </div>
+      <div style="padding:0 14px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+        <span style="width:5px;height:5px;background:var(--up-hi);border-radius:50%;display:block"></span>
+        <span class="n" style="font-size:10.5px;color:var(--ink-2)">binance-futures · LIVE · 21ms</span>
+      </div>
+      <div style="padding:0 14px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+        <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+    <!-- ═══ NAV RAIL · 176px — v0.1.1 geometry and type. v0.4 regroups the
+         items into MARKET / RELATIVE VALUE / WORKSPACE / SYSTEM. ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:9px">Market</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Overview</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Structure</span><span class="n" style="font-size:9px;color:var(--ink-3)">100</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Rotation</span><span class="n" style="font-size:9px;color:var(--ink-3)">523</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Map</span></div>
+      <div class="grp">Relative Value</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Basis</span><span class="n" style="font-size:9px;color:var(--ink-3)">38</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Funding</span><span class="n" style="font-size:9px;color:var(--ink-3)">61</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Arbitrage</span><span class="n" style="font-size:9px;color:var(--op)">3</span></div>
+      <div class="grp">Workspace</div>
+      <div class="nav on"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Watchlist</span><span class="n" style="font-size:9px;color:var(--ink-3)">7</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Alerts</span><span class="n" style="font-size:9px;color:var(--accent)">2</span></div>
+      <div class="grp">System</div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Venue Health</span><span class="n" style="font-size:9px;color:var(--ink-3)">4/4</span></div>
+      <div class="nav "><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Operations</span></div>
+      <div style="flex-grow:1"></div>
+      <!-- venue strip — the multi-venue equivalent of the single feed dot -->
+      <div style="border-top:1px solid var(--rule);padding:9px 12px">
+        <div class="lbl" style="margin-bottom:7px">Venues</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Binance</span><span class="n" style="font-size:9px;color:var(--ink-3)">18ms</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">OKX</span><span class="n" style="font-size:9px;color:var(--ink-3)">41ms</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--amber);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Bybit</span><span class="n" style="font-size:9px;color:var(--amber)">STALE</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:4px;height:4px;background:var(--up-hi);border-radius:50%;display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2);flex-grow:1">Hyperliquid</span><span class="n" style="font-size:9px;color:var(--ink-3)">96ms</span></div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--rule);padding:9px 12px">
+        <div class="lbl" style="margin-bottom:7px">Chart Legend</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:2px;background:var(--ema20);display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA20 · structure</span></div>
+          <div style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:2px;background:var(--ema200);display:block"></span><span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA200 · regime</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CONTENT ═══ -->
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)">
+
+      <div style="height:46px;flex-shrink:0;display:flex;align-items:center;gap:9px;padding:0 12px;border-bottom:1px solid var(--rule-2);background:var(--panel)">
+        <span class="lbl">List</span>
+        <div class="sel-ctl" style="height:28px;padding:0 10px"><span class="n" style="font-size:11px;color:var(--ink-hi)">Default</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">7 symbols</span><span style="color:var(--ink-3);font-size:8px">▾</span></div>
+        <button type="button" class="f">+ Add symbol</button>
+        <button type="button" class="f">Reorder</button>
+        <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+        <span class="note">One transactional write. Entry and exit rules are evaluated inside the same
+          transaction, so a watchlist alert can never disagree with the stored list.</span>
+        <div style="flex-grow:1"></div>
+        <div class="sel-ctl"><span class="lbl">Columns</span><span class="n" style="font-size:10px;color:var(--ink-hi)">9</span><span style="color:var(--ink-3);font-size:8px">▾</span></div>
+      </div>
+
+      <div style="flex-grow:1;display:flex;min-height:0">
+        <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--panel);border-right:1px solid var(--rule-2)">
+          <div style="flex-shrink:0;overflow:hidden">
+            <table class="rt">
+              <thead><tr>
+                <th class="l" style="width:28px"></th>
+                <th class="l" style="width:102px">Symbol</th>
+                <th style="width:82px">Price</th>
+                <th style="width:56px">24H</th>
+                <th class="fence" style="width:62px">Recovery</th>
+                <th style="width:50px">%ile</th>
+                <th class="l fence" style="width:126px">Market Structure</th>
+                <th style="width:72px">Funding</th>
+                <th style="width:66px">OI Δ 4h</th>
+                <th class="l fence" style="width:74px">Venue</th>
+                <th class="l" style="width:66px">Freshness</th>
+                <th class="l" style="width:126px">EMA State</th>
+              </tr></thead>
+              <tbody>
+                <sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+                  <tr class="{{r.sel}}">
+                    <td class="l" style="color:var(--ink-off)">{{r.i}}</td>
+                    <td class="l" style="color:var(--ink-hi)">{{r.sym}}</td>
+                    <td>{{r.px}}</td>
+                    <td style="color:{{r.chC}}">{{r.ch}}</td>
+                    <td class="fence" style="color:{{r.recC}}">{{r.rec}}</td>
+                    <td style="color:{{r.pctC}}">{{r.pct}}</td>
+                    <td class="l fence"><span class="ms {{r.msCls}}">{{r.ms}}</span></td>
+                    <td style="color:{{r.fdC}}">{{r.fd}}</td>
+                    <td style="color:{{r.oiC}}">{{r.oi}}</td>
+                    <td class="l fence" style="font-size:10px;color:var(--ink-2)">{{r.venue}}</td>
+                    <td class="l"><span class="q {{r.frc}}">{{r.fr}}</span></td>
+                    <td class="l"><span class="b {{r.emaCls}}">{{r.ema}}</span></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- EMPTY STATE — seeded from the current event, not an explainer -->
+          <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--rule-2);background:#0A0D11">
+            <div class="ph" style="background:#0C1015"><span class="pt">Second List · Empty</span><span class="b b-empty">EMPTY</span></div>
+            <div style="padding:18px 20px;display:flex;gap:28px">
+              <div style="width:340px;flex-shrink:0">
+                <div class="inact-hd" style="margin-bottom:9px">Nothing on this list yet</div>
+                <div class="inact">The columns above are the same on an empty list. Rather than explaining
+                  the feature, the empty state offers the rows a researcher would most likely have added
+                  themselves — the current event's leaders — as one click.</div>
+                <div style="display:flex;gap:8px;margin-top:14px">
+                  <button type="button" class="btn pri">Seed from EVT-2608-24A leaders</button>
+                  <button type="button" class="btn">Add manually</button>
+                </div>
+              </div>
+              <div style="width:1px;background:var(--rule)"></div>
+              <div style="flex-grow:1;min-width:0">
+                <div class="lbl" style="margin-bottom:10px">Would add · top 6 by deleveraging alpha</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <sc-for list="{{seed}}" as="s" hint-placeholder-count="6">
+                    <span class="f" style="cursor:default">{{s.k}}<span style="color:var(--ink-3);margin-left:6px">{{s.v}}</span></span>
+                  </sc-for>
+                </div>
+                <div class="note" style="margin-top:14px">With no active event the same control offers the
+                  strongest 6h current-market returns instead, and says so.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="width:352px;flex-shrink:0;display:flex;flex-direction:column;background:var(--panel)">
+          <div class="ph"><span class="pt">Watchlist Alerts</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">2 rules</span></div>
+          <div style="padding:11px 13px;border-bottom:1px solid var(--rule-2)">
+            <sc-for list="{{wlRules}}" as="w" hint-placeholder-count="2">
+              <div style="padding:9px 0;border-bottom:1px solid #10141A">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span style="width:5px;height:5px;border-radius:50%;background:{{w.dot}};display:block"></span>
+                  <span class="n" style="font-size:10px;color:var(--ink-hi);flex-grow:1">{{w.type}}</span>
+                  <span class="b {{w.cls}}">{{w.state}}</span>
+                </div>
+                <div class="n" style="font-size:9.5px;color:var(--ink-3);margin-top:6px">{{w.params}}</div>
+              </div>
+            </sc-for>
+            <button type="button" class="btn" style="width:100%;margin-top:11px">Manage in Alerts</button>
+          </div>
+          <div style="padding:11px 13px;border-bottom:1px solid var(--rule-2)">
+            <div class="lbl" style="margin-bottom:10px">List Aggregate</div>
+            <sc-for list="{{agg}}" as="a" hint-placeholder-count="6">
+              <div style="display:flex;align-items:baseline;justify-content:space-between;height:23px">
+                <span class="n" style="font-size:10px;color:var(--ink-2)">{{a.k}}</span>
+                <span class="n" style="font-size:11px;color:{{a.c}}">{{a.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="padding:11px 13px;flex-grow:1">
+            <div class="lbl" style="margin-bottom:9px">Column Provenance</div>
+            <div class="note" style="line-height:1.55">Recovery and %ile are event-relative and render
+              <span class="dash">—</span> with no open event. Market Structure, Funding and OI Δ are
+              always-on. Venue is the venue the quote came from, not a routing preference.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR · 24px — v0.1.1 geometry ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 12px;gap:16px">
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">WATCHLIST</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">LIST default</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">SYMBOLS 7</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">RULES 2</span>
+    <div style="flex-grow:1"></div>
+    <span class="n" style="font-size:9.5px;color:var(--ink-off)">W toggle  ↵ detail  drag reorder</span>
+    <span class="n" style="font-size:9.5px;color:var(--ink-3)">SAVED 19:12:44 UTC</span>
+  </div>
+</div>
+
+</x-dc>
+<script data-dc-script data-props='{}'>
+
+class Component extends DCLogic {
+  renderVals() {
+    const ink='#CDD5DF', hi='#F1F4F8', am='#D2AB4E', dim='#3A424D', up='#43C892', dn='#DB6660'
+    function row(i, sym, px, ch, rec, recC, pct, pctC, ms, msCls, fd, fdC, oi, oiC, venue, fr, frc, ema, emaCls, sel) {
+      return { i:i, sym:sym, px:px, ch:ch, chC: ch.charAt(0)==='-'?dn:up, rec:rec, recC:recC, pct:pct, pctC:pctC,
+        ms:ms, msCls:msCls, fd:fd, fdC:fdC, oi:oi, oiC:oiC, venue:venue, fr:fr, frc:frc, ema:ema, emaCls:emaCls, sel:sel||'' }
+    }
+    return {
+      rows: [
+        row('1','SUIUSDT','2.0817','+3.94%','71%','#3EB88C','94.2',hi,'SHORT_COVERING','ms-short','0.0042%',ink,'-8.14%',dn,'Binance','FRESH','q-fresh','RECLAIM','b-reclaim','sel'),
+        row('2','TAOUSDT','291.44','+5.18%','68%','#3EB88C','92.6',hi,'SHORT_COVERING','ms-short','0.0011%',ink,'-6.02%',dn,'Binance','FRESH','q-fresh','RECLAIM','b-reclaim'),
+        row('3','PENDLEUSDT','3.8842','+8.11%','104%','#5FE2B0','99.8',hi,'LEVERAGED_CHASE','ms-chase','0.0181%',am,'+9.71%',up,'Binance','FRESH','q-fresh','LEADER','b-leader'),
+        row('4','INJUSDT','12.914','+6.42%','88%','#3EB88C','98.4',hi,'RISK_REBUILD','ms-risk','0.0038%',ink,'+2.94%',up,'Binance','FRESH','q-fresh','TREND_RECOVERED','b-trend'),
+        row('5','WIFUSDT','0.44127','-2.61%','24%','#DC8A55','32.8',ink,'FAILED_RECOVERY','ms-failed','-0.0074%',ink,'+4.13%',up,'Binance','FRESH','q-fresh','EMA200_REJECTED','b-rejected'),
+        row('6','BONKUSDT','0.00001842','-0.44%','38%','#D2AB4E','58.2',ink,'NEUTRAL','ms-neutral','0.0004%',ink,'+0.41%',ink,'Binance','FRESH','q-fresh','BROKEN','b-broken'),
+        row('7','ACEUSDT','0.03118','-1.88%','29%','#DC8A55','41.3',ink,'INCOMPLETE','ms-incomplete','0.0021%',ink,'—',dim,'Binance','STALE','q-stale','BROKEN','b-broken')
+      ],
+      seed: [
+        { k:'PENDLEUSDT', v:'+14.2%' }, { k:'INJUSDT', v:'+9.6%' }, { k:'SUIUSDT', v:'+6.1%' },
+        { k:'TAOUSDT', v:'+5.4%' }, { k:'AAVEUSDT', v:'+4.2%' }, { k:'ENAUSDT', v:'+2.9%' }
+      ],
+      wlRules: [
+        { dot:'#43C892', type:'WATCHLIST_CONDITION', cls:'b-rot', state:'ENABLED', params:'condition = ENTER · any symbol added to Default' },
+        { dot:'#43C892', type:'SYMBOL_CROSSES_EMA200', cls:'b-rot', state:'ENABLED', params:'direction = ABOVE · SUIUSDT' }
+      ],
+      agg: [
+        { k:'Median recovery', v:'68%', c:hi }, { k:'Above EMA200', v:'4 / 7', c:ink },
+        { k:'Median funding', v:'0.0021%', c:ink }, { k:'Median OI Δ 4h', v:'+0.41%', c:ink },
+        { k:'Incomplete structure', v:'1', c:am }, { k:'Stale rows', v:'1', c:am }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

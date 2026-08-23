@@ -30,6 +30,7 @@ coverage/
 .claude/
 altcoin-rotation-intelligence.html
 design/v0.1.1/deleveraging-monitor-v0-1-1.html
+design/v0.4/deleveraging-monitor-v0-4.html
 
 # Research reports are local by default. Keep only the compact Frozen V1
 # integrity artifacts needed to audit the pre-registered OOS result.

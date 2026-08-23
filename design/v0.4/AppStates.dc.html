@@ -1,0 +1,418 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    /* ═══ v0.4 tokens — lifted verbatim from src/index.css / design/v0.1.1.
+       --op is the operational blue already present in the badge system
+       (#74ADDA, b-monitor / b-reclaim / b-load). v0.4 promotes it to a named
+       token; it is not a new colour. ═══ */
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A; --ink-off:#454D58;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --op:#74ADDA; --op-2:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+
+    /* numerics */
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)} .dn{color:var(--down-hi)} .fl{color:var(--ink-2)}
+    /* null is not zero. Em-dash is the only null glyph in a numeric cell. */
+    .dash{font-family:var(--f-mono);color:#3A424D}
+
+    /* badges — v0.1.1 set, unchanged */
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader,.b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend,.b-strong,.b-rot{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim,.b-monitor,.b-load,.b-op{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing,.b-recovering,.b-crash,.b-warn,.b-broad{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected,.b-weak,.b-severe,.b-early{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce,.b-mild,.b-none,.b-empty{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken,.b-cap,.b-extreme,.b-err,.b-risk{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-fomo{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .b-plan{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+    /* v0.1.1 INACTIVE variant */
+    .b-inact{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — data-quality vocabulary. One treatment per condition,
+       used identically on every screen. ═══ */
+    .q{display:inline-block;font:500 8.5px/1.15 var(--f-mono);letter-spacing:.07em;padding:2px 4px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .q-fresh{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .q-stale{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .q-missing{color:#7C8593;border-color:#272E38;background:#0E1217}
+    .q-partial{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .q-future{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .q-unsup{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — market-structure states. Deliberately NOT the up/down ramp:
+       these are descriptive positioning labels, never buy/sell. ═══ */
+    .ms{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.05em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .ms-risk{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .ms-short{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .ms-chase{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .ms-failed{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .ms-neutral{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .ms-incomplete{color:#565E6A;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — opportunity classification. Operational blue = quality gates
+       satisfied. Green is reserved for measured positive return and never
+       marks a classification. ═══ */
+    .cls{display:inline-block;font:600 9px/1.15 var(--f-mono);letter-spacing:.09em;padding:3.5px 6px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .cls-act{color:#0A1620;background:#74ADDA;border-color:#74ADDA}
+    .cls-theo{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+
+    /* chrome */
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:13px 14px 5px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .p{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .hatch{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(138,148,162,.045) 7px 8px)}
+
+    /* ═══ v0.4 — section band. The device that keeps CURRENT MARKET and
+       EVENT RECOVERY from ever reading as one surface. ═══ */
+    .sec{height:30px;flex-shrink:0;display:flex;align-items:center;gap:11px;padding:0 14px;background:#0C1015;border-top:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2)}
+    .sec-k{font:600 10.5px/1 var(--f-sans);letter-spacing:.19em;text-transform:uppercase;color:var(--ink-hi)}
+    .sec-d{font:400 9.5px/1 var(--f-sans);color:var(--ink-3)}
+    .sec-bar{width:3px;height:14px;display:block;flex-shrink:0}
+
+    /* controls */
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .f.qon{color:var(--ink-hi);background:#1B2530;border-color:#3C4C5E}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .tab{font:500 10.5px/1 var(--f-mono);letter-spacing:.06em;padding:6px 10px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px}
+    .tab:hover{color:var(--ink-hi);border-color:#34404E}
+    .tab.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .kbd{font:400 9px/1 var(--f-mono);color:var(--ink-2);border:1px solid var(--rule-2);padding:2px 4px;background:#141920;border-radius:1px}
+    .sel-ctl{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid var(--rule-2);background:#0D1116;cursor:pointer;border-radius:1px}
+    .sel-ctl:hover{border-color:#34404E}
+    input.q-in{background:#0D1116;border:1px solid var(--rule-2);color:var(--ink-hi);font:400 11px/1 var(--f-mono);padding:0 8px;height:26px;width:150px;border-radius:1px;outline:none}
+    input.q-in::placeholder{color:var(--ink-3)}
+
+    /* language selector — v0.1.1, unchanged */
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+
+    /* dense table */
+    table.rt{table-layout:fixed;border-collapse:collapse;width:100%}
+    table.rt th{position:sticky;top:0;z-index:2;background:#10141A;font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:0 7px;height:28px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap;cursor:pointer;user-select:none}
+    table.rt th:hover{color:var(--ink-hi);background:#151B22}
+    table.rt th.l{text-align:left}
+    table.rt th.act{color:var(--accent)}
+    table.rt td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 7px;height:26px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+    table.rt td.l{text-align:left}
+    table.rt tr{cursor:pointer}
+    table.rt tbody tr:hover td{background:#11161C}
+    table.rt tr.sel td{background:#141C25;border-bottom-color:#22303C}
+    table.rt tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+    /* a fenced column group: used where a value must not read as part of the
+       ranking it sits beside */
+    table.rt th.fence,table.rt td.fence{border-left:1px solid var(--rule-2)}
+    /* a cell holding prose rather than a value: wraps and sets its own height.
+       Value cells never wrap — column alignment is load-bearing in a scanner. */
+    table.rt td.wrap{white-space:normal;line-height:1.45;padding-top:7px;padding-bottom:7px;height:auto;text-overflow:clip}
+    table.rt tr.tall td{height:auto;vertical-align:top;padding-top:7px;padding-bottom:7px}
+
+    /* metric rows */
+    .mg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+
+    /* inactive vocabulary — static by definition. No pulse outside INITIALIZING. */
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .inact-hd{font:500 10.5px/1 var(--f-mono);letter-spacing:.09em;color:var(--ink-2)}
+    .note{font:400 10px/1.5 var(--f-sans);color:var(--ink-3)}
+    .sk{background:#161B22;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite}
+    .sk2{background:#12171D;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite;animation-delay:.35s}
+    @keyframes ari-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+    @media (prefers-reduced-motion: reduce){.sk,.sk2{animation:none;opacity:.7}}
+
+    /* zh-TW type metric — v0.1.1 rule, unchanged */
+    [data-locale='zh-TW'] .lbl,[data-locale='zh-TW'] .pt,[data-locale='zh-TW'] .grp,[data-locale='zh-TW'] .sec-k{text-transform:none;letter-spacing:0}
+    [data-locale='zh-TW'] .lbl{font-size:9.5px}
+    [data-locale='zh-TW'] .inact,[data-locale='zh-TW'] .note{line-height:1.75}
+    [data-locale='zh-TW'] table.rt th{text-transform:none;letter-spacing:.02em;font-size:9.5px}
+  </style>
+</helmet>
+
+<div style="width:1440px;height:1252px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <div style="height:64px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 24px;gap:14px">
+    <div>
+      <div style="font:600 13px/1 var(--f-sans);letter-spacing:.16em;color:var(--ink-hi)">APPLICATION STATES — v0.4</div>
+      <div class="note" style="margin-top:5px">Nine states, evaluated top to bottom, first match wins. The v0.1.1 rule
+        still governs: <span class="n" style="color:var(--ink-2)">modelReady === false</span> is never, on its own, a
+        reason to show loading, and no page may sit in an indefinite skeleton.</div>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="max-width:280px">
+      <div class="lbl" style="color:var(--accent)">Motion is the tell</div>
+      <div class="note" style="margin-top:5px">Only INITIALIZING animates. Every other state is fully static —
+        labels rendered, absent values em-dashed.</div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;padding:16px 24px 24px;display:flex;flex-direction:column;gap:16px;min-height:0">
+
+    <div class="p" style="flex-shrink:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">01</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">The state table</span>
+        <span class="note">Read top to bottom. A page resolves exactly one row.</span>
+      </div>
+      <div style="padding:8px 0">
+        <div style="height:26px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--rule)">
+          <span class="lbl" style="width:152px">State</span>
+          <span class="lbl" style="width:246px">Trigger</span>
+          <span class="lbl" style="width:78px;text-align:center">Skeleton</span>
+          <span class="lbl" style="width:78px;text-align:center">Motion</span>
+          <span class="lbl" style="width:322px">Renders</span>
+          <span class="lbl" style="flex-grow:1">Never</span>
+        </div>
+        <sc-for list="{{states}}" as="s" hint-placeholder-count="9">
+          <div style="height:40px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #10141A">
+            <span style="width:152px"><span class="b {{s.cls}}">{{s.k}}</span></span>
+            <span class="n" style="width:246px;font-size:9.5px;color:var(--ink-2);padding-right:12px">{{s.trigger}}</span>
+            <span class="n" style="width:78px;text-align:center;font-size:10px;color:{{s.skC}}">{{s.sk}}</span>
+            <span class="n" style="width:78px;text-align:center;font-size:10px;color:{{s.moC}}">{{s.mo}}</span>
+            <span style="width:322px;font:400 10px/1.4 var(--f-sans);color:var(--ink-2);padding-right:14px">{{s.renders}}</span>
+            <span style="flex-grow:1;font:400 10px/1.4 var(--f-sans);color:var(--ink-3)">{{s.never}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="flex-grow:1;display:flex;gap:16px;min-height:0">
+
+      <!-- specimens -->
+      <div class="p" style="flex:1 1 0;min-width:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">02</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Specimens</span>
+        <span class="note">The same Overview panel under four states, at the same geometry. Compare the motion column above against these.</span>
+      </div>
+        <div style="flex-grow:1;padding:14px;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:14px;min-height:0">
+
+          <!-- INITIALIZING -->
+          <div style="border:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column;min-width:0">
+            <div class="ph"><span class="pt">Initializing</span><span class="b b-load">BUILDING</span></div>
+            <div style="padding:11px 12px">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                <div class="sk" style="width:132px;height:15px"></div>
+                <div style="flex-grow:1"></div>
+                <span class="n" style="font-size:10px;color:var(--ink-2)">412 / 523</span>
+              </div>
+              <svg width="100%" height="5" viewBox="0 0 300 5" preserveAspectRatio="none" style="display:block">
+                <rect x="0" y="0" width="300" height="5" fill="#101419"></rect>
+                <rect x="0" y="0" width="236" height="5" fill="#254662"></rect>
+              </svg>
+              <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+                <sc-for list="{{skRows}}" as="r" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;gap:10px;height:16px">
+                    <div class="sk2" style="width:{{r.a}}px;height:9px"></div>
+                    <div style="flex-grow:1"></div>
+                    <div class="sk" style="width:{{r.b}}px;height:9px"></div>
+                  </div>
+                </sc-for>
+              </div>
+              <div class="note" style="margin-top:11px">Determinate and bounded. A count and a progress bar, so the
+                user can see it ending. The only state that may pulse.</div>
+            </div>
+          </div>
+
+          <!-- NO_ACTIVE_EVENT -->
+          <div style="border:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column;min-width:0">
+            <div class="ph"><span class="pt">No Active Event</span><span class="b b-monitor">MONITORING</span></div>
+            <div style="padding:11px 12px">
+              <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px">
+                <span class="inact-hd">Recovery is undefined, not zero</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <sc-for list="{{dashRows}}" as="r" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;height:16px">
+                    <span style="flex-grow:1;font:400 10px/1 var(--f-sans);color:var(--ink-3)">{{r.k}}</span>
+                    <span class="dash" style="font-size:12px">—</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div class="note" style="margin-top:11px">Every label present, every absent value an em-dash. Nothing
+                animates. Indefinite by design and honest about it.</div>
+            </div>
+          </div>
+
+          <!-- PARTIAL / STALE -->
+          <div style="border:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column;min-width:0">
+            <div class="ph"><span class="pt">Partial · Stale</span><span class="q q-stale">STALE 52s</span></div>
+            <div style="padding:0">
+              <div style="height:24px;display:flex;align-items:center;gap:9px;padding:0 12px;background:#1A1508;border-bottom:1px solid #4C3E1D">
+                <span class="n" style="font:600 9px/1 var(--f-mono);letter-spacing:.09em;color:#D2AB4E">FROZEN SNAPSHOT · 52s OLD</span>
+                <div style="flex-grow:1"></div>
+                <span class="n" style="font-size:9px;color:#D2AB4E">reconnect in 8s</span>
+              </div>
+              <div style="padding:11px 12px;opacity:.62">
+                <sc-for list="{{staleRows}}" as="r" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;height:19px">
+                    <span style="flex-grow:1;font:400 10px/1 var(--f-sans);color:var(--ink-2)">{{r.k}}</span>
+                    <span class="n" style="font-size:10.5px;color:var(--ink)">{{r.v}}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="padding:0 12px 11px">
+                <div class="note">The last complete snapshot stays on screen, dimmed and labelled with its real age.
+                  Sorting and filtering stay live on the frozen data; writes are disabled. Never blanked.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ERROR -->
+          <div style="border:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column;min-width:0">
+            <div class="ph"><span class="pt">Error</span><span class="b b-err">EVENT UNKNOWN</span></div>
+            <div style="padding:11px 12px">
+              <div class="inact-hd" style="margin-bottom:9px">Market data unavailable</div>
+              <div style="display:flex;gap:14px">
+                <div style="flex:1 1 0">
+                  <div class="lbl" style="margin-bottom:6px">What happened</div>
+                  <div class="note">Kline request failed for the last two cycles.</div>
+                </div>
+                <div style="flex:1 1 0">
+                  <div class="lbl" style="margin-bottom:6px">Still works</div>
+                  <div class="note">Event archive · Operations · frozen snapshot.</div>
+                </div>
+              </div>
+              <div style="margin-top:11px;padding:9px 10px;border:1px solid #4C2724;background:#1D0E0D">
+                <div class="note" style="color:var(--ink-2);line-height:1.55">Event reads
+                  <span class="n" style="color:#DB6660">UNKNOWN</span>, never
+                  <span class="n" style="color:#565E6A">NONE</span>. A feed failure is not evidence about market
+                  stress. One concise cause line, no stack trace.</div>
+              </div>
+              <button type="button" class="btn" style="margin-top:11px">Retry now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- per-page resolution -->
+      <div class="p" style="width:494px;flex-shrink:0;min-height:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">03</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Per-page resolution</span>
+        <span class="note">Which states each page can reach, and what it shows in the terminal one.</span>
+      </div>
+        <div style="flex-grow:1;overflow:hidden">
+          <table class="rt">
+            <thead><tr>
+              <th class="l" style="width:140px">Page</th>
+              <th class="l" style="width:126px">Terminal state</th>
+              <th class="l" style="width:220px">What it renders there</th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{perPage}}" as="p" hint-placeholder-count="12">
+                <tr class="tall">
+                  <td class="l" style="color:var(--ink-hi);font-size:10px">{{p.k}}</td>
+                  <td class="l"><span class="b {{p.cls}}">{{p.st}}</span></td>
+                  <td class="l wrap" style="font-size:9.5px;color:var(--ink-3)">{{p.d}}</td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</x-dc>
+<script data-dc-script data-props='{}'>
+
+class Component extends DCLogic {
+  renderVals() {
+    const am='#D2AB4E', up='#43C892', g2='#848D9B', g3='#565E6A', dn='#DB6660', op='#74ADDA'
+    return {
+      states: [
+        { k:'INITIALIZING', cls:'b-load', trigger:'ready === false, or building === true', sk:'yes', skC:op, mo:'pulse', moC:op,
+          renders:'Chrome, columns and filters immediately. Only cells are skeletons, with a determinate count.',
+          never:'An indefinite spinner. A skeleton with no bound.' },
+        { k:'HEALTHY', cls:'b-rot', trigger:'ready, not building, no error', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'The umbrella condition under which the four content states below resolve.',
+          never:'Used on its own as a page state.' },
+        { k:'NO_ACTIVE_EVENT', cls:'b-monitor', trigger:'healthy and event === null', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'CURRENT MARKET in full. EVENT RECOVERY states the detection rule and the current value.',
+          never:'A skeleton. Recovery rendered as 0. The word LOADING.' },
+        { k:'ACTIVE_EVENT', cls:'b-broad', trigger:'healthy and event !== null', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'CURRENT MARKET unchanged, then EVENT RECOVERY appended below it in the same order.',
+          never:'A re-ordered page. CURRENT MARKET moved or removed.' },
+        { k:'PARTIAL_DATA', cls:'b-warn', trigger:'computed < requested, or a venue is degraded', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'Everything that computed, plus the coverage count and the excluded reasons.',
+          never:'Silent ranking against a partial universe.' },
+        { k:'STALE', cls:'b-warn', trigger:'snapshot or quote older than its budget', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'The last complete snapshot, dimmed, with its real age and a reconnect countdown.',
+          never:'A blank table. A stale value re-marked fresh.' },
+        { k:'EMPTY', cls:'b-empty', trigger:'a filter or list resolves to zero rows', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'The constraint that emptied the set, and the single relaxation that refills it, with its count.',
+          never:'A bare "no results". An explainer about the feature.' },
+        { k:'ERROR', cls:'b-err', trigger:'lastError !== null', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'Cause, feed status, what still works, and the frozen snapshot below at 40%.',
+          never:'EVENT NONE. A stack trace. A void where the page was.' },
+        { k:'UNSUPPORTED', cls:'b-inact', trigger:'the venue or instrument has no such capability', sk:'no', skC:g3, mo:'none', moC:g3,
+          renders:'An explicit ledger row naming the venue, the capability and the reason.',
+          never:'A hidden row. A blank row. An error badge.' }
+      ],
+      skRows: [{ a: 96, b: 52 }, { a: 118, b: 44 }, { a: 84, b: 60 }, { a: 104, b: 48 }],
+      dashRows: [
+        { k: 'Median recovery' }, { k: 'Above EMA200' }, { k: 'New highs' }, { k: 'Median alpha' }
+      ],
+      staleRows: [
+        { k: 'Bybit bid', v: '0.184310' }, { k: 'Bybit ask', v: '0.184340' },
+        { k: 'Quote age', v: '52.4s' }, { k: 'Rows affected', v: '39' }
+      ],
+      perPage: [
+        { k:'Overview', st:'NO_ACTIVE_EVENT', cls:'b-monitor', d:'Current market in full; event section states the rule.' },
+        { k:'Market Structure', st:'PARTIAL_DATA', cls:'b-warn', d:'INCOMPLETE state for symbols missing a critical input.' },
+        { k:'Rotation', st:'NO_ACTIVE_EVENT', cls:'b-monitor', d:'Filter bar and all 17 headers stay, rendered inert. No fake rows.' },
+        { k:'Market Map', st:'NO_ACTIVE_EVENT', cls:'b-monitor', d:'Axes, grid and quadrant definitions render; recovery mode has no points.' },
+        { k:'Basis', st:'UNSUPPORTED', cls:'b-inact', d:'Unsupported ledger names venue, capability and reason.' },
+        { k:'Funding', st:'PARTIAL_DATA', cls:'b-warn', d:'Missing venue cells are em-dashes; the differential still computes on the rest.' },
+        { k:'Arbitrage', st:'EMPTY', cls:'b-empty', d:'Zero actionable rows names the blocking gate and its count.' },
+        { k:'Opportunity Detail', st:'PARTIAL_DATA', cls:'b-warn', d:'Tiers past available depth render INSUFFICIENT, not zero slippage.' },
+        { k:'Watchlist', st:'EMPTY', cls:'b-empty', d:'Seeds from the current event leaders, or from 6h returns with no event.' },
+        { k:'Alerts', st:'EMPTY', cls:'b-empty', d:'Rule list empty offers the seven backend types, nothing else.' },
+        { k:'Venue Health', st:'STALE', cls:'b-warn', d:'Per-venue card keeps its anatomy; the state word and age change.' },
+        { k:'Operations', st:'HEALTHY', cls:'b-rot', d:'Counters are process-local and read zero after a restart, correctly.' },
+        { k:'Symbol Detail', st:'PARTIAL_DATA', cls:'b-warn', d:'A section with no backing data is omitted and named in the header strip.' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,326 @@
+{
+  "specId": "design-v0.4",
+  "specHash": "d4a2b2b857e69bc92981132fa6d776f642b85e127c7ec5dbbd44f9e68469dd00",
+  "frozenAt": "2026-08-24T00:00:00.000Z",
+  "status": "FROZEN",
+  "title": "Binance Deleveraging Monitor — v0.4 full terminal",
+  "scope": "UI/UX only. No backend model, research, event-detector, venue, scanner or Frozen V1 change.",
+  "supersedes": null,
+  "extends": "design-v0.1.1",
+  "artifact": "https://claude.ai/code/artifact/f9ef2930-57a5-48a4-ac6d-1840eb8a42e3",
+  "viewports": {
+    "primary": 1440,
+    "secondary": 1280,
+    "contentWidth": {
+      "1280": 1104,
+      "1440": 1264
+    }
+  },
+  "canvas": {
+    "file": "canvas.json",
+    "sha256": "884c1bcdc394a9566c8766961b33d42b63b666e29063b2c1f79d9628dfe14bc6"
+  },
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "title": "Global Shell — v0.4",
+      "page": "shell",
+      "sha256": "5b0521e5b2ca22aa18cb9c6c828f30474867a77d477cd23df4eefc2abccbcc5b",
+      "bytes": 29783
+    },
+    {
+      "file": "AppStates.dc.html",
+      "title": "Application States",
+      "page": "shell",
+      "sha256": "36676d2636b60cb4b960e31144d68d624c49eb5c122b3907aec541349bebe924",
+      "bytes": 28149
+    },
+    {
+      "file": "DataQuality.dc.html",
+      "title": "Data Quality",
+      "page": "shell",
+      "sha256": "5d4772fb3824b81c3f5f8fbbb59aa4d46f7d9a746eac91a82a5e1618383b1188",
+      "bytes": 27408
+    },
+    {
+      "file": "Density.dc.html",
+      "title": "Density — 1440 / 1280",
+      "page": "shell",
+      "sha256": "3535d1067b3d6f18990dc8f0a26755a0b1c7990af61143b2931ea435f3b5b59a",
+      "bytes": 31497
+    },
+    {
+      "file": "Overview.dc.html",
+      "title": "Overview — NO_ACTIVE_EVENT",
+      "page": "market",
+      "sha256": "976245340bbb3f623f8ad8b75bbe76311b2f39b33f0e65f8de4161a146107b28",
+      "bytes": 47176
+    },
+    {
+      "file": "OverviewEvent.dc.html",
+      "title": "Overview — ACTIVE_EVENT",
+      "page": "market",
+      "sha256": "5530f8279cdef86e54870fc4427c7d2021ea708db3cdb08ffbdc798b1780265a",
+      "bytes": 53297
+    },
+    {
+      "file": "MarketStructure.dc.html",
+      "title": "Market Structure",
+      "page": "market",
+      "sha256": "9472891dc45aecc83824b847dff1a5819c9377ba4286fba9862097b71f9175ac",
+      "bytes": 34348
+    },
+    {
+      "file": "StructureDetail.dc.html",
+      "title": "Market Structure — Evidence",
+      "page": "market",
+      "sha256": "8b42270543c514e2632fcc4b757191aa1938399984cdb8ec1767244ea750c224",
+      "bytes": 41736
+    },
+    {
+      "file": "Rotation.dc.html",
+      "title": "Rotation",
+      "page": "market",
+      "sha256": "7813881cf25a315a9f183a26682ccd74e5cb83112677beb82fed70fceb6111c6",
+      "bytes": 38974
+    },
+    {
+      "file": "MarketMap.dc.html",
+      "title": "Market Map — both modes",
+      "page": "market",
+      "sha256": "eb09783e9fe9e6dc0631c6101f89f90511b6d200018945ddd2e6c951dca22024",
+      "bytes": 38237
+    },
+    {
+      "file": "Basis.dc.html",
+      "title": "Basis",
+      "page": "rv",
+      "sha256": "2f2744f83e3aae94bf21201f16143cc912b32e1c34f81c217aa129b705b7903d",
+      "bytes": 33124
+    },
+    {
+      "file": "Funding.dc.html",
+      "title": "Funding",
+      "page": "rv",
+      "sha256": "3d628d1e562972b83b578dcefce240f6b3f89af28f5c3265872e8a1e044a1abd",
+      "bytes": 34556
+    },
+    {
+      "file": "Arbitrage.dc.html",
+      "title": "Arbitrage — theoretical / actionable",
+      "page": "rv",
+      "sha256": "366c90687f50173449e7ce26dcb5ca69299dba6888157723be32a37bf44a960d",
+      "bytes": 35748
+    },
+    {
+      "file": "OpportunityDetail.dc.html",
+      "title": "Opportunity Detail — depth & slippage",
+      "page": "rv",
+      "sha256": "49b0c07bb38af130dcd5396f04848ebb0b702432d70a85cc28856eb96ce7a751",
+      "bytes": 38515
+    },
+    {
+      "file": "SymbolDetail.dc.html",
+      "title": "Symbol Detail — unified",
+      "page": "workspace",
+      "sha256": "fc745136234bffffde8e41ff77bd77de37fa30dc79b1ce563a4d63a1ee91d075",
+      "bytes": 52834
+    },
+    {
+      "file": "Watchlist.dc.html",
+      "title": "Watchlist",
+      "page": "workspace",
+      "sha256": "b89a3d80b123a579b504c3289a66f35f2f6f07836fab97dc01141807a9737883",
+      "bytes": 31233
+    },
+    {
+      "file": "Alerts.dc.html",
+      "title": "Alerts",
+      "page": "workspace",
+      "sha256": "ce5e2bb3099498eff44ed118919872b52d52fba69743429a432a747e4b226998",
+      "bytes": 34022
+    },
+    {
+      "file": "VenueHealth.dc.html",
+      "title": "Venue Health",
+      "page": "workspace",
+      "sha256": "9d9bf570c96838a4b9179f1ca52c10d0f9cd205d33192a13dc92579caf294f24",
+      "bytes": 35310
+    },
+    {
+      "file": "Operations.dc.html",
+      "title": "Operations",
+      "page": "workspace",
+      "sha256": "383f39ab1263f92a44a0a54ac0f2e8952d7b8fa1f39597e3812c6bc61f0bac7d",
+      "bytes": 29102
+    },
+    {
+      "file": "OverviewZh.dc.html",
+      "title": "總覽 — 目前沒有活躍的去槓桿事件",
+      "page": "zh",
+      "sha256": "99b7331d48f789378f624c347523af3eba272c54a022230f7649ca00af9f39dd",
+      "bytes": 47384
+    },
+    {
+      "file": "ArbitrageZh.dc.html",
+      "title": "套利機會 — 理論 / 可執行條件成立",
+      "page": "zh",
+      "sha256": "a4ca9a856b17f1364cd1c1a9c0d9f76f13f71ec11e53ad530ed613d1ce8d6938",
+      "bytes": 35959
+    },
+    {
+      "file": "Locale.dc.html",
+      "title": "Locale Contract — en / zh-TW",
+      "page": "zh",
+      "sha256": "13a0feb3226bb93ca2cbe1421b587cdcae73a82849122bf229630bbc8739dd41",
+      "bytes": 25297
+    }
+  ],
+  "navigation": {
+    "groups": [
+      {
+        "id": "MARKET",
+        "items": [
+          "Overview",
+          "Market Structure",
+          "Rotation",
+          "Market Map"
+        ]
+      },
+      {
+        "id": "RELATIVE_VALUE",
+        "items": [
+          "Basis",
+          "Funding",
+          "Arbitrage"
+        ]
+      },
+      {
+        "id": "WORKSPACE",
+        "items": [
+          "Watchlist",
+          "Alerts"
+        ]
+      },
+      {
+        "id": "SYSTEM",
+        "items": [
+          "Venue Health",
+          "Operations"
+        ]
+      }
+    ],
+    "contextual": [
+      "Symbol Detail",
+      "Opportunity Detail"
+    ],
+    "rule": "Symbol Detail and Opportunity Detail are never nav items. Esc returns to the caller with scroll position and selection intact."
+  },
+  "geometry": {
+    "topBar": 40,
+    "navRail": 176,
+    "statusBar": 24,
+    "headerBand": 108,
+    "monitorStrip": 62,
+    "sectionBand": 30,
+    "sectionRail": 3,
+    "panelHeader": 28,
+    "tableHeaderRow": 28,
+    "tableBodyRow": 26,
+    "filterBarSingle": 46,
+    "filterBarDouble": 70
+  },
+  "states": [
+    "INITIALIZING",
+    "HEALTHY",
+    "NO_ACTIVE_EVENT",
+    "ACTIVE_EVENT",
+    "PARTIAL_DATA",
+    "STALE",
+    "EMPTY",
+    "ERROR",
+    "UNSUPPORTED"
+  ],
+  "dataQuality": {
+    "conditions": [
+      "FRESH",
+      "STALE",
+      "MISSING",
+      "PARTIAL_COVERAGE",
+      "FUTURE_TIMESTAMP",
+      "UNSUPPORTED"
+    ],
+    "nullForms": [
+      "—",
+      "UNKNOWN",
+      "UNAVAILABLE",
+      "UNSUPPORTED",
+      "not published"
+    ],
+    "rule": "null is unavailable, 0 is a measured zero. An unknown fee renders UNKNOWN and leaves net edge as an em-dash; it is never 0.",
+    "confidenceVocabulary": "Data Completeness",
+    "forbiddenVocabulary": [
+      "Signal Confidence"
+    ]
+  },
+  "marketStructure": {
+    "states": [
+      "RISK_REBUILD",
+      "SHORT_COVERING",
+      "LEVERAGED_CHASE",
+      "FAILED_RECOVERY",
+      "NEUTRAL",
+      "INCOMPLETE"
+    ],
+    "rule": "Descriptive positioning states. No composite score, no ranking by state, and the state ramp never borrows the up/down colours."
+  },
+  "classification": {
+    "values": [
+      "THEORETICAL",
+      "ACTIONABLE"
+    ],
+    "actionableColour": "#74ADDA",
+    "rule": "ACTIONABLE means execution-quality inputs are satisfied. It is never green, because green would read as profit. FUNDING and BASIS rows are THEORETICAL by construction."
+  },
+  "locales": {
+    "default": "en",
+    "supported": [
+      "en",
+      "zh-TW"
+    ],
+    "contract": "Display text only. Backend enums, ticker symbols, venue names, interval codes, risk-flag identifiers, reason codes and threshold identifiers cross the boundary unchanged.",
+    "proof": "OverviewZh.dc.html and ArbitrageZh.dc.html are produced from their English artboards by string substitution alone; geometry is therefore identical by construction."
+  },
+  "preservedFromV011": [
+    "design tokens in src/index.css",
+    "shell geometry: 40px top bar, 176px nav rail, 24px status bar",
+    "overview bands: 108px header, 62px strip",
+    "badge system and .b-* classes",
+    "EMA20 #9B7BE0, EMA200 #E4EAF2",
+    "EN | 繁中 selector, position and keyboard contract",
+    "CJK type metric for zh-TW",
+    "the NO_ACTIVE_EVENT-is-not-loading state contract"
+  ],
+  "addedByV04": [
+    "four nav groups: MARKET / RELATIVE VALUE / WORKSPACE / SYSTEM",
+    "Venues cell in the top bar and venue strip in the nav rail",
+    ".sec section band plus its 3px region rail",
+    ".q-* data-quality chips",
+    ".ms-* market-structure state badges",
+    ".cls-* opportunity classification badges",
+    "--op operational blue, named from the existing badge blue #74ADDA",
+    "table.rt td.wrap and tr.tall for prose cells",
+    "table.rt th.fence / td.fence for a fenced column group"
+  ],
+  "prohibited": [
+    "server/config/model.ts threshold changes",
+    "server/domain/eventDetector.ts changes",
+    "any change under server/research/",
+    "research/specs/frozen-v1.json or the Frozen V1 integrity artifacts",
+    "any change to design/v0.1.1/ or handoff/DESIGN_FREEZE_v0.1.1.md",
+    "trade execution, order placement, private-account or credential paths",
+    "a composite market-structure score",
+    "rendering null as 0"
+  ],
+  "handoff": "handoff/UI_V0.4_IMPLEMENTATION.md"
+}

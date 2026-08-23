@@ -1,0 +1,368 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    /* ═══ v0.4 tokens — lifted verbatim from src/index.css / design/v0.1.1.
+       --op is the operational blue already present in the badge system
+       (#74ADDA, b-monitor / b-reclaim / b-load). v0.4 promotes it to a named
+       token; it is not a new colour. ═══ */
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A; --ink-off:#454D58;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --op:#74ADDA; --op-2:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+
+    /* numerics */
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)} .dn{color:var(--down-hi)} .fl{color:var(--ink-2)}
+    /* null is not zero. Em-dash is the only null glyph in a numeric cell. */
+    .dash{font-family:var(--f-mono);color:#3A424D}
+
+    /* badges — v0.1.1 set, unchanged */
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader,.b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend,.b-strong,.b-rot{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim,.b-monitor,.b-load,.b-op{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing,.b-recovering,.b-crash,.b-warn,.b-broad{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected,.b-weak,.b-severe,.b-early{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce,.b-mild,.b-none,.b-empty{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken,.b-cap,.b-extreme,.b-err,.b-risk{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-fomo{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .b-plan{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+    /* v0.1.1 INACTIVE variant */
+    .b-inact{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — data-quality vocabulary. One treatment per condition,
+       used identically on every screen. ═══ */
+    .q{display:inline-block;font:500 8.5px/1.15 var(--f-mono);letter-spacing:.07em;padding:2px 4px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .q-fresh{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .q-stale{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .q-missing{color:#7C8593;border-color:#272E38;background:#0E1217}
+    .q-partial{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .q-future{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .q-unsup{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — market-structure states. Deliberately NOT the up/down ramp:
+       these are descriptive positioning labels, never buy/sell. ═══ */
+    .ms{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.05em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .ms-risk{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .ms-short{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .ms-chase{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .ms-failed{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .ms-neutral{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .ms-incomplete{color:#565E6A;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — opportunity classification. Operational blue = quality gates
+       satisfied. Green is reserved for measured positive return and never
+       marks a classification. ═══ */
+    .cls{display:inline-block;font:600 9px/1.15 var(--f-mono);letter-spacing:.09em;padding:3.5px 6px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .cls-act{color:#0A1620;background:#74ADDA;border-color:#74ADDA}
+    .cls-theo{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+
+    /* chrome */
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:13px 14px 5px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .p{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .hatch{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(138,148,162,.045) 7px 8px)}
+
+    /* ═══ v0.4 — section band. The device that keeps CURRENT MARKET and
+       EVENT RECOVERY from ever reading as one surface. ═══ */
+    .sec{height:30px;flex-shrink:0;display:flex;align-items:center;gap:11px;padding:0 14px;background:#0C1015;border-top:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2)}
+    .sec-k{font:600 10.5px/1 var(--f-sans);letter-spacing:.19em;text-transform:uppercase;color:var(--ink-hi)}
+    .sec-d{font:400 9.5px/1 var(--f-sans);color:var(--ink-3)}
+    .sec-bar{width:3px;height:14px;display:block;flex-shrink:0}
+
+    /* controls */
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .f.qon{color:var(--ink-hi);background:#1B2530;border-color:#3C4C5E}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .tab{font:500 10.5px/1 var(--f-mono);letter-spacing:.06em;padding:6px 10px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px}
+    .tab:hover{color:var(--ink-hi);border-color:#34404E}
+    .tab.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .kbd{font:400 9px/1 var(--f-mono);color:var(--ink-2);border:1px solid var(--rule-2);padding:2px 4px;background:#141920;border-radius:1px}
+    .sel-ctl{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid var(--rule-2);background:#0D1116;cursor:pointer;border-radius:1px}
+    .sel-ctl:hover{border-color:#34404E}
+    input.q-in{background:#0D1116;border:1px solid var(--rule-2);color:var(--ink-hi);font:400 11px/1 var(--f-mono);padding:0 8px;height:26px;width:150px;border-radius:1px;outline:none}
+    input.q-in::placeholder{color:var(--ink-3)}
+
+    /* language selector — v0.1.1, unchanged */
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+
+    /* dense table */
+    table.rt{table-layout:fixed;border-collapse:collapse;width:100%}
+    table.rt th{position:sticky;top:0;z-index:2;background:#10141A;font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:0 7px;height:28px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap;cursor:pointer;user-select:none}
+    table.rt th:hover{color:var(--ink-hi);background:#151B22}
+    table.rt th.l{text-align:left}
+    table.rt th.act{color:var(--accent)}
+    table.rt td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 7px;height:26px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+    table.rt td.l{text-align:left}
+    table.rt tr{cursor:pointer}
+    table.rt tbody tr:hover td{background:#11161C}
+    table.rt tr.sel td{background:#141C25;border-bottom-color:#22303C}
+    table.rt tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+    /* a fenced column group: used where a value must not read as part of the
+       ranking it sits beside */
+    table.rt th.fence,table.rt td.fence{border-left:1px solid var(--rule-2)}
+    /* a cell holding prose rather than a value: wraps and sets its own height.
+       Value cells never wrap — column alignment is load-bearing in a scanner. */
+    table.rt td.wrap{white-space:normal;line-height:1.45;padding-top:7px;padding-bottom:7px;height:auto;text-overflow:clip}
+    table.rt tr.tall td{height:auto;vertical-align:top;padding-top:7px;padding-bottom:7px}
+
+    /* metric rows */
+    .mg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+
+    /* inactive vocabulary — static by definition. No pulse outside INITIALIZING. */
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .inact-hd{font:500 10.5px/1 var(--f-mono);letter-spacing:.09em;color:var(--ink-2)}
+    .note{font:400 10px/1.5 var(--f-sans);color:var(--ink-3)}
+    .sk{background:#161B22;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite}
+    .sk2{background:#12171D;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite;animation-delay:.35s}
+    @keyframes ari-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+    @media (prefers-reduced-motion: reduce){.sk,.sk2{animation:none;opacity:.7}}
+
+    /* zh-TW type metric — v0.1.1 rule, unchanged */
+    [data-locale='zh-TW'] .lbl,[data-locale='zh-TW'] .pt,[data-locale='zh-TW'] .grp,[data-locale='zh-TW'] .sec-k{text-transform:none;letter-spacing:0}
+    [data-locale='zh-TW'] .lbl{font-size:9.5px}
+    [data-locale='zh-TW'] .inact,[data-locale='zh-TW'] .note{line-height:1.75}
+    [data-locale='zh-TW'] table.rt th{text-transform:none;letter-spacing:.02em;font-size:9.5px}
+  </style>
+</helmet>
+
+<div style="width:1440px;height:1300px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <div style="height:64px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 24px;gap:14px">
+    <div>
+      <div style="font:600 13px/1 var(--f-sans);letter-spacing:.16em;color:var(--ink-hi)">DATA QUALITY — v0.4</div>
+      <div class="note" style="margin-top:5px">One treatment per condition, used identically on every screen. The
+        load-bearing rule: <span class="n" style="color:var(--ink-2)">0</span> is a measured zero and
+        <span class="n" style="color:var(--ink-2)">null</span> is unavailable, and they never render the same way.</div>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;gap:6px">
+      <span class="q q-fresh">FRESH</span><span class="q q-stale">STALE</span><span class="q q-missing">MISSING</span>
+      <span class="q q-partial">PARTIAL</span><span class="q q-future">FUTURE TS</span><span class="q q-unsup">UNSUPPORTED</span>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;padding:16px 24px 24px;display:flex;flex-direction:column;gap:16px;min-height:0">
+
+    <!-- ══ 01 · VOCABULARY ══ -->
+    <div class="p" style="flex-shrink:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">01</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Quality vocabulary</span>
+        <span class="note">Six conditions. Each has one chip, one meaning, one budget, and one consequence. Nothing else may be invented at implementation time.</span>
+      </div>
+      <div style="padding:8px 0">
+        <div style="height:26px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--rule)">
+          <span class="lbl" style="width:112px">Chip</span>
+          <span class="lbl" style="width:190px">Backend condition</span>
+          <span class="lbl" style="width:300px">Means</span>
+          <span class="lbl" style="width:150px">Budget</span>
+          <span class="lbl" style="flex-grow:1">Consequence</span>
+        </div>
+        <sc-for list="{{vocab}}" as="v" hint-placeholder-count="6">
+          <div style="height:38px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #10141A">
+            <span style="width:112px"><span class="q {{v.cls}}">{{v.k}}</span></span>
+            <span class="n" style="width:190px;font-size:10px;color:var(--ink-hi)">{{v.enum}}</span>
+            <span style="width:300px;font:400 10px/1.4 var(--f-sans);color:var(--ink-2);padding-right:14px">{{v.means}}</span>
+            <span class="n" style="width:150px;font-size:10px;color:var(--ink-2)">{{v.budget}}</span>
+            <span style="flex-grow:1;font:400 10px/1.4 var(--f-sans);color:var(--ink-3)">{{v.consequence}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- ══ 02 · NULL VS ZERO ══ -->
+    <div style="flex-shrink:0;display:flex;gap:16px">
+      <div class="p" style="flex:1 1 0;min-width:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">02</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Null is not zero</span>
+        <span class="note">The same cell, rendered from a measured zero and from an absent value. A reader must be able to tell them apart without a tooltip.</span>
+      </div>
+        <div style="padding:10px 0">
+          <div style="height:24px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--rule)">
+            <span class="lbl" style="width:190px">Field</span>
+            <span class="lbl" style="width:130px;text-align:right">value = 0</span>
+            <span class="lbl" style="width:130px;text-align:right">value = null</span>
+            <span class="lbl" style="flex-grow:1;padding-left:18px">Why it matters</span>
+          </div>
+          <sc-for list="{{nullZero}}" as="n" hint-placeholder-count="7">
+            <div style="height:32px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #10141A">
+              <span class="n" style="width:190px;font-size:10px;color:var(--ink-hi)">{{n.k}}</span>
+              <span class="n" style="width:130px;text-align:right;font-size:11.5px;color:var(--ink)">{{n.zero}}</span>
+              <span class="n" style="width:130px;text-align:right;font-size:11.5px;color:{{n.nullC}}">{{n.nul}}</span>
+              <span style="flex-grow:1;padding-left:18px;font:400 10px/1.4 var(--f-sans);color:var(--ink-3)">{{n.why}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div class="p" style="width:452px;flex-shrink:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">03</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Null by context</span>
+        <span class="note">One value, four renderings. The right one depends on what the reader is asking.</span>
+      </div>
+        <div style="padding:10px 0">
+          <sc-for list="{{nullForms}}" as="f" hint-placeholder-count="5">
+            <div style="padding:9px 14px;border-bottom:1px solid #10141A">
+              <div style="display:flex;align-items:baseline;gap:12px">
+                <span style="width:104px;flex-shrink:0">{{f.spec}}</span>
+                <span class="n" style="font-size:10px;color:var(--ink-hi)">{{f.k}}</span>
+              </div>
+              <div class="note" style="margin-top:5px;padding-left:116px">{{f.d}}</div>
+            </div>
+          </sc-for>
+          <div style="padding:11px 14px">
+            <div style="padding:9px 10px;border:1px solid #4C2724;background:#1D0E0D">
+              <div class="n" style="font-size:9.5px;letter-spacing:.07em;color:#D2665F">NEVER</div>
+              <div class="note" style="margin-top:5px;color:var(--ink-2);line-height:1.55">A null fee as
+                <span class="n" style="color:#DB6660">0.0000%</span>. A null hour as
+                <span class="n" style="color:#DB6660">0h</span> or <span class="n" style="color:#DB6660">-1</span>.
+                A null liquidation window as <span class="n" style="color:#DB6660">$0</span>. An uncovered period
+                back-filled with a fabricated zero.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 04 · SPECIMENS ══ -->
+    <div class="p" style="flex-grow:1;min-height:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">04</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">In place</span>
+        <span class="note">The same table row under each condition. Chrome, columns and row height never move; only the values and the chip change.</span>
+      </div>
+      <div style="flex-grow:1;overflow:hidden">
+        <table class="rt">
+          <thead><tr>
+            <th class="l" style="width:150px">Condition</th>
+            <th class="l" style="width:104px">Symbol</th>
+            <th style="width:86px">Price</th>
+            <th style="width:80px">OI Δ</th>
+            <th style="width:88px">Funding</th>
+            <th style="width:92px">Short Liq</th>
+            <th class="l fence" style="width:132px">State</th>
+            <th style="width:104px">Completeness</th>
+            <th class="l" style="width:92px">Quality</th>
+            <th class="l" style="width:274px">What the reader learns</th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{specimens}}" as="s" hint-placeholder-count="6">
+              <tr class="tall {{s.rowCls}}">
+                <td class="l" style="color:{{s.kc}};font-size:10px">{{s.k}}</td>
+                <td class="l" style="color:var(--ink-hi)">{{s.sym}}</td>
+                <td style="color:{{s.c1}}">{{s.px}}</td>
+                <td style="color:{{s.c2}}">{{s.oi}}</td>
+                <td style="color:{{s.c3}}">{{s.fd}}</td>
+                <td style="color:{{s.c4}}">{{s.sl}}</td>
+                <td class="l fence"><span class="ms {{s.msCls}}">{{s.ms}}</span></td>
+                <td style="color:{{s.compC}}">{{s.comp}}</td>
+                <td class="l"><span class="q {{s.qc}}">{{s.q}}</span></td>
+                <td class="l wrap" style="font-size:9.5px;color:var(--ink-3)">{{s.learn}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <div style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:20px;padding:0 14px;border-top:1px solid var(--rule-2);background:var(--panel-2)">
+        <span class="note" style="max-width:640px">The hatch fill marks a row whose values are present but cannot
+          be acted on — UNSUPPORTED, THEORETICAL, or insufficient liquidity. It never marks a row that is merely
+          stale: staleness has its own chip and its own age.</span>
+        <div style="flex-grow:1"></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="lbl">Confidence vocabulary</span>
+          <span class="n" style="font-size:10px;color:var(--ink-2)">Data Completeness</span>
+          <span class="n" style="font-size:10px;color:#565E6A;text-decoration:line-through">Signal Confidence</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</x-dc>
+<script data-dc-script data-props='{}'>
+
+class Component extends DCLogic {
+  renderVals() {
+    const ink='#CDD5DF', hi='#F1F4F8', am='#D2AB4E', dim='#3A424D', g2='#848D9B', g3='#565E6A', dn='#DB6660'
+    return {
+      vocab: [
+        { k:'FRESH', cls:'q-fresh', enum:'FRESH', means:'Present and inside its freshness budget.', budget:'per field, below', consequence:'Eligible for every downstream classification.' },
+        { k:'STALE', cls:'q-stale', enum:'STALE', means:'Present, but older than the budget. Kept on screen with its real age.', budget:'10s top of book · 120s REST', consequence:'Row persists, dimmed and chipped. Cannot be ACTIONABLE.' },
+        { k:'MISSING', cls:'q-missing', enum:'MISSING', means:'The field was never received. Distinct from a received zero.', budget:'—', consequence:'Renders as an em-dash. Blocks any figure derived from it.' },
+        { k:'PARTIAL', cls:'q-partial', enum:'PARTIAL_COVERAGE', means:'Some of the window or universe is covered; the rest is not.', budget:'liquidation coverage FULL / PARTIAL / NONE', consequence:'Full-window metrics are null. Observed-window metrics keep their real value.' },
+        { k:'FUTURE TS', cls:'q-future', enum:'FUTURE_TIMESTAMP', means:'The timestamp leads local clock beyond tolerance. Never clamped into FRESH.', budget:'5s tolerated lead', consequence:'Blocks executable-input and actionable classification outright.' },
+        { k:'UNSUPPORTED', cls:'q-unsup', enum:'UNSUPPORTED', means:'The venue does not offer this capability. Not an incident and not a failure.', budget:'—', consequence:'Row is stated in the unsupported ledger, never drawn blank.' }
+      ],
+      nullZero: [
+        { k:'funding rate', zero:'0.0000%', nul:'—', nullC:dim, why:'A venue can genuinely publish a zero funding rate. Absent funding is a different fact.' },
+        { k:'open interest', zero:'0', nul:'—', nullC:dim, why:'Zero OI is a real, readable market state. A missing OI snapshot is not.' },
+        { k:'taker fee', zero:'0.0000%', nul:'UNKNOWN', nullC:g3, why:'A zero-fee tier exists. An unconfigured fee must never be priced as free.' },
+        { k:'short liquidation notional', zero:'$0', nul:'—', nullC:dim, why:'A fully covered window with no liquidation is a real zero. An uncovered window is not.' },
+        { k:'T80 hours', zero:'0.0h', nul:'—', nullC:dim, why:'Zero hours means reached on the first bar. Never reached is null, never 0 and never -1.' },
+        { k:'net edge', zero:'0.0000%', nul:'—', nullC:dim, why:'A measured break-even. Undefined when either fee is unknown.' },
+        { k:'index price', zero:'0', nul:'—', nullC:dim, why:'Bybit publishes no index for some instruments. That is absence, not a zero index.' }
+      ],
+      nullForms: [
+        { spec:'<span class="dash" style="font-size:15px">—</span>', k:'em-dash · #3A424D', d:'Numeric cells in a dense table. Aligns with tabular numerals and does not compete with real values.' },
+        { spec:'<span class="n" style="font-size:11px;color:#565E6A">UNKNOWN</span>', k:'UNKNOWN', d:'A value that could exist and would change a decision — an unconfigured fee, an unpublished funding interval.' },
+        { spec:'<span class="n" style="font-size:11px;color:#565E6A">UNAVAILABLE</span>', k:'UNAVAILABLE', d:'A value the backend tried to obtain and could not. Paired with the reason wherever there is room.' },
+        { spec:'<span class="q q-unsup">UNSUPPORTED</span>', k:'UNSUPPORTED', d:'The venue or instrument cannot provide it at all. A capability statement, not an error.' },
+        { spec:'<span class="n" style="font-size:11px;color:#565E6A">not published</span>', k:'not published', d:'The backend deliberately withholds it in this state — the three breadth conditions while no event is open.' }
+      ],
+      specimens: [
+        { k:'FRESH', kc:'#3EB88C', rowCls:'', sym:'INJUSDT', px:'+3.86%', c1:'#43C892', oi:'+2.94%', c2:'#43C892', fd:'0.0038%', c3:ink, sl:'$0.86M', c4:ink, ms:'RISK_REBUILD', msCls:'ms-risk', comp:'96%', compC:hi, q:'FRESH', qc:'q-fresh', learn:'Everything present and inside budget.' },
+        { k:'STALE', kc:am, rowCls:'', sym:'TAOUSDT', px:'+4.77%', c1:'#43C892', oi:'-6.02%', c2:dn, fd:'0.0011%', c3:ink, sl:'$2.06M', c4:ink, ms:'SHORT_COVERING', msCls:'ms-short', comp:'91%', compC:hi, q:'STALE 52s', qc:'q-stale', learn:'Last values kept, with their real age. Not re-marked fresh.' },
+        { k:'MISSING field', kc:g2, rowCls:'', sym:'PNUTUSDT', px:'+1.09%', c1:'#43C892', oi:'+0.88%', c2:ink, fd:'—', c3:dim, sl:'$0.09M', c4:ink, ms:'NEUTRAL', msCls:'ms-neutral', comp:'88%', compC:hi, q:'MISSING', qc:'q-missing', learn:'One field absent; the row still classifies on the rest.' },
+        { k:'PARTIAL_COVERAGE', kc:'#DC8A55', rowCls:'', sym:'ARBUSDT', px:'+3.04%', c1:'#43C892', oi:'-4.41%', c2:dn, fd:'0.0016%', c3:ink, sl:'$1.11M', c4:g2, ms:'SHORT_COVERING', msCls:'ms-short', comp:'78%', compC:ink, q:'PARTIAL', qc:'q-partial', learn:'Liquidation window only partly covered; observed value kept, full-window value null.' },
+        { k:'FUTURE_TIMESTAMP', kc:'#D2665F', rowCls:'', sym:'APTUSDT', px:'-0.04%', c1:ink, oi:'+1.12%', c2:ink, fd:'0.0009%', c3:ink, sl:'$0.02M', c4:ink, ms:'NEUTRAL', msCls:'ms-neutral', comp:'96%', compC:hi, q:'FUTURE TS', qc:'q-future', learn:'Clock lead beyond tolerance. Values shown, executable use blocked.' },
+        { k:'UNSUPPORTED', kc:g3, rowCls:'hatch', sym:'HYPE dated', px:'—', c1:dim, oi:'—', c2:dim, fd:'—', c3:dim, sl:'—', c4:dim, ms:'INCOMPLETE', msCls:'ms-incomplete', comp:'—', compC:dim, q:'UNSUPPORTED', qc:'q-unsup', learn:'Venue lists no dated future. The row exists to say so.' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>
