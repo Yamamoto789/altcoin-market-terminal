@@ -22,6 +22,7 @@ export interface BinanceTicker {
 export interface MarketCandle extends Candle {
   closeTime: number
   quoteVolume: number
+  tradeCount?: number
 }
 
 export type RawKline = [

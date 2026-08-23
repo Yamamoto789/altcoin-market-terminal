@@ -9,7 +9,8 @@ Public Binance USD-M Futures REST data
                   ↓
          Binance adapter/client
                   ↓
-       MarketDataCache (15m candles,
+       MarketDataCache + SQLite storage
+       (15m candles, instruments,
         tickers, universe, failures)
                   ↓
        Domain analysis and anchors
@@ -38,6 +39,10 @@ The contracts in `handoff/types.ts` define the data shapes consumed by Overview,
 ### Snapshot service
 
 `server/services/snapshotService.ts` coordinates the model cadence. A completed rebuild replaces the previous state atomically. Partial symbol failures remain coverage metadata rather than blanking the terminal.
+
+### Durable storage
+
+`server/storage/` provides checksum-validated SQLite migrations and repositories for instruments, candles, snapshots, diagnostics, events, watchlists, market structure, venue health, and opportunities. WAL-backed persistence supports restart continuity and history, while current API reads continue to use the atomic in-memory snapshot. See [STORAGE.md](STORAGE.md).
 
 ### Binance adapter
 

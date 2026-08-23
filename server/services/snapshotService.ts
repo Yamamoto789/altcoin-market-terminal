@@ -6,6 +6,7 @@ import { analyzeRecoveryUniverse, NoActiveEventError } from '../domain/analysis.
 import { buildEvent, buildMarketMap, buildOverview } from '../domain/aggregates.ts'
 import { median } from '../domain/statistics.ts'
 import { MarketDataCache } from './marketDataCache.ts'
+import type { StorageRepositories } from '../storage/types.ts'
 
 export interface CurrentModelSnapshot {
   event: MarketEvent
@@ -42,8 +43,13 @@ export class SnapshotService {
   private noEventCandidate: { at: number; medianDrawdownPct: number } | null = null
   private modelTimer: NodeJS.Timeout | null = null
   private tickerTimer: NodeJS.Timeout | null = null
+  private storageLastError: string | null = null
 
-  constructor(private readonly cache: MarketDataCache, private readonly config: RecoveryModelConfig) {}
+  constructor(
+    private readonly cache: MarketDataCache,
+    private readonly config: RecoveryModelConfig,
+    private readonly storage: StorageRepositories | null = null,
+  ) {}
 
   async start(): Promise<void> {
     try {
@@ -102,6 +108,7 @@ export class SnapshotService {
         },
       }
       this.current = next
+      this.persistSnapshot(next)
       this.lastError = null
       this.noEventCandidate = null
       console.log('[snapshot]', JSON.stringify({
@@ -124,6 +131,47 @@ export class SnapshotService {
     }
   }
 
+  private persistSnapshot(snapshot: CurrentModelSnapshot): void {
+    if (!this.storage) return
+    try {
+      const existing = this.storage.events.get(snapshot.event.id)
+      const anchors = Object.fromEntries(snapshot.assets.map((asset) => [asset.symbol, asset.crash]))
+      this.storage.events.upsert({
+        id: snapshot.event.id, eventOnsetAt: snapshot.event.eventOnsetAt,
+        eventDetectedAt: snapshot.event.eventDetectedAt, stressPeakAt: snapshot.event.stressPeakAt,
+        status: snapshot.event.status, coverage: snapshot.coverage,
+        stressDiagnostics: {
+          detection: snapshot.diagnostics.eventStartDiagnostic,
+          peak: snapshot.diagnostics.stressPeakDiagnostic,
+        },
+        anchors, payload: snapshot.event, createdAt: existing?.createdAt ?? snapshot.computedAt,
+        updatedAt: snapshot.computedAt, closedAt: snapshot.event.closedAt,
+      })
+      this.storage.stressDiagnostics.save({
+        barOpenAt: snapshot.diagnostics.eventStartDiagnostic.barOpenAt,
+        barCloseAt: snapshot.diagnostics.eventStartDiagnostic.barCloseAt,
+        knownAt: snapshot.diagnostics.eventStartDiagnostic.knownAt,
+        coveragePct: snapshot.diagnostics.eventStartDiagnostic.coveragePct,
+        conditionsMet: snapshot.diagnostics.eventStartDiagnostic.conditionsMet,
+        stressActive: snapshot.diagnostics.eventStartDiagnostic.stressActive,
+        payload: snapshot.diagnostics.eventStartDiagnostic,
+        createdAt: snapshot.computedAt,
+      })
+      this.storage.marketSnapshots.save({
+        id: `MARKET:${snapshot.computedAt}`, computedAt: snapshot.computedAt,
+        stale: false, coverage: snapshot.coverage,
+        payload: { event: snapshot.event, diagnostics: snapshot.diagnostics }, createdAt: Date.now(),
+      })
+      this.storage.eventSnapshots.save(snapshot.event.id, 'OVERVIEW', snapshot.computedAt, snapshot.overview, snapshot.coverage)
+      this.storage.eventSnapshots.save(snapshot.event.id, 'ROTATION', snapshot.computedAt, snapshot.assets, snapshot.coverage)
+      this.storage.eventSnapshots.save(snapshot.event.id, 'MARKET_MAP', snapshot.computedAt, snapshot.marketMap, snapshot.coverage)
+      this.storageLastError = null
+    } catch (error) {
+      this.storageLastError = error instanceof Error ? error.message : String(error)
+      console.error(`[storage] snapshot persistence failed: ${this.storageLastError}`)
+    }
+  }
+
   isInitialized(): boolean { return this.initialized }
   getActiveEvent(): MarketEvent | null { return this.current?.event.status === 'ACTIVE' ? this.current.event : null }
   getSnapshot(): CurrentModelSnapshot {
@@ -142,6 +190,10 @@ export class SnapshotService {
       diagnostics: this.current?.diagnostics ?? null,
       universe: { discovered: cache.ranking.length, loaded: cache.candles.size, failed: cache.failures.size, requests: cache.requestCount },
       noEventCandidate: this.noEventCandidate,
+      storage: {
+        enabled: this.storage !== null,
+        lastError: this.storageLastError ?? cache.storageLastError,
+      },
     }
   }
 }

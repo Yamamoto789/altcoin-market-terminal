@@ -14,6 +14,7 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.
 - Presents Overview, Rotation, Symbol Detail, and Market Map views.
 - Supports historical event replay, point-in-time universe construction, event-equal factor validation, and frozen out-of-sample research.
+- Persists instruments, closed candles, events, snapshots, diagnostics, watchlists, and future market-structure/opportunity records in local SQLite.
 
 ## Screens / interface
 
@@ -29,7 +30,7 @@ The original interface references are retained as `*.dc.html`, `canvas.json`, an
 ```text
 Binance Futures
       ↓
-Market Data Cache
+Market Data Cache + SQLite History
       ↓
 Analysis Engine
       ↓
@@ -57,6 +58,7 @@ Frozen OOS
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the live/research boundary.
+SQLite configuration, migrations, and continuity semantics are documented in [docs/STORAGE.md](docs/STORAGE.md).
 
 ## Core concepts
 

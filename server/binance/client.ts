@@ -64,7 +64,7 @@ export class BinanceClient {
     const rows = await this.request<RawKline[]>('/fapi/v1/klines', params)
     return rows.map((row) => ({
       t: row[0], o: Number(row[1]), h: Number(row[2]), l: Number(row[3]), c: Number(row[4]),
-      v: Number(row[5]), closeTime: row[6], quoteVolume: Number(row[7]), takerBuyBase: Number(row[9]),
+      v: Number(row[5]), closeTime: row[6], quoteVolume: Number(row[7]), tradeCount: row[8], takerBuyBase: Number(row[9]),
     }))
   }
 }

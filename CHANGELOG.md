@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Backend completion
+
+### Added
+
+- Built-in SQLite durable storage with checksum-validated startup migrations,
+  WAL, normalized history tables, indexed timestamps/instruments, and repository
+  abstractions.
+- Restart persistence for watchlists, events, market snapshots, stress diagnostics,
+  candles, market-structure observations, venue health, and opportunity snapshots.
+- Deterministic storage migration, rollback, corruption, and restart tests in
+  ordinary `npm run verify`.
+
 ## v0.1.1 — No-event UX and bilingual UI
 
 Design frozen as `design-v0.1.1`. See

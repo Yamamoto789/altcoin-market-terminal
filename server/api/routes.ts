@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { RotationQuery, Sector, Snapshot } from '../../handoff/types.ts'
 import { buildMarketMap, filterRotation } from '../domain/aggregates.ts'
 import { ModelNotReadyError, type SnapshotService } from '../services/snapshotService.ts'
+import type { StorageRepositories } from '../storage/types.ts'
 
 const staleAfterMs = 20 * 60_000
 
@@ -15,7 +16,7 @@ function sendError(reply: FastifyReply, error: unknown) {
   return reply.code(500).send({ error: { code: 'INTERNAL_ERROR', message } })
 }
 
-export async function registerRoutes(app: FastifyInstance, service: SnapshotService) {
+export async function registerRoutes(app: FastifyInstance, service: SnapshotService, storage: StorageRepositories | null = null) {
   let watchlist: string[] = []
   app.get('/api/health', async () => service.status())
   app.get('/api/events/active', async (_request, reply) => {
@@ -63,11 +64,11 @@ export async function registerRoutes(app: FastifyInstance, service: SnapshotServ
       return wrap(buildMarketMap(snapshot.assets.filter((asset) => asset.sector === sector)), snapshot.computedAt, snapshot.coverage)
     } catch (error) { return sendError(reply, error) }
   })
-  app.get('/api/watchlist', async () => wrap(watchlist, Date.now()))
+  app.get('/api/watchlist', async () => wrap(storage?.watchlists.get() ?? watchlist, Date.now()))
   app.put<{ Body: { symbols?: string[] } | string[] }>('/api/watchlist', async (request, reply) => {
     const symbols = Array.isArray(request.body) ? request.body : request.body?.symbols
     if (!Array.isArray(symbols)) return reply.code(400).send({ error: { code: 'INVALID_BODY', message: 'Expected a symbol array.' } })
-    watchlist = [...new Set(symbols.map((symbol) => String(symbol).toUpperCase()))]
+    watchlist = storage?.watchlists.set(symbols.map(String)) ?? [...new Set(symbols.map((symbol) => String(symbol).toUpperCase()))]
     return reply.code(204).send()
   })
   app.get('/api/arbitrage/:kind', async (_request, reply) => reply.code(501).send({ error: { code: 'NOT_IMPLEMENTED', message: 'Arbitrage is outside the Recovery MVP.' } }))

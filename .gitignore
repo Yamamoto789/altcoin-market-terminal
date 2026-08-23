@@ -16,6 +16,14 @@ research/cache/
 coverage/
 .vite/
 
+# Durable backend state is local runtime data. Schema lives in migrations.
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+
 # Local editor/runtime state and redundant standalone design exports.
 # The .dc.html artboards are the tracked source; the seeded canvas is a 2.4M
 # build artifact reproducible with the design skill's seeder.

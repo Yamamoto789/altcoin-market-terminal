@@ -14,6 +14,7 @@
 - 比較相對 BTC、ETH 與維護中 sector taxonomy 的恢復強度。
 - 提供 Overview、Rotation、Symbol Detail 與 Market Map 介面。
 - 支援歷史事件重播、point-in-time universe、event-equal factor validation 與 frozen out-of-sample research。
+- 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、watchlists，以及後續 market-structure／opportunity records。
 
 ## 畫面與介面
 
@@ -29,7 +30,7 @@
 ```text
 Binance Futures
       ↓
-Market Data Cache
+Market Data Cache + SQLite History
       ↓
 Analysis Engine
       ↓
@@ -57,6 +58,7 @@ Frozen OOS
 ```
 
 Live terminal 與 research pipeline 的邊界請參閱 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+SQLite 設定、migrations 與 restart continuity 請參閱 [docs/STORAGE.md](docs/STORAGE.md)。
 
 ## 核心概念
 
