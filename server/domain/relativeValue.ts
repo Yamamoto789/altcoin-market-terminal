@@ -14,17 +14,20 @@ export type RelativeValueQualityIssue =
   | 'FUNDING_UNAVAILABLE'
   | 'FUNDING_INTERVAL_UNAVAILABLE'
   | 'FUNDING_WINDOW_MISMATCH'
+  | 'FUTURE_TIMESTAMP'
 
 export interface RelativeValueConfig {
   maxQuoteAgeMs: number
   maxQuoteSkewMs: number
   maxFundingTimeSkewMs: number
+  maxFutureTimestampMs: number
 }
 
 const DEFAULT_CONFIG: RelativeValueConfig = {
   maxQuoteAgeMs: 10_000,
   maxQuoteSkewMs: 5_000,
   maxFundingTimeSkewMs: 5 * 60_000,
+  maxFutureTimestampMs: 5_000,
 }
 
 export interface FairValueReference {
@@ -189,6 +192,8 @@ export function buildRelativeValueSnapshot(
       const quoteAgeA = a.topOfBook ? Math.max(0, computedAt - a.topOfBook.observedAt) : null
       const quoteAgeB = b.topOfBook ? Math.max(0, computedAt - b.topOfBook.observedAt) : null
       const quoteTimeSkewMs = a.topOfBook && b.topOfBook ? Math.abs(a.topOfBook.observedAt - b.topOfBook.observedAt) : null
+      const futureTimestamp = (a.topOfBook?.observedAt ?? 0) > computedAt + config.maxFutureTimestampMs
+        || (b.topOfBook?.observedAt ?? 0) > computedAt + config.maxFutureTimestampMs
       const mismatch = fundingWindowMismatch(a, b, config)
       const issues = new Set<RelativeValueQualityIssue>()
       if (!a.topOfBook || !b.topOfBook) issues.add('MISSING_TOP_OF_BOOK')
@@ -197,6 +202,7 @@ export function buildRelativeValueSnapshot(
         || (b.topOfBook?.bid ?? 0) > (b.topOfBook?.ask ?? Number.POSITIVE_INFINITY)) issues.add('CROSSED_BOOK')
       if ((quoteAgeA ?? Number.POSITIVE_INFINITY) > config.maxQuoteAgeMs || (quoteAgeB ?? Number.POSITIVE_INFINITY) > config.maxQuoteAgeMs) issues.add('STALE_QUOTE')
       if ((quoteTimeSkewMs ?? Number.POSITIVE_INFINITY) > config.maxQuoteSkewMs) issues.add('QUOTE_TIME_SKEW')
+      if (futureTimestamp) issues.add('FUTURE_TIMESTAMP')
       if (health.get(a.instrument.venue) !== 'CONNECTED' || health.get(b.instrument.venue) !== 'CONNECTED') issues.add('VENUE_NOT_CONNECTED')
       if (a.instrument.quote !== b.instrument.quote) issues.add('QUOTE_ASSET_MISMATCH')
       if (a.instrument.settle !== b.instrument.settle) issues.add('SETTLE_ASSET_MISMATCH')
@@ -207,7 +213,7 @@ export function buildRelativeValueSnapshot(
       const bestDirection = directions.every((item) => item.executableSpreadPct === null)
         ? null
         : [...directions].sort((x, y) => (y.executableSpreadPct ?? Number.NEGATIVE_INFINITY) - (x.executableSpreadPct ?? Number.NEGATIVE_INFINITY))[0]
-      const fatal = ['MISSING_TOP_OF_BOOK', 'INVALID_TOP_OF_BOOK', 'CROSSED_BOOK', 'STALE_QUOTE', 'QUOTE_TIME_SKEW', 'VENUE_NOT_CONNECTED']
+      const fatal = ['MISSING_TOP_OF_BOOK', 'INVALID_TOP_OF_BOOK', 'CROSSED_BOOK', 'STALE_QUOTE', 'QUOTE_TIME_SKEW', 'FUTURE_TIMESTAMP', 'VENUE_NOT_CONNECTED']
         .some((issue) => issues.has(issue as RelativeValueQualityIssue))
       const comparable = !issues.has('QUOTE_ASSET_MISMATCH') && !issues.has('SETTLE_ASSET_MISMATCH')
       const executableInputs = !fatal && comparable && bestDirection !== null && bestDirection.executableSpreadPct !== null

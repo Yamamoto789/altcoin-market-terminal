@@ -14,6 +14,7 @@ import { buildRelativeValueSnapshot } from '../domain/relativeValue.ts'
 import { parseOpportunityKind, type OpportunityService } from '../services/opportunityService.ts'
 import { VENUE_IDS, type ApiSnapshot, type Paginated } from './contracts.ts'
 import type { MarketType } from '../venues/types.ts'
+import { buildDataQualitySnapshot } from '../domain/dataQuality.ts'
 
 const staleAfterMs = 20 * 60_000
 const ALERT_RULE_TYPES = new Set<AlertRuleType>([
@@ -85,8 +86,34 @@ export async function registerRoutes(
     venues: venueFeeds?.snapshot().venues ?? [],
     opportunities: opportunities?.status() ?? null,
   })
+  const dataQuality = () => {
+    if (!venueFeeds || !opportunities) return null
+    const feeds = venueFeeds.snapshot()
+    return buildDataQualitySnapshot({
+      feeds,
+      capabilities: venueFeeds.capabilities(),
+      relative: buildRelativeValueSnapshot(feeds),
+      opportunities: opportunities.snapshot(),
+      liquidationCoverageFrom: service.getMarketStructureStatus()?.liquidationCoverageFrom ?? null,
+    })
+  }
   app.get('/api/health', async () => systemHealth())
   app.get('/api/system/health', async () => systemHealth())
+  app.get('/api/data-quality', async (_request, reply) => {
+    const snapshot = dataQuality()
+    if (!snapshot) return reply.code(503).send({ error: { code: 'DATA_QUALITY_UNAVAILABLE', message: 'Venue feeds or opportunity scanner are unavailable.' } })
+    return snapshot
+  })
+  app.get<{ Params: { venue: string } }>('/api/data-quality/:venue', async (request, reply) => {
+    const parsed = venueId(request.params.venue)
+    if (!parsed) return reply.code(400).send({ error: { code: 'INVALID_VENUE', message: `Expected one of ${VENUE_IDS.join(', ')}.` } })
+    const snapshot = dataQuality()
+    if (!snapshot) return reply.code(503).send({ error: { code: 'DATA_QUALITY_UNAVAILABLE', message: 'Venue feeds or opportunity scanner are unavailable.' } })
+    const venue = snapshot.venues.find((row) => row.venue === parsed)
+    if (!venue) return reply.code(404).send({ error: { code: 'VENUE_NOT_FOUND', message: 'Venue is not configured.' } })
+    const instruments = snapshot.instruments.filter((row) => row.venue === parsed)
+    return { computedAt: snapshot.computedAt, status: venue.state === 'CONNECTED' && instruments.every((row) => Object.values(row.fields).every((field) => field.state === 'FRESH')) ? 'GOOD' : 'DEGRADED', semantics: snapshot.semantics, venue, instruments }
+  })
   app.get('/api/venues', async (_request, reply) => {
     if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
     const snapshot = venueFeeds.snapshot()

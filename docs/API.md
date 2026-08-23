@@ -28,6 +28,7 @@ are JSON `null`; measured zero remains `0`. Errors consistently use:
 ## Cached route families
 
 - Health: `GET /api/health`, `GET /api/system/health`
+- Data quality: `GET /api/data-quality`, `GET /api/data-quality/:venue`
 - Venues: `GET /api/venues`, `/api/venues/status`, `/api/venues/feeds`,
   `/api/venues/:venue/health`
 - Instruments: `GET /api/instruments`,

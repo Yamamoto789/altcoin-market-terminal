@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 14 — Data Quality**
+**Milestone 15 — Rate Limit and Network Hardening**
 
 ## Completed
 
@@ -279,10 +279,26 @@ must not be rewritten; corrections are appended as new notes.
 - `npm run test:api`: PASS for health, venue, instruments, structure subresources,
   relative value, and opportunity contracts; existing v0.1.1 routes remain.
 
+### 2026-08-24 — Milestone 14: Data quality
+
+- Added consolidated cached `/api/data-quality` and per-venue quality snapshots
+  covering freshness, capabilities, request failures, last success, discovered and
+  tracked coverage, timestamp alignment, and opportunity input quality.
+- Added per-instrument `FRESH`, `STALE`, `MISSING`, and `FUTURE_TIMESTAMP` states for
+  top book, ticker, funding, OI, mark, index, and depth.
+- Enforced `null = unavailable` and `0 = measured zero`; deterministic tests retain
+  zero funding and zero OI as available while missing mark/depth remains null.
+- Future exchange timestamps beyond tolerance now block relative-value executable
+  inputs and propagate an explicit scanner risk flag instead of being clamped fresh.
+- Documented actual Binance liquidation live coverage and explicitly states that
+  multi-venue quote/REST history is not retained or fabricated.
+- `npm run test:data-quality`: PASS for staleness, future clocks, venue failures,
+  coverage, historical ranges, zero/null semantics, and empty-state behavior.
+
 ## In Progress
 
-- Consolidate first-class freshness, source capability, failure, coverage-range,
-  missing-versus-zero, and timestamp-alignment metadata across the cached APIs.
+- Add venue-aware concurrency/rate budgets, jittered retry/backoff, 429 handling,
+  and circuit-breaker degradation without request storms or API-triggered fetches.
 
 ## Blockers
 
@@ -333,9 +349,10 @@ must not be rewritten; corrections are appended as new notes.
 | Opportunity/depth deterministic tests and API | PASS | 2026-08-24 |
 | `npm run smoke:opportunities` | PASS | 2026-08-24 |
 | Completed API surface and validation | PASS | 2026-08-24 |
+| Consolidated data-quality and null/zero tests | PASS | 2026-08-24 |
 
 ## Next Action
 
-Create one consolidated data-quality snapshot and shared freshness/alignment
-semantics, preserving a strict distinction between measured zero and unavailable
-`null` throughout storage and API serialization.
+Harden the shared transport and collection loops with venue-specific concurrency,
+retry-after/jitter support, failure budgets, and circuit states while keeping all
+normal verification offline and deterministic.

@@ -16,6 +16,7 @@ export type OpportunityRiskFlag =
   | 'FUNDING_UNAVAILABLE'
   | 'EXIT_COST_NOT_MODELED'
   | 'REFERENCE_NOT_EXECUTABLE'
+  | 'FUTURE_TIMESTAMP'
 
 export interface VenueFeeConfig {
   takerFeePct: number | null
@@ -204,6 +205,7 @@ function crossOpportunity(
   if (netEdgePct !== null && netEdgePct <= config.minimumNetEdgePct) riskFlags.add('NON_POSITIVE_NET_EDGE')
   if (comparison.quality.issues.includes('QUOTE_ASSET_MISMATCH')) riskFlags.add('QUOTE_ASSET_MISMATCH')
   if (comparison.quality.issues.includes('SETTLE_ASSET_MISMATCH')) riskFlags.add('SETTLE_ASSET_MISMATCH')
+  if (comparison.quality.issues.includes('FUTURE_TIMESTAMP')) riskFlags.add('FUTURE_TIMESTAMP')
   if (comparison.funding.windowMismatch === true) riskFlags.add('FUNDING_WINDOW_MISMATCH')
   if (comparison.funding.rateA === null || comparison.funding.rateB === null) riskFlags.add('FUNDING_UNAVAILABLE')
   const classification = comparison.executableInputs && !depthStale && target?.sufficientLiquidity === true

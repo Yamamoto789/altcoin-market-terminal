@@ -125,6 +125,10 @@ theoretical. No module contains order placement or private account operations. S
 [STREAMING.md](STREAMING.md), [RELATIVE_VALUE.md](RELATIVE_VALUE.md), and
 [ARBITRAGE.md](ARBITRAGE.md).
 
+`dataQuality.ts` consolidates per-field freshness, missing/zero semantics, source
+capabilities, request failures, time alignment, and historical coverage without
+mutating the underlying snapshots. See [DATA_QUALITY.md](DATA_QUALITY.md).
+
 ## Research pipeline
 
 ```text
