@@ -11,6 +11,7 @@ const SymbolDetailPage = lazy(() => import('@/pages/SymbolDetailPage'))
 const MarketMapPage = lazy(() => import('@/pages/MarketMapPage'))
 const ArbitragePage = lazy(() => import('@/pages/ArbitragePage'))
 const WatchlistPage = lazy(() => import('@/pages/WatchlistPage'))
+const MarketStructurePage = lazy(() => import('@/pages/MarketStructurePage'))
 const ReservedPage = lazy(() => import('@/pages/ReservedPage'))
 
 function RouteFallback() {
@@ -28,7 +29,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/overview" replace />} />
         <Route path="/overview" element={<OverviewPage />} />
-        <Route path="/market-structure" element={<ReservedPage module="market-structure" />} />
+        <Route path="/market-structure" element={<MarketStructurePage />} />
         <Route path="/rotation" element={<RotationPage />} />
         <Route path="/symbol/:symbol" element={<SymbolDetailPage />} />
         <Route path="/map" element={<MarketMapPage />} />

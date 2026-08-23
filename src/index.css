@@ -236,6 +236,15 @@
     border-color: #2a323c;
     background: #0d1116;
   }
+  .ms-risk, .q-fresh { color:#74adda; border-color:#254662; background:#0a1620; }
+  .ms-short { color:#a98be8; border-color:#3b2e5c; background:#120e1d; }
+  .ms-chase, .q-stale { color:#d2ab4e; border-color:#4c3e1d; background:#1a1508; }
+  .ms-failed, .q-partial { color:#dc8a55; border-color:#563520; background:#1e130b; }
+  .ms-neutral { color:#939dab; border-color:#2a323c; background:#11151a; }
+  .ms-incomplete, .q-missing, .q-unsup { color:#565e6a; border-color:#20262e; background:#0d1116; }
+  .q-future { color:#d2665f; border-color:#4c2724; background:#1d0e0d; }
+  .cls-act { color:#0a1620; background:#74adda; border-color:#74adda; }
+  .cls-theo { color:#8a94a2; border-color:#2f3946; background:#0f1318; }
 
   /* v0.1.1 locale selector and static inactive vocabulary. */
   .lang {

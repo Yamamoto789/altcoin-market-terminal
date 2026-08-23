@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F3 — Market Structure**
+**F4 — Event History + Rotation + Market Map integration**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -28,8 +28,8 @@ are appended rather than rewriting prior results.
 |---|---|---|
 | F1 | Data contracts / routing / shared polling | COMPLETE |
 | F2 | Always-On Overview | COMPLETE |
-| F3 | Market Structure | IN PROGRESS |
-| F4 | Event History + Rotation + Market Map integration | PENDING |
+| F3 | Market Structure | COMPLETE |
+| F4 | Event History + Rotation + Market Map integration | IN PROGRESS |
 | F5 | Basis / Relative Value | PENDING |
 | F6 | Funding Comparison | PENDING |
 | F7 | Arbitrage Scanner + opportunity detail + depth/slippage | PENDING |
@@ -81,6 +81,18 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, market-state contract, frontend-state
   contract, and production build — PASS.
 - Diff audit: frontend page and ledger only; protected paths untouched.
+
+### 2026-08-24 — F3: Market Structure
+
+- Added the cached Market Structure page with backend state distribution, URL-driven
+  search/state/selection, the 13-column explanatory table, and a non-modal evidence panel.
+- Rendered backend reason codes, OI/funding/liquidation/taker fields, liquidation
+  coverage, stale/missing fields, and Data Completeness with its required meaning.
+- Added frozen-design market-structure, opportunity, and quality badge treatments;
+  no state score, rank input, or up/down colour semantics were introduced.
+- Targeted verification: typecheck, lint, deterministic market-structure state/API
+  tests, and production build — PASS.
+- Diff audit: no backend, research, handoff, or frozen design file changed.
 
 ## Blockers
 

@@ -46,7 +46,7 @@ export interface StructureResult {
   reasonCodes: string[]
   dataQuality: { completeness: number; confidence: string; criticalInputsComplete: boolean; stale: boolean; missingFields: string[]; staleFields: string[]; liquidationCoverage: 'FULL' | 'PARTIAL' | 'NONE'; confidenceMeaning: 'DATA_COMPLETENESS_ONLY' }
 }
-export interface StructureMarket { computedAt: number; thresholds: Record<string, number>; coverage: Record<string, unknown>; counts: Partial<Record<MarketStructureState, number>>; symbols: StructureResult[] }
+export interface StructureMarket { computedAt: number | null; thresholds: Record<string, number>; coverage: { requested: number; computed: number; complete: number; incomplete: number; averageCompleteness: number }; stateCounts: Partial<Record<MarketStructureState, number>>; confidenceMeaning: 'DATA_COMPLETENESS_ONLY'; rows: StructureResult[] }
 export interface StructureDetail { symbol: string; state: StructureResult | null; openInterest: unknown[]; fundingHistory: unknown[]; currentFunding: unknown; liquidations: { raw: unknown[] }; takerFlow: unknown }
 
 export interface RelativeDirection { buyVenue: VenueId; sellVenue: VenueId; buyAsk: number | null; sellBid: number | null; rawSpread: number | null; executableSpreadPct: number | null }
