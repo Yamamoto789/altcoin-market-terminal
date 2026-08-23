@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { StorageDatabase } from '../database.ts'
 import type {
-  Candle15mRecord, InstrumentRecord, InstrumentUpsert, MarketStructureObservation,
+  AlertEvent, AlertRule, Candle15mRecord, InstrumentRecord, InstrumentUpsert, MarketStructureObservation,
   OpportunitySnapshot, StorageRepositories, StoredEvent, VenueHealthObservation,
 } from '../types.ts'
 
@@ -368,6 +368,90 @@ export class OpportunityRepository {
   }
 }
 
+function alertRuleFromRow(row: Record<string, unknown>): AlertRule {
+  return {
+    id: String(row.id), type: String(row.type) as AlertRule['type'], enabled: Boolean(row.enabled),
+    symbol: row.symbol === null ? null : String(row.symbol), venue: row.venue === null ? null : String(row.venue) as AlertRule['venue'],
+    parameters: decode(String(row.parameters_json)) as Record<string, unknown>,
+    createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
+  }
+}
+
+function alertEventFromRow(row: Record<string, unknown>): AlertEvent {
+  return {
+    id: String(row.id), ruleId: row.rule_id === null ? null : String(row.rule_id), type: String(row.type) as AlertEvent['type'],
+    symbol: row.symbol === null ? null : String(row.symbol), venue: row.venue === null ? null : String(row.venue) as AlertEvent['venue'],
+    status: String(row.status) as AlertEvent['status'], payload: decode(String(row.payload_json)) as Record<string, unknown>,
+    createdAt: Number(row.created_at), triggeredAt: Number(row.triggered_at),
+    acknowledgedAt: row.acknowledged_at === null ? null : Number(row.acknowledged_at),
+  }
+}
+
+export class AlertRepository {
+  constructor(private readonly database: DatabaseSync) {}
+
+  createRule(rule: AlertRule): AlertRule {
+    this.database.prepare(`
+      INSERT INTO alert_rules (id, type, enabled, symbol, venue, parameters_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(rule.id, rule.type, rule.enabled ? 1 : 0, rule.symbol, rule.venue, encode(rule.parameters),
+      timestamp(rule.createdAt, 'createdAt'), timestamp(rule.updatedAt, 'updatedAt'))
+    return this.getRule(rule.id)!
+  }
+
+  updateRule(id: string, patch: Partial<Pick<AlertRule, 'type' | 'enabled' | 'symbol' | 'venue' | 'parameters'>>, updatedAt: number): AlertRule | null {
+    const existing = this.getRule(id)
+    if (!existing) return null
+    const next = { ...existing, ...patch, id, updatedAt }
+    this.database.prepare(`
+      UPDATE alert_rules SET type = ?, enabled = ?, symbol = ?, venue = ?, parameters_json = ?, updated_at = ? WHERE id = ?
+    `).run(next.type, next.enabled ? 1 : 0, next.symbol, next.venue, encode(next.parameters), timestamp(updatedAt, 'updatedAt'), id)
+    return this.getRule(id)
+  }
+
+  deleteRule(id: string): boolean {
+    return Number(this.database.prepare('DELETE FROM alert_rules WHERE id = ?').run(id).changes) > 0
+  }
+
+  getRule(id: string): AlertRule | null {
+    const row = this.database.prepare('SELECT * FROM alert_rules WHERE id = ?').get(id) as Record<string, unknown> | undefined
+    return row ? alertRuleFromRow(row) : null
+  }
+
+  listRules(enabledOnly = false): AlertRule[] {
+    const rows = (enabledOnly
+      ? this.database.prepare('SELECT * FROM alert_rules WHERE enabled = 1 ORDER BY created_at, id').all()
+      : this.database.prepare('SELECT * FROM alert_rules ORDER BY created_at, id').all()) as Record<string, unknown>[]
+    return rows.map(alertRuleFromRow)
+  }
+
+  recordEvent(event: AlertEvent): boolean {
+    const result = this.database.prepare(`
+      INSERT INTO alert_events (id, rule_id, type, symbol, venue, status, payload_json, created_at, triggered_at, acknowledged_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO NOTHING
+    `).run(event.id, event.ruleId, event.type, event.symbol, event.venue, event.status, encode(event.payload),
+      timestamp(event.createdAt, 'createdAt'), timestamp(event.triggeredAt, 'triggeredAt'), event.acknowledgedAt)
+    return Number(result.changes) > 0
+  }
+
+  listEvents(input: { limit?: number; status?: AlertEvent['status'] } = {}): AlertEvent[] {
+    const limit = Math.max(0, input.limit ?? 100)
+    const rows = (input.status
+      ? this.database.prepare('SELECT * FROM alert_events WHERE status = ? ORDER BY triggered_at DESC LIMIT ?').all(input.status, limit)
+      : this.database.prepare('SELECT * FROM alert_events ORDER BY triggered_at DESC LIMIT ?').all(limit)) as Record<string, unknown>[]
+    return rows.map(alertEventFromRow)
+  }
+
+  acknowledge(eventId: string, acknowledgedAt: number): AlertEvent | null {
+    this.database.prepare(`
+      UPDATE alert_events SET status = 'ACKNOWLEDGED', acknowledged_at = ? WHERE id = ?
+    `).run(timestamp(acknowledgedAt, 'acknowledgedAt'), eventId)
+    const row = this.database.prepare('SELECT * FROM alert_events WHERE id = ?').get(eventId) as Record<string, unknown> | undefined
+    return row ? alertEventFromRow(row) : null
+  }
+}
+
 export function createStorageRepositories(storage: StorageDatabase): StorageRepositories {
   const database = storage.connection()
   return {
@@ -377,6 +461,6 @@ export function createStorageRepositories(storage: StorageDatabase): StorageRepo
     eventSnapshots: new EventSnapshotRepository(database), eventSymbols: new EventSymbolRepository(storage),
     watchlists: new WatchlistRepository(storage),
     marketStructure: new MarketStructureRepository(database), venueHealth: new VenueHealthRepository(database),
-    opportunities: new OpportunityRepository(database),
+    opportunities: new OpportunityRepository(database), alerts: new AlertRepository(database),
   }
 }

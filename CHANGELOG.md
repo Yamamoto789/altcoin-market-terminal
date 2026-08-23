@@ -18,6 +18,8 @@
 - Restart-safe event archive and latest overview, rotation, map, and symbol-detail
   reads, including `GET /api/events/:id` and a read-only GET rotation endpoint beside
   the existing backward-compatible POST contract.
+- Durable alert-rule and alert-event core with CRUD, acknowledgement, idempotent
+  crossing evaluation, watchlist entry/exit triggers, and preserved audit events.
 
 ## v0.1.1 — No-event UX and bilingual UI
 

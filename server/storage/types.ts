@@ -91,6 +91,39 @@ export interface OpportunitySnapshot {
   quality: unknown
 }
 
+export type AlertRuleType =
+  | 'MARKET_STRESS_EVENT_DETECTED'
+  | 'SYMBOL_CROSSES_EMA200'
+  | 'SYMBOL_RECOVERY_THRESHOLD'
+  | 'WATCHLIST_CONDITION'
+  | 'FUNDING_EXTREME'
+  | 'OI_REGIME_CHANGE'
+  | 'CROSS_EXCHANGE_OPPORTUNITY'
+
+export interface AlertRule {
+  id: string
+  type: AlertRuleType
+  enabled: boolean
+  symbol: string | null
+  venue: VenueId | null
+  parameters: Record<string, unknown>
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AlertEvent {
+  id: string
+  ruleId: string | null
+  type: AlertRuleType
+  symbol: string | null
+  venue: VenueId | null
+  status: 'TRIGGERED' | 'ACKNOWLEDGED'
+  payload: Record<string, unknown>
+  createdAt: number
+  triggeredAt: number
+  acknowledgedAt: number | null
+}
+
 export interface StorageRepositories {
   instruments: import('./repositories/coreRepositories.ts').InstrumentRepository
   exchangeMetadata: import('./repositories/coreRepositories.ts').ExchangeMetadataRepository
@@ -104,4 +137,5 @@ export interface StorageRepositories {
   marketStructure: import('./repositories/coreRepositories.ts').MarketStructureRepository
   venueHealth: import('./repositories/coreRepositories.ts').VenueHealthRepository
   opportunities: import('./repositories/coreRepositories.ts').OpportunityRepository
+  alerts: import('./repositories/coreRepositories.ts').AlertRepository
 }

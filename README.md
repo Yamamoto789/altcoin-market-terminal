@@ -19,6 +19,7 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Persists instruments, closed candles, events, snapshots, diagnostics, watchlists, and future market-structure/opportunity records in local SQLite.
 - Serves durable event archives and the latest overview, rotation, map, and symbol
   snapshots after backend restart.
+- Persists watchlists plus deterministic alert rules/events with acknowledgement.
 
 ## Screens / interface
 

@@ -6,8 +6,15 @@ import type {
 import { buildMarketMap, filterRotation } from '../domain/aggregates.ts'
 import { ModelNotReadyError, type SnapshotService } from '../services/snapshotService.ts'
 import type { StorageRepositories } from '../storage/types.ts'
+import { randomUUID } from 'node:crypto'
+import { evaluateAlertRules } from '../domain/alerts.ts'
+import type { AlertRule, AlertRuleType, VenueId } from '../storage/types.ts'
 
 const staleAfterMs = 20 * 60_000
+const ALERT_RULE_TYPES = new Set<AlertRuleType>([
+  'MARKET_STRESS_EVENT_DETECTED', 'SYMBOL_CROSSES_EMA200', 'SYMBOL_RECOVERY_THRESHOLD',
+  'WATCHLIST_CONDITION', 'FUNDING_EXTREME', 'OI_REGIME_CHANGE', 'CROSS_EXCHANGE_OPPORTUNITY',
+])
 
 function wrap<T>(data: T, computedAt: number, coverage?: UniverseCoverage): Snapshot<T> {
   return { data, computedAt, stale: Date.now() - computedAt > staleAfterMs, ...(coverage ? { coverage } : {}) }
@@ -40,6 +47,11 @@ export async function registerRoutes(app: FastifyInstance, service: SnapshotServ
     return stored && Array.isArray(stored.payload)
       ? { assets: stored.payload as RecoveryAsset[], computedAt: stored.computedAt, coverage: stored.coverage as UniverseCoverage }
       : null
+  }
+  const requireStorage = (reply: FastifyReply): StorageRepositories | null => {
+    if (storage) return storage
+    reply.code(503).send({ error: { code: 'STORAGE_UNAVAILABLE', message: 'Durable storage is unavailable.' } })
+    return null
   }
   app.get('/api/health', async () => service.status())
   app.get('/api/market/status', async (_request, reply) => {
@@ -149,8 +161,66 @@ export async function registerRoutes(app: FastifyInstance, service: SnapshotServ
   app.put<{ Body: { symbols?: string[] } | string[] }>('/api/watchlist', async (request, reply) => {
     const symbols = Array.isArray(request.body) ? request.body : request.body?.symbols
     if (!Array.isArray(symbols)) return reply.code(400).send({ error: { code: 'INVALID_BODY', message: 'Expected a symbol array.' } })
+    const previous = storage?.watchlists.get() ?? watchlist
     watchlist = storage?.watchlists.set(symbols.map(String)) ?? [...new Set(symbols.map((symbol) => String(symbol).toUpperCase()))]
+    if (storage) {
+      const all = [...new Set([...previous, ...watchlist])]
+      const now = Date.now()
+      const events = evaluateAlertRules(storage.alerts.listRules(true), {
+        evaluatedAt: now, activeEventId: service.getActiveEvent()?.id ?? null, previousActiveEventId: service.getActiveEvent()?.id ?? null,
+        marketStressActive: false, previousMarketStressActive: false, opportunities: [],
+        symbols: all.map((symbol) => ({ symbol, aboveEma200: null, recoveryPct: null, inWatchlist: watchlist.includes(symbol), fundingRate: null, oiChangePct: null })),
+        previousSymbols: all.map((symbol) => ({ symbol, aboveEma200: null, recoveryPct: null, inWatchlist: previous.includes(symbol), fundingRate: null, oiChangePct: null })),
+      })
+      for (const event of events) storage.alerts.recordEvent(event)
+    }
     return reply.code(204).send()
+  })
+  app.get('/api/alerts/rules', async (_request, reply) => {
+    const repositories = requireStorage(reply)
+    if (!repositories) return
+    const rules = repositories.alerts.listRules()
+    return wrap(rules, Math.max(0, ...rules.map((rule) => rule.updatedAt)) || Date.now())
+  })
+  app.post<{ Body: { type?: AlertRuleType; enabled?: boolean; symbol?: string | null; venue?: VenueId | null; parameters?: Record<string, unknown> } }>('/api/alerts/rules', async (request, reply) => {
+    const repositories = requireStorage(reply)
+    if (!repositories) return
+    if (!request.body?.type || !ALERT_RULE_TYPES.has(request.body.type)) return reply.code(400).send({ error: { code: 'INVALID_ALERT_TYPE', message: 'Unknown alert rule type.' } })
+    const now = Date.now()
+    const rule: AlertRule = {
+      id: `RULE-${randomUUID()}`, type: request.body.type, enabled: request.body.enabled ?? true,
+      symbol: request.body.symbol?.toUpperCase() ?? null, venue: request.body.venue ?? null,
+      parameters: request.body.parameters ?? {}, createdAt: now, updatedAt: now,
+    }
+    return reply.code(201).send(wrap(repositories.alerts.createRule(rule), now))
+  })
+  app.put<{ Params: { id: string }; Body: Partial<Pick<AlertRule, 'type' | 'enabled' | 'symbol' | 'venue' | 'parameters'>> }>('/api/alerts/rules/:id', async (request, reply) => {
+    const repositories = requireStorage(reply)
+    if (!repositories) return
+    if (request.body.type && !ALERT_RULE_TYPES.has(request.body.type)) return reply.code(400).send({ error: { code: 'INVALID_ALERT_TYPE', message: 'Unknown alert rule type.' } })
+    const patch = { ...request.body, ...(request.body.symbol !== undefined ? { symbol: request.body.symbol?.toUpperCase() ?? null } : {}) }
+    const rule = repositories.alerts.updateRule(request.params.id, patch, Date.now())
+    if (!rule) return reply.code(404).send({ error: { code: 'ALERT_RULE_NOT_FOUND', message: 'Unknown alert rule.' } })
+    return wrap(rule, rule.updatedAt)
+  })
+  app.delete<{ Params: { id: string } }>('/api/alerts/rules/:id', async (request, reply) => {
+    const repositories = requireStorage(reply)
+    if (!repositories) return
+    if (!repositories.alerts.deleteRule(request.params.id)) return reply.code(404).send({ error: { code: 'ALERT_RULE_NOT_FOUND', message: 'Unknown alert rule.' } })
+    return reply.code(204).send()
+  })
+  app.get<{ Querystring: { limit?: string; status?: 'TRIGGERED' | 'ACKNOWLEDGED' } }>('/api/alerts/events', async (request, reply) => {
+    const repositories = requireStorage(reply)
+    if (!repositories) return
+    const events = repositories.alerts.listEvents({ limit: Math.min(1_000, Math.max(0, Number(request.query.limit ?? 100))), status: request.query.status })
+    return wrap(events, Math.max(0, ...events.map((event) => event.triggeredAt)) || Date.now())
+  })
+  app.post<{ Params: { id: string } }>('/api/alerts/events/:id/acknowledge', async (request, reply) => {
+    const repositories = requireStorage(reply)
+    if (!repositories) return
+    const event = repositories.alerts.acknowledge(request.params.id, Date.now())
+    if (!event) return reply.code(404).send({ error: { code: 'ALERT_EVENT_NOT_FOUND', message: 'Unknown alert event.' } })
+    return wrap(event, event.acknowledgedAt!)
   })
   app.get('/api/arbitrage/:kind', async (_request, reply) => reply.code(501).send({ error: { code: 'NOT_IMPLEMENTED', message: 'Arbitrage is outside the Recovery MVP.' } }))
 }

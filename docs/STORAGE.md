@@ -43,6 +43,10 @@ that row on the next atomic event snapshot instead of appending a new full candl
 payload every 15 minutes, preserving restart continuity without unbounded detail
 snapshot growth.
 
+Migration 3 adds alert rules and immutable trigger events with indexes for enabled
+rule lookup, trigger history, status, and acknowledgement. Deleting a rule uses
+`ON DELETE SET NULL` so the historical alert event remains auditable.
+
 JSON columns retain source-specific or evolving payload detail beside normalized
 identity, timestamp, status, and quality fields. Missing financial values remain
 SQL `NULL`; they are not converted to zero.

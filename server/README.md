@@ -8,6 +8,8 @@ The always-on market snapshot is built from the same closed-candle cache before 
 
 Event lifecycle records and the latest overview, rotation, map, and symbol-detail snapshots are durable. `/api/events` remains available with no current event and after restart. Historical route reads use SQLite, while a matching current event continues to use the atomic in-memory snapshot. Persisted onset and detection timestamps retain their original distinct semantics.
 
+Watchlists and alert rules/events are durable. Snapshot publication evaluates stress, new-event, EMA200-crossing, and recovery-threshold rules; watchlist writes evaluate entry/exit rules transactionally. Funding, OI, and opportunity rule types remain dormant on `null` inputs until those data modules ship. No notification provider or execution credential is required. See `docs/ALERTS.md`.
+
 Sector metadata is a maintained static map in `config/sectors.ts`; unknown bases are `Other`. Sector relative strength requires at least two aligned computed peers. When fewer exist, `vsSectorPct` is neutral (`0`) and the chart's sector curve is flat at `100`, rather than inventing precision.
 
 `volumeZ` is provisional. It robustly compares the recovery-window mean quote volume with equal-length rolling windows in the cached pre-event history. It returns neutral `0` when fewer than two equal-length baseline windows are available.

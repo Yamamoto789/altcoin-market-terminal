@@ -81,6 +81,14 @@ snapshot; historical reads use the durable repository.
 the first closed-bar `knownAt` and is never replaced by onset when an event is read
 from history.
 
+### Watchlist and alerts
+
+Watchlist replacement and ordered items are one SQLite transaction. Alert rules and
+events are durable audit records. A pure deterministic evaluator handles market
+stress/event transitions, EMA200 crossings, recovery thresholds, watchlist changes,
+and later funding/OI/opportunity thresholds. Re-evaluating the same closed bar is
+idempotent. See [ALERTS.md](ALERTS.md).
+
 ## Research pipeline
 
 ```text

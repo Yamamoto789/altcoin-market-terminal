@@ -55,6 +55,15 @@ try {
     classification: 'THEORETICAL', grossEdgePct: 0.2, netEdgePct: null, stale: false,
     payload: { fees: null }, quality: { executableDepth: false },
   })
+  repositories.alerts.createRule({
+    id: 'RULE-1', type: 'MARKET_STRESS_EVENT_DETECTED', enabled: true,
+    symbol: null, venue: null, parameters: {}, createdAt: now, updatedAt: now,
+  })
+  assert.equal(repositories.alerts.recordEvent({
+    id: 'ALERT-1', ruleId: 'RULE-1', type: 'MARKET_STRESS_EVENT_DETECTED',
+    symbol: null, venue: null, status: 'TRIGGERED', payload: { eventId: 'EVT-TEST' },
+    createdAt: now, triggeredAt: now, acknowledgedAt: null,
+  }), true)
 
   assert.throws(() => storage.transaction(() => {
     storage.connection().prepare("INSERT INTO watchlists (id, created_at, updated_at) VALUES ('rollback', ?, ?)").run(now, now)
@@ -75,6 +84,8 @@ try {
   assert.equal(persisted.marketStructure.list(instrument.id, 'OPEN_INTEREST', 0, now).length, 1)
   assert.equal(persisted.venueHealth.latest()[0]?.state, 'CONNECTED')
   assert.equal(persisted.opportunities.latest('CROSS_EXCHANGE')[0]?.netEdgePct, null)
+  assert.equal(persisted.alerts.listRules(true)[0]?.id, 'RULE-1')
+  assert.equal(persisted.alerts.acknowledge('ALERT-1', now + 1)?.status, 'ACKNOWLEDGED')
   assert.deepEqual(persisted.exchangeMetadata.list('BINANCE')[0]?.value, { timezone: 'UTC' })
 
   const indexes = reopened.connection().prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]

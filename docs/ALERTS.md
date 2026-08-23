@@ -1,0 +1,35 @@
+# Alert Core
+
+Alerts are durable monitoring records, not order instructions. No notification
+provider, trading credential, or execution endpoint is part of this module.
+
+## Rule types
+
+- `MARKET_STRESS_EVENT_DETECTED`
+- `SYMBOL_CROSSES_EMA200` with `parameters.direction = ABOVE | BELOW`
+- `SYMBOL_RECOVERY_THRESHOLD` with `parameters.recoveryPctGte`
+- `WATCHLIST_CONDITION` with `parameters.condition = ENTER | LEAVE`
+- `FUNDING_EXTREME` with `parameters.absoluteRateGte`
+- `OI_REGIME_CHANGE` with `parameters.absoluteChangePctGte`
+- `CROSS_EXCHANGE_OPPORTUNITY` with `parameters.netEdgePctGte`
+
+Market stress/new event, EMA crossings, and event-relative recovery thresholds are
+evaluated after each atomic market snapshot. Watchlist entry/exit rules are evaluated
+inside the transactional watchlist write. Funding, OI, and cross-exchange rules use
+the same deterministic evaluator but cannot trigger until their later data-source
+milestones provide real values; unavailable values remain `null`.
+
+Event IDs are deterministic for `(rule, evaluation timestamp, trigger key)`, so a
+rebuild of the same closed bar cannot append a duplicate alert.
+
+## API
+
+- `GET /api/alerts/rules`
+- `POST /api/alerts/rules`
+- `PUT /api/alerts/rules/:id`
+- `DELETE /api/alerts/rules/:id`
+- `GET /api/alerts/events?status=&limit=`
+- `POST /api/alerts/events/:id/acknowledge`
+
+Deleting a rule does not erase its audit events. Their `ruleId` becomes `null` while
+the event type, payload, trigger time, and acknowledgement remain durable.

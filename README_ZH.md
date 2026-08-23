@@ -19,6 +19,7 @@
 - 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、watchlists，以及後續 market-structure／opportunity records。
 - Backend restart 後仍可讀取 durable event archive，以及各 event 最新的 overview、
   rotation、map 與 symbol snapshots。
+- 保存 watchlists 與 deterministic alert rules/events，並支援 acknowledgement。
 
 ## 畫面與介面
 

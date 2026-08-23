@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 4 — Persistent Watchlist + Alert Core**
+**Milestone 5 — Binance Market-Structure Data**
 
 ## Completed
 
@@ -77,10 +77,28 @@ must not be rewritten; corrections are appended as new notes.
   GET/POST rotation, sector map, symbol detail, and null active event.
 - `npm run verify`: PASS. Frozen V1 and design-freeze paths unchanged.
 
+### 2026-08-24 — Milestone 4: Persistent watchlist + alert core
+
+- Retained the Milestone 1 transactional, restart-safe ordered watchlist.
+- Added migration 3 for durable alert rules and trigger events with enabled/type,
+  symbol, status, trigger-time, rule-time, and acknowledgement indexes.
+- Added rule CRUD, event listing/filtering, and acknowledgement APIs.
+- Added deterministic, idempotent trigger evaluation for market stress/new event,
+  EMA200 crossings, recovery thresholds, watchlist entry/exit, funding extremes,
+  OI regime changes, and cross-exchange edge thresholds.
+- Snapshot publication evaluates currently available stress/EMA/recovery inputs;
+  watchlist writes evaluate entry/exit rules transactionally. Future feed values
+  remain `null` and cannot create false triggers.
+- Deleting rules preserves historical alert events via nullable rule identity.
+- No notification provider, webhook credential, or order execution was added.
+- Deterministic alert/API/storage tests and full `npm run verify`: PASS.
+
 ## In Progress
 
-- Durable alert-rule and alert-event schema/repositories.
-- CRUD, acknowledgement, and deterministic trigger-evaluation foundations.
+- Official Binance public OI and funding collection/alignment.
+- Live official liquidation capture with explicit coverage start and no fabricated
+  historical backfill.
+- Closed-candle taker/aggressor metrics and market-structure APIs.
 
 ## Blockers
 
@@ -109,8 +127,9 @@ must not be rewritten; corrections are appended as new notes.
 | Always-on market calculations/API | PASS | 2026-08-24 |
 | Live no-event market backend | PASS | 2026-08-24 |
 | Event history restart/API | PASS | 2026-08-24 |
+| Watchlist/alert persistence and API | PASS | 2026-08-24 |
 
 ## Next Action
 
-Implement persistent alert rules/events and CRUD/acknowledgement APIs without
-adding notification-provider or credential complexity.
+Implement timestamp-safe Binance OI, funding, liquidation, and taker-flow data
+using official public sources and explicit coverage/quality metadata.

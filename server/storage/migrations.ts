@@ -188,6 +188,40 @@ export const migrations: readonly Migration[] = [
       CREATE INDEX event_symbol_snapshots_symbol_idx ON event_symbol_snapshots (symbol, computed_at DESC);
     `,
   },
+  {
+    version: 3,
+    name: 'alert_core',
+    sql: `
+      CREATE TABLE alert_rules (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL,
+        enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+        symbol TEXT,
+        venue TEXT,
+        parameters_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX alert_rules_enabled_type_idx ON alert_rules (enabled, type);
+      CREATE INDEX alert_rules_symbol_idx ON alert_rules (symbol) WHERE symbol IS NOT NULL;
+
+      CREATE TABLE alert_events (
+        id TEXT PRIMARY KEY,
+        rule_id TEXT REFERENCES alert_rules(id) ON DELETE SET NULL,
+        type TEXT NOT NULL,
+        symbol TEXT,
+        venue TEXT,
+        status TEXT NOT NULL CHECK (status IN ('TRIGGERED', 'ACKNOWLEDGED')),
+        payload_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        triggered_at INTEGER NOT NULL,
+        acknowledged_at INTEGER
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX alert_events_triggered_at_idx ON alert_events (triggered_at DESC);
+      CREATE INDEX alert_events_status_triggered_idx ON alert_events (status, triggered_at DESC);
+      CREATE INDEX alert_events_rule_triggered_idx ON alert_events (rule_id, triggered_at DESC);
+    `,
+  },
 ]
 
 const checksum = (migration: Migration) => createHash('sha256').update(`${migration.version}:${migration.name}:${migration.sql}`).digest('hex')

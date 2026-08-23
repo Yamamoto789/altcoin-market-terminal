@@ -6,6 +6,7 @@ import { analyzeRecoveryUniverse, NoActiveEventError } from '../domain/analysis.
 import { buildEvent, buildMarketMap, buildOverview } from '../domain/aggregates.ts'
 import { median } from '../domain/statistics.ts'
 import { buildAlwaysOnMarketSnapshot, type AlwaysOnMarketSnapshot } from '../domain/marketState.ts'
+import { evaluateAlertRules } from '../domain/alerts.ts'
 import { MarketDataCache } from './marketDataCache.ts'
 import type { StorageRepositories } from '../storage/types.ts'
 
@@ -94,6 +95,8 @@ export class SnapshotService {
     if (this.building) return this.current
     this.building = true
     const started = Date.now()
+    const previousMarket = this.marketCurrent
+    const previousModel = this.current
     try {
       const cached = this.cache.snapshot()
       const market = buildAlwaysOnMarketSnapshot({
@@ -116,6 +119,7 @@ export class SnapshotService {
       }
       this.current = next
       this.persistSnapshot(next)
+      this.evaluateAndPersistAlerts(market, next, previousMarket, previousModel)
       this.lastError = null
       this.noEventCandidate = null
       console.log('[snapshot]', JSON.stringify({
@@ -128,6 +132,7 @@ export class SnapshotService {
     } catch (error) {
       if (error instanceof NoActiveEventError) {
         this.current = null
+        this.evaluateAndPersistAlerts(this.marketCurrent!, null, previousMarket, previousModel)
         this.lastError = null
         this.noEventCandidate = error.worstCandidate
         return null
@@ -135,6 +140,42 @@ export class SnapshotService {
       throw error
     } finally {
       this.building = false
+    }
+  }
+
+  private evaluateAndPersistAlerts(
+    market: AlwaysOnMarketSnapshot,
+    model: CurrentModelSnapshot | null,
+    previousMarket: AlwaysOnMarketSnapshot | null,
+    previousModel: CurrentModelSnapshot | null,
+  ): void {
+    if (!this.storage) return
+    try {
+      const watchlist = new Set(this.storage.watchlists.get())
+      const recovery = new Map(model?.assets.map((asset) => [asset.symbol, asset.recovery.recoveryPct]) ?? [])
+      const previousRecovery = new Map(previousModel?.assets.map((asset) => [asset.symbol, asset.recovery.recoveryPct]) ?? [])
+      const events = evaluateAlertRules(this.storage.alerts.listRules(true), {
+        evaluatedAt: market.computedAt,
+        activeEventId: model?.event.status === 'ACTIVE' ? model.event.id : null,
+        previousActiveEventId: previousModel?.event.status === 'ACTIVE' ? previousModel.event.id : null,
+        marketStressActive: market.status.stress.status === 'ACTIVE',
+        previousMarketStressActive: previousMarket?.status.stress.status === 'ACTIVE',
+        symbols: market.symbols.map((symbol) => ({
+          symbol: symbol.symbol, aboveEma200: symbol.aboveEma200,
+          recoveryPct: recovery.get(symbol.symbol) ?? null, inWatchlist: watchlist.has(symbol.symbol),
+          fundingRate: null, oiChangePct: null, venue: 'BINANCE',
+        })),
+        previousSymbols: previousMarket?.symbols.map((symbol) => ({
+          symbol: symbol.symbol, aboveEma200: symbol.aboveEma200,
+          recoveryPct: previousRecovery.get(symbol.symbol) ?? null, inWatchlist: watchlist.has(symbol.symbol),
+          fundingRate: null, oiChangePct: null, venue: 'BINANCE',
+        })) ?? [],
+        opportunities: [],
+      })
+      for (const event of events) this.storage.alerts.recordEvent(event)
+    } catch (error) {
+      this.storageLastError = error instanceof Error ? error.message : String(error)
+      console.error(`[storage] alert evaluation failed: ${this.storageLastError}`)
     }
   }
 
