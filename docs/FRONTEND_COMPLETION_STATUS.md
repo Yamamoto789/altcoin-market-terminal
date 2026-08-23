@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F10 — Unified Symbol Detail**
+**F11 — Complete EN / zh-TW coverage**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -35,8 +35,8 @@ are appended rather than rewriting prior results.
 | F7 | Arbitrage Scanner + opportunity detail + depth/slippage | COMPLETE |
 | F8 | Watchlist + Alerts | COMPLETE |
 | F9 | Venue Health + Operations | COMPLETE |
-| F10 | Unified Symbol Detail | IN PROGRESS |
-| F11 | Complete EN / zh-TW coverage | PENDING |
+| F10 | Unified Symbol Detail | COMPLETE |
+| F11 | Complete EN / zh-TW coverage | IN PROGRESS |
 | F12 | State handling + 1440/1280 visual polish | PENDING |
 | F13 | Live backend integration QA | PENDING |
 | F14 | Documentation + final audit | PENDING |
@@ -177,6 +177,20 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, deterministic venue normalization,
   data-quality/future-clock contract, observability/redaction contract, and build — PASS.
 - Diff audit: frontend data/pages/routes and ledger only; protected paths untouched.
+
+### 2026-08-24 — F10: Unified Symbol Detail
+
+- Upgraded Symbol Detail to poll and disclose five independently gated regions:
+  Price/Recovery, Market Structure, Positioning, Event Context, and Relative Value.
+- Kept current-market detail usable without an active event, with Event Context
+  explicitly absent rather than replacing current metrics with a no-event placeholder.
+- Preserved the full event chart/recovery analytics when an event is present and added
+  backend structure evidence, positioning, cross-venue comparison, and opportunity links.
+- Omitted Relative Value when fewer than two venue feeds produce a comparison and kept
+  each section's presence visible in the header strip.
+- Targeted verification: typecheck, lint, deterministic current-market,
+  market-structure, relative-value and opportunity contracts, and build — PASS.
+- Diff audit: unified frontend symbol page and ledger only; protected paths untouched.
 
 ## Blockers
 
