@@ -3,6 +3,7 @@ import type { StorageDatabase } from '../database.ts'
 import type {
   AlertEvent, AlertRule, Candle15mRecord, DataCoverageInterval, InstrumentRecord, InstrumentUpsert, MarketStructureObservation,
   OpportunitySnapshot, StorageRepositories, StoredEvent, VenueHealthObservation,
+  RetentionPolicy, RetentionResult,
 } from '../types.ts'
 
 const encode = (value: unknown) => JSON.stringify(value ?? null)
@@ -502,6 +503,50 @@ export class AlertRepository {
   }
 }
 
+export class MaintenanceRepository {
+  constructor(private readonly storage: StorageDatabase) {}
+
+  prune(policy: RetentionPolicy): RetentionResult {
+    const startedAt = Date.now()
+    const limit = Math.max(1, Math.floor(policy.batchSize))
+    const run = (sql: string, before: number) => this.storage.transaction(() =>
+      Number(this.storage.connection().prepare(sql).run(timestamp(before, 'retentionBefore'), limit).changes))
+    const candles = run(`
+      DELETE FROM candles_15m WHERE (instrument_id, open_at) IN (
+        SELECT instrument_id, open_at FROM candles_15m WHERE close_at < ? ORDER BY close_at LIMIT ?
+      )
+    `, policy.candleBefore)
+    const liquidations = run(`
+      DELETE FROM market_structure_observations WHERE id IN (
+        SELECT id FROM market_structure_observations
+        WHERE observation_type = 'LIQUIDATION' AND known_at < ? ORDER BY known_at LIMIT ?
+      )
+    `, policy.liquidationBefore)
+    const marketStructure = run(`
+      DELETE FROM market_structure_observations WHERE id IN (
+        SELECT id FROM market_structure_observations
+        WHERE observation_type <> 'LIQUIDATION' AND known_at < ? ORDER BY known_at LIMIT ?
+      )
+    `, policy.marketStructureBefore)
+    const venueHealth = run(`
+      DELETE FROM venue_health WHERE (venue, observed_at) IN (
+        SELECT venue, observed_at FROM venue_health WHERE observed_at < ? ORDER BY observed_at LIMIT ?
+      )
+    `, policy.venueHealthBefore)
+    const stressDiagnostics = run(`
+      DELETE FROM stress_diagnostics WHERE id IN (
+        SELECT id FROM stress_diagnostics WHERE known_at < ? ORDER BY known_at LIMIT ?
+      )
+    `, policy.stressDiagnosticBefore)
+    this.storage.connection().exec('PRAGMA optimize')
+    this.storage.connection().prepare('PRAGMA wal_checkpoint(PASSIVE)').get()
+    return {
+      startedAt, completedAt: Date.now(),
+      deleted: { candles, marketStructure, liquidations, venueHealth, stressDiagnostics },
+    }
+  }
+}
+
 export function createStorageRepositories(storage: StorageDatabase): StorageRepositories {
   const database = storage.connection()
   return {
@@ -513,5 +558,6 @@ export function createStorageRepositories(storage: StorageDatabase): StorageRepo
     marketStructure: new MarketStructureRepository(database, storage), venueHealth: new VenueHealthRepository(database),
     coverageIntervals: new DataCoverageIntervalRepository(database),
     opportunities: new OpportunityRepository(database), alerts: new AlertRepository(database),
+    maintenance: new MaintenanceRepository(storage),
   }
 }

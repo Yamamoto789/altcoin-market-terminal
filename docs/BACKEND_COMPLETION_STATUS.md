@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 16 — Performance and Retention**
+**Milestone 17 — Observability**
 
 ## Completed
 
@@ -311,10 +311,28 @@ must not be rewritten; corrections are appended as new notes.
 - `npm run test:network`: PASS with injected fetch/time/sleep/random for concurrency,
   pacing, Retry-After, backoff, permanent errors, circuit opening, and recovery.
 
+### 2026-08-24 — Milestone 16: Performance and retention
+
+- Profiled the active database before optimization: 51,306,496 bytes, 262,500
+  closed candles, 20,972 market-structure rows, and no free SQLite pages. One
+  hundred representative latest-history queries completed in 0.2–305 ms total.
+- Added a read-only `npm run profile:backend` command that tolerates pre-migration
+  databases and never calls exchanges, writes data, or runs research.
+- Added independent live-data retention windows for candles, non-liquidation
+  market structure, raw liquidations, venue health, and stress diagnostics.
+- Deletion is transactionally bounded per table family, followed by SQLite planner
+  optimization and passive WAL checkpointing; failures do not stop the backend.
+- Default 30-day candle retention bounds the dominant measured growth source
+  (about 50,592 rows/day at 527 instruments and 96 bars/day). Research caches and
+  Frozen V1 are explicitly outside live retention.
+- Added `docs/PERFORMANCE.md`, environment controls, and deterministic bounded-
+  batch/current-row/service-status verification.
+- `npm run test:retention`, typecheck, and lint: PASS. Rust was not introduced.
+
 ## In Progress
 
-- Profile the active backend, bound high-frequency memory/disk growth, add retention
-  or compaction where needed, and document measured request/storage characteristics.
+- Add lightweight structured operational telemetry for startup, collection,
+  venue/request state, storage, event detection, snapshots, and opportunities.
 
 ## Blockers
 
@@ -367,8 +385,9 @@ must not be rewritten; corrections are appended as new notes.
 | Completed API surface and validation | PASS | 2026-08-24 |
 | Consolidated data-quality and null/zero tests | PASS | 2026-08-24 |
 | Bounded network and circuit tests | PASS | 2026-08-24 |
+| Read-only backend profile and bounded retention | PASS | 2026-08-24 |
 
 ## Next Action
 
-Profile event-loop/memory/storage behavior, verify collection request budgets, and
-add bounded retention/compaction for high-growth data without introducing Rust.
+Expose structured operational state and counters without adding heavyweight
+infrastructure or logging secrets.

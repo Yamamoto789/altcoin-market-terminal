@@ -10,6 +10,7 @@ import { FetchJsonTransport, venueHttpConfigFromEnv } from './venues/http.ts'
 import { createVenueAdapters } from './venues/registry.ts'
 import { MultiVenueFeedManager, multiVenueFeedConfigFromEnv } from './venues/feedManager.ts'
 import { OpportunityService } from './services/opportunityService.ts'
+import { StorageMaintenanceService } from './services/storageMaintenanceService.ts'
 
 const port = Number(process.env.API_PORT ?? 8787)
 const host = process.env.API_HOST ?? '127.0.0.1'
@@ -30,6 +31,7 @@ const service = new SnapshotService(cache, modelConfig, repositories, marketStru
 const venueHttp = new FetchJsonTransport(venueHttpConfigFromEnv({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit }))
 const venueFeeds = new MultiVenueFeedManager(createVenueAdapters(venueHttp), repositories, multiVenueFeedConfigFromEnv())
 const opportunities = new OpportunityService(venueFeeds, repositories)
+const maintenance = new StorageMaintenanceService(repositories)
 
 await registerRoutes(app, service, repositories, venueFeeds, opportunities)
 
@@ -37,6 +39,7 @@ const shutdown = async () => {
   service.stop()
   opportunities.stop()
   venueFeeds.stop()
+  maintenance.stop()
   await app.close()
   database?.close()
   process.exit(0)
@@ -49,3 +52,4 @@ console.log(`[api] listening on http://${host}:${port}`)
 void service.start()
 void venueFeeds.start().catch((error: unknown) => console.error(`[venue-feeds] startup failed: ${error instanceof Error ? error.message : String(error)}`))
 opportunities.start()
+maintenance.start()

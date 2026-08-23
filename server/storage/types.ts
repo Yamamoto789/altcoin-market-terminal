@@ -100,6 +100,27 @@ export interface OpportunitySnapshot {
   quality: unknown
 }
 
+export interface RetentionPolicy {
+  candleBefore: number
+  marketStructureBefore: number
+  liquidationBefore: number
+  venueHealthBefore: number
+  stressDiagnosticBefore: number
+  batchSize: number
+}
+
+export interface RetentionResult {
+  startedAt: number
+  completedAt: number
+  deleted: {
+    candles: number
+    marketStructure: number
+    liquidations: number
+    venueHealth: number
+    stressDiagnostics: number
+  }
+}
+
 export type AlertRuleType =
   | 'MARKET_STRESS_EVENT_DETECTED'
   | 'SYMBOL_CROSSES_EMA200'
@@ -148,4 +169,5 @@ export interface StorageRepositories {
   coverageIntervals: import('./repositories/coreRepositories.ts').DataCoverageIntervalRepository
   opportunities: import('./repositories/coreRepositories.ts').OpportunityRepository
   alerts: import('./repositories/coreRepositories.ts').AlertRepository
+  maintenance: import('./repositories/coreRepositories.ts').MaintenanceRepository
 }
