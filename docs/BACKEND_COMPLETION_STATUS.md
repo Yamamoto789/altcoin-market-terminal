@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 9 — Real-Time Multi-Exchange Feeds**
+**Milestone 10 — Cross-Exchange Fair Value + Spreads**
 
 ## Completed
 
@@ -191,11 +191,29 @@ must not be rewritten; corrections are appended as new notes.
   20-level depth, and health passed for every venue.
 - No authenticated API, credential, execution, order, or position method exists.
 
+### 2026-08-24 — Milestone 9: Real-time multi-exchange feeds
+
+- Added independent resilient public WebSocket streams for Binance USD-M book
+  ticker, OKX public tickers, Bybit linear tickers, and Hyperliquid BBO.
+- Added bounded exponential reconnect, heartbeat where required, subscription
+  restoration, per-venue last-message/last-success timestamps, stale transitions,
+  partial-delta merging, and timer-safe graceful shutdown.
+- Added a failure-isolated manager that refreshes slower REST capabilities on a
+  configurable cadence, publishes only cached snapshots to API reads, and persists
+  health only on signature changes.
+- A failed venue remains `DEGRADED`/`STALE`/`DISCONNECTED` without stopping peers or
+  the existing Binance backend.
+- `npm run test:venue-feeds`: PASS for four protocol fixtures, reconnect,
+  resubscribe, partial deltas, stale state, shutdown, and venue isolation.
+- `npm run smoke:venue-feeds`: PASS — all four public streams connected and emitted
+  current BTC bid/ask. Live verification caught and corrected OKX alphanumeric
+  subscription-ID validation and Bybit one-sided ticker deltas.
+- No authenticated stream, private account data, or execution method exists.
+
 ## In Progress
 
-- Failure-isolated multi-venue feed manager with REST cadence, real-time top-of-book
-  streams where justified, reconnect/backoff, subscription restore, staleness, and
-  graceful shutdown.
+- Cross-venue fair-value and spread computation using cached, time-aligned venue
+  quotes with explicit executable/theoretical classification.
 
 ## Blockers
 
@@ -239,9 +257,11 @@ must not be rewritten; corrections are appended as new notes.
 | Initial Research V2 Development coverage report | PASS (coverage-only) | 2026-08-24 |
 | Multi-venue normalized fixture adapters | PASS | 2026-08-24 |
 | `npm run smoke:venues` | PASS | 2026-08-24 |
+| Multi-venue feed resilience fixtures | PASS | 2026-08-24 |
+| `npm run smoke:venue-feeds` | PASS | 2026-08-24 |
 
 ## Next Action
 
-Implement the failure-isolated multi-venue feed manager, cached venue state,
-staleness/health transitions, reconnect/backoff/subscription restore, and graceful
-shutdown without making deterministic verification depend on live Internet.
+Implement time-aligned cross-venue fair value, executable bid/ask spreads, and
+stale/degraded suppression without making API GET handlers perform exchange-wide
+recomputation.

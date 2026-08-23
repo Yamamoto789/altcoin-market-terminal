@@ -6,6 +6,9 @@ import { MarketDataCache } from './services/marketDataCache.ts'
 import { SnapshotService } from './services/snapshotService.ts'
 import { StorageDatabase, StorageInitializationError, createStorageRepositories, storageConfigFromEnv } from './storage/index.ts'
 import { BinanceMarketStructureService, marketStructureConfigFromEnv } from './services/marketStructureService.ts'
+import { FetchJsonTransport } from './venues/http.ts'
+import { createVenueAdapters } from './venues/registry.ts'
+import { MultiVenueFeedManager, multiVenueFeedConfigFromEnv } from './venues/feedManager.ts'
 
 const port = Number(process.env.API_PORT ?? 8787)
 const host = process.env.API_HOST ?? '127.0.0.1'
@@ -23,11 +26,14 @@ const repositories = database ? createStorageRepositories(database) : null
 const cache = new MarketDataCache(client, modelConfig, repositories)
 const marketStructure = new BinanceMarketStructureService(client, cache, repositories, marketStructureConfigFromEnv())
 const service = new SnapshotService(cache, modelConfig, repositories, marketStructure)
+const venueHttp = new FetchJsonTransport({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit })
+const venueFeeds = new MultiVenueFeedManager(createVenueAdapters(venueHttp), repositories, multiVenueFeedConfigFromEnv())
 
-await registerRoutes(app, service, repositories)
+await registerRoutes(app, service, repositories, venueFeeds)
 
 const shutdown = async () => {
   service.stop()
+  venueFeeds.stop()
   await app.close()
   database?.close()
   process.exit(0)
@@ -38,3 +44,4 @@ process.on('SIGTERM', () => void shutdown())
 await app.listen({ port, host })
 console.log(`[api] listening on http://${host}:${port}`)
 void service.start()
+void venueFeeds.start().catch((error: unknown) => console.error(`[venue-feeds] startup failed: ${error instanceof Error ? error.message : String(error)}`))

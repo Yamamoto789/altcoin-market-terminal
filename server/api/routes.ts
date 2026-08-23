@@ -9,6 +9,7 @@ import type { StorageRepositories } from '../storage/types.ts'
 import { randomUUID } from 'node:crypto'
 import { evaluateAlertRules } from '../domain/alerts.ts'
 import type { AlertRule, AlertRuleType, VenueId } from '../storage/types.ts'
+import type { MultiVenueFeedManager } from '../venues/feedManager.ts'
 
 const staleAfterMs = 20 * 60_000
 const ALERT_RULE_TYPES = new Set<AlertRuleType>([
@@ -26,7 +27,12 @@ function sendError(reply: FastifyReply, error: unknown) {
   return reply.code(500).send({ error: { code: 'INTERNAL_ERROR', message } })
 }
 
-export async function registerRoutes(app: FastifyInstance, service: SnapshotService, storage: StorageRepositories | null = null) {
+export async function registerRoutes(
+  app: FastifyInstance,
+  service: SnapshotService,
+  storage: StorageRepositories | null = null,
+  venueFeeds: MultiVenueFeedManager | null = null,
+) {
   let watchlist: string[] = []
   const currentSnapshot = () => {
     try { return service.getSnapshot() } catch (error) {
@@ -54,6 +60,16 @@ export async function registerRoutes(app: FastifyInstance, service: SnapshotServ
     return null
   }
   app.get('/api/health', async () => service.status())
+  app.get('/api/venues/status', async (_request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    const snapshot = venueFeeds.snapshot()
+    return wrap(snapshot.venues, snapshot.computedAt)
+  })
+  app.get('/api/venues/feeds', async (_request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    const snapshot = venueFeeds.snapshot()
+    return wrap(snapshot.feeds, snapshot.computedAt)
+  })
   app.get('/api/market/status', async (_request, reply) => {
     try {
       const snapshot = service.getMarketSnapshot()
