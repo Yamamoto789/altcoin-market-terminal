@@ -14,7 +14,8 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Measures FOMO high, wick low, confirmed structural low, recovery, milestones, and recovery speed.
 - Tracks EMA20/EMA200 structure, including tests, reclaims, holds, and rejections.
 - Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.
-- Presents Overview, Rotation, Symbol Detail, and Market Map views.
+- Presents the complete v0.4 monitoring terminal across current market, event
+  recovery, market structure, relative value, alerts, and operations workspaces.
 - Supports historical event replay, point-in-time universe construction, event-equal factor validation, and frozen out-of-sample research.
 - Persists instruments, closed candles, events, snapshots, diagnostics, watchlists,
   market-structure observations, venue health, alerts, and opportunity states in
@@ -38,10 +39,25 @@ The application may still use the original product name, **Altcoin Rotation Inte
 
 ## Screens / interface
 
-- **Overview** — event state, breadth, distributions, sector structure, and extremes.
-- **Rotation** — sortable cross-sectional recovery and relative-strength scanner.
-- **Symbol Detail** — 15-minute candles, anchors, milestones, EMA structure, and relative paths.
-- **Market Map** — recovery percentile versus relative performance across the universe.
+- **Monitor** — Overview (`/overview`), Market Structure
+  (`/market-structure`), Rotation (`/rotation`), and Market Map (`/map`).
+- **Relative Value** — Basis (`/basis`), Funding (`/funding`), and the
+  Cross-Exchange, Funding, and Basis scanner tabs under `/arbitrage/*`.
+- **My Workspace** — joined Watchlist (`/watchlist`) and deterministic alert
+  rules/events (`/alerts`).
+- **System** — Venue Health (`/venues`), Operations (`/operations`), and the
+  durable Event Archive (`/events`).
+- **Context detail** — Unified Symbol Detail (`/symbol/:symbol`) gates current
+  price/recovery, market structure, positioning, event context, and relative
+  value independently; Opportunity Detail is available at
+  `/arbitrage/:kind/:id`.
+
+Every frontend read goes through the repository seam to completed cached backend
+snapshots. A GET does not initiate an exchange request. Missing, stale, partial,
+empty, error, and unsupported states remain distinct, and unavailable fields are
+not converted to zero. English and Traditional Chinese are available on every
+route. See [docs/FRONTEND_COMPLETION_STATUS.md](docs/FRONTEND_COMPLETION_STATUS.md)
+for the milestone and verification ledger.
 
 The original interface references are retained as `*.dc.html`, `canvas.json`, and the documents under `handoff/`. No screenshots are fabricated or embedded in this release.
 
@@ -58,7 +74,7 @@ Atomic Snapshot
       ↓
 Fastify API
       ↓
-RotationRepository
+TerminalRepository
       ↓
 React Terminal
 ```
@@ -129,6 +145,12 @@ Run the API and web application together:
 npm run dev
 ```
 
+To connect the terminal to the live cached backend explicitly:
+
+```bash
+VITE_DATA_SOURCE=live npm run dev
+```
+
 Or separately:
 
 ```bash
@@ -179,5 +201,7 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - **v0.1** — Research MVP.
 - **v0.2** — Market-structure explanatory data.
 - **v0.3** — Multi-exchange research.
+- **v0.4** — Full monitoring terminal across market structure, relative value,
+  workspaces, venue health, and operations.
 
 No profitability claim is implied by this roadmap.

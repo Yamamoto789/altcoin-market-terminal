@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F14 — Documentation + final audit**
+**Release audit complete — F1–F14**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -39,7 +39,7 @@ are appended rather than rewriting prior results.
 | F11 | Complete EN / zh-TW coverage | COMPLETE |
 | F12 | State handling + 1440/1280 visual polish | COMPLETE |
 | F13 | Live backend integration QA | COMPLETE |
-| F14 | Documentation + final audit | IN PROGRESS |
+| F14 | Documentation + final audit | COMPLETE |
 
 ## Verification Policy
 
@@ -240,6 +240,25 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: live API resource checks, live rendered route QA,
   `npm run smoke:relative-value`, and `npm run smoke:opportunities` — PASS.
 - Diff audit: ledger evidence only; protected paths untouched.
+
+### 2026-08-24 — F14: Documentation + final audit
+
+- Updated English and Traditional Chinese README screen documentation to cover
+  the complete v0.4 route groups, contextual detail routes, cached-snapshot read
+  boundary, state semantics, live startup command, and completion-ledger link.
+- Preserved the public-data/no-execution limitations and the Frozen V1
+  `FAILED_TO_REPLICATE` result without retuning, rerunning, or rewriting it.
+- Full release gate: `npm run verify` — PASS, including frontend/backend
+  typechecks, lint, deterministic test matrix, security/deployment/completion
+  audits, and production build. Primary OOS and Sensitivity were not run.
+- Frozen design checks: v0.4 `v0.4 design freeze intact`; retained v0.1.1
+  `design freeze intact`; no v0.4 artifact changed after freeze commit `3302673`.
+- Final protected-path audit from backend-complete base `030604a`: no diff under
+  `server/`, `research/`, `scripts/`, `design/v0.1.1/`, the v0.1.1 handoff, or
+  package/config files. The release diff is limited to approved v0.4 design and
+  handoff artifacts, frontend source, README files, `.gitignore`, and this ledger.
+- Browser-driven visual QA materially informed the 1262px table containment and
+  current-market Symbol Detail fallback completed in F12.
 
 ## Blockers
 

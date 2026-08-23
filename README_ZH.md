@@ -14,7 +14,8 @@
 - 測量 FOMO High、Wick Low、已確認的 Structural Low、恢復幅度、里程碑與恢復速度。
 - 追蹤 EMA20／EMA200 結構，包括測試、收復、守穩與跌回。
 - 比較相對 BTC、ETH 與維護中 sector taxonomy 的恢復強度。
-- 提供 Overview、Rotation、Symbol Detail 與 Market Map 介面。
+- 提供完整 v0.4 監控終端，涵蓋 current market、event recovery、market
+  structure、relative value、alerts 與 operations 工作區。
 - 支援歷史事件重播、point-in-time universe、event-equal factor validation 與 frozen out-of-sample research。
 - 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、
   watchlists、market-structure observations、venue health、alerts 與 opportunity states。
@@ -37,10 +38,24 @@
 
 ## 畫面與介面
 
-- **Overview** — 事件狀態、市場廣度、分布、sector 結構與極端值。
-- **Rotation** — 可排序的橫截面恢復與相對強度掃描器。
-- **Symbol Detail** — 15 分鐘 K 線、關鍵錨點、恢復里程碑、EMA 結構與相對路徑。
-- **Market Map** — 全 universe 的恢復百分位與相對表現分布。
+- **市場監控** — Overview（`/overview`）、Market Structure
+  （`/market-structure`）、Rotation（`/rotation`）與 Market Map（`/map`）。
+- **相對價值** — Basis（`/basis`）、Funding（`/funding`），以及
+  `/arbitrage/*` 下的 Cross-Exchange、Funding、Basis scanner 分頁。
+- **我的工作區** — 整合式 Watchlist（`/watchlist`）與 deterministic alert
+  rules／events（`/alerts`）。
+- **系統** — Venue Health（`/venues`）、Operations（`/operations`）與
+  durable Event Archive（`/events`）。
+- **情境詳情** — Unified Symbol Detail（`/symbol/:symbol`）會分別判斷
+  current price／recovery、market structure、positioning、event context 與
+  relative value 是否有資料；Opportunity Detail 位於
+  `/arbitrage/:kind/:id`。
+
+所有 frontend read 都透過 repository seam 讀取 backend 已完成的 cached
+snapshot；GET 不會觸發 exchange request。Missing、stale、partial、empty、error
+與 unsupported 狀態彼此獨立，缺少的欄位不會被改成零。所有路由均提供英文與
+繁體中文。里程碑與驗證紀錄請參閱
+[docs/FRONTEND_COMPLETION_STATUS.md](docs/FRONTEND_COMPLETION_STATUS.md)。
 
 原始介面參考資料保留為 `*.dc.html`、`canvas.json` 與 `handoff/` 內的文件。本版本沒有捏造或嵌入不存在的產品截圖。
 
@@ -57,7 +72,7 @@ Atomic Snapshot
       ↓
 Fastify API
       ↓
-RotationRepository
+TerminalRepository
       ↓
 React Terminal
 ```
@@ -127,6 +142,12 @@ npm ci
 npm run dev
 ```
 
+若要明確將終端連接至 live cached backend：
+
+```bash
+VITE_DATA_SOURCE=live npm run dev
+```
+
 或分開啟動：
 
 ```bash
@@ -177,6 +198,8 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - **v0.1** — Research MVP。
 - **v0.2** — Market-structure explanatory data。
 - **v0.3** — Multi-exchange research。
+- **v0.4** — 涵蓋 market structure、relative value、個人工作區、venue
+  health 與 operations 的完整監控終端。
 
 此 roadmap 不代表任何獲利承諾。
 
