@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 15 — Rate Limit and Network Hardening**
+**Milestone 16 — Performance and Retention**
 
 ## Completed
 
@@ -295,10 +295,26 @@ must not be rewritten; corrections are appended as new notes.
 - `npm run test:data-quality`: PASS for staleness, future clocks, venue failures,
   coverage, historical ranges, zero/null semantics, and empty-state behavior.
 
+### 2026-08-24 — Milestone 15: Rate-limit and network hardening
+
+- Replaced the basic shared venue transport with per-origin concurrency queues,
+  configurable request pacing, timeout, finite retry budgets, capped exponential
+  backoff, and bounded jitter.
+- Added 429/418 `Retry-After` handling and fast permanent-4xx failure so invalid
+  requests do not consume the transient retry budget.
+- Added independent CLOSED/OPEN/HALF_OPEN circuits with configurable failure and
+  cooldown thresholds. Open circuits fail locally and do not call fetch.
+- Added origin operational state for in-flight/queued requests, last request/success/
+  failure, consecutive failures, circuit-open time, and sanitized last error.
+- Added global and Binance/OKX/Bybit/Hyperliquid environment controls without
+  embedding credentials or claiming venue quota guarantees.
+- `npm run test:network`: PASS with injected fetch/time/sleep/random for concurrency,
+  pacing, Retry-After, backoff, permanent errors, circuit opening, and recovery.
+
 ## In Progress
 
-- Add venue-aware concurrency/rate budgets, jittered retry/backoff, 429 handling,
-  and circuit-breaker degradation without request storms or API-triggered fetches.
+- Profile the active backend, bound high-frequency memory/disk growth, add retention
+  or compaction where needed, and document measured request/storage characteristics.
 
 ## Blockers
 
@@ -350,9 +366,9 @@ must not be rewritten; corrections are appended as new notes.
 | `npm run smoke:opportunities` | PASS | 2026-08-24 |
 | Completed API surface and validation | PASS | 2026-08-24 |
 | Consolidated data-quality and null/zero tests | PASS | 2026-08-24 |
+| Bounded network and circuit tests | PASS | 2026-08-24 |
 
 ## Next Action
 
-Harden the shared transport and collection loops with venue-specific concurrency,
-retry-after/jitter support, failure budgets, and circuit states while keeping all
-normal verification offline and deterministic.
+Profile event-loop/memory/storage behavior, verify collection request budgets, and
+add bounded retention/compaction for high-growth data without introducing Rust.

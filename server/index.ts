@@ -6,7 +6,7 @@ import { MarketDataCache } from './services/marketDataCache.ts'
 import { SnapshotService } from './services/snapshotService.ts'
 import { StorageDatabase, StorageInitializationError, createStorageRepositories, storageConfigFromEnv } from './storage/index.ts'
 import { BinanceMarketStructureService, marketStructureConfigFromEnv } from './services/marketStructureService.ts'
-import { FetchJsonTransport } from './venues/http.ts'
+import { FetchJsonTransport, venueHttpConfigFromEnv } from './venues/http.ts'
 import { createVenueAdapters } from './venues/registry.ts'
 import { MultiVenueFeedManager, multiVenueFeedConfigFromEnv } from './venues/feedManager.ts'
 import { OpportunityService } from './services/opportunityService.ts'
@@ -27,7 +27,7 @@ const repositories = database ? createStorageRepositories(database) : null
 const cache = new MarketDataCache(client, modelConfig, repositories)
 const marketStructure = new BinanceMarketStructureService(client, cache, repositories, marketStructureConfigFromEnv())
 const service = new SnapshotService(cache, modelConfig, repositories, marketStructure)
-const venueHttp = new FetchJsonTransport({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit })
+const venueHttp = new FetchJsonTransport(venueHttpConfigFromEnv({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit }))
 const venueFeeds = new MultiVenueFeedManager(createVenueAdapters(venueHttp), repositories, multiVenueFeedConfigFromEnv())
 const opportunities = new OpportunityService(venueFeeds, repositories)
 

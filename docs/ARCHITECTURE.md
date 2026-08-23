@@ -129,6 +129,9 @@ theoretical. No module contains order placement or private account operations. S
 capabilities, request failures, time alignment, and historical coverage without
 mutating the underlying snapshots. See [DATA_QUALITY.md](DATA_QUALITY.md).
 
+All adapters share a per-origin bounded HTTP transport with pacing, retry budget,
+Retry-After, jitter, and circuit state. See [NETWORK.md](NETWORK.md).
+
 ## Research pipeline
 
 ```text
