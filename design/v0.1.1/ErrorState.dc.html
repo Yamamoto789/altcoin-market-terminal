@@ -1,0 +1,406 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A;
+      --up-hi:#43C892; --down-hi:#DB6660; --amber:#C99A3A; --blue:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-mild{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-err{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-warn{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:14px 14px 6px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .btn.pri:hover{filter:brightness(1.12)}
+    .kv{display:flex;align-items:baseline;justify-content:space-between;padding:6px 0;border-bottom:1px solid #10141A}
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+    /* Frozen data is dimmed, never hidden. A terminal degrades; it does not blank. */
+    .frozen{opacity:.4}
+  </style>
+</helmet>
+
+<div style="--accent: {{accent}}; width:1680px;height:1060px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <!-- ═══ TOP BAR ═══ -->
+  <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <div style="width:176px;height:100%;display:flex;align-items:center;gap:9px;padding:0 12px;border-right:1px solid var(--rule-2)">
+      <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+        <rect x="0.5" y="0.5" width="16" height="16" stroke="{{accent}}" stroke-width="1"></rect>
+        <path d="M3.5 12.5 L6 8.5 L8.5 10 L13.5 4" stroke="{{accent}}" stroke-width="1.2" stroke-linecap="square"></path>
+        <path d="M3.5 4.5 L5 4.5" stroke="#565E6A" stroke-width="1.2"></path>
+      </svg>
+      <div>
+        <div style="font:600 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ink-hi)">ARI</div>
+        <div style="font:400 7.5px/1.3 var(--f-sans);letter-spacing:.09em;color:var(--ink-3);margin-top:2px">ROTATION INTEL</div>
+      </div>
+    </div>
+    <div style="padding:0 16px;font:600 11px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-hi)">Overview</div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Event</span>
+      <span class="b b-mild">UNKNOWN</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--rule-2)"></div>
+    <div style="padding:0 14px;display:flex;align-items:center;gap:7px">
+      <span class="lbl">Recovery Model</span>
+      <span class="b b-warn">STALE</span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;height:100%">
+      <div style="padding:0 12px;height:100%;display:flex;align-items:center;gap:2px;border-left:1px solid var(--rule)" role="group" aria-label="Interface language">
+        <button type="button" class="lang on" aria-pressed="true">EN</button>
+        <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+        <button type="button" class="lang" aria-pressed="false">繁中</button>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;gap:7px;border-left:1px solid var(--rule)">
+        <span style="width:5px;height:5px;background:var(--down-hi);border-radius:50%;display:block"></span>
+        <span class="n" style="font-size:10.5px;color:#D2665F">binance-futures · DISCONNECTED · retry 3/4</span>
+      </div>
+      <div style="padding:0 16px;height:100%;display:flex;align-items:center;border-left:1px solid var(--rule)">
+        <span class="n" style="font-size:11px;color:var(--ink-hi)">19:32:04</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:flex;min-height:0">
+
+    <!-- ═══ NAV RAIL ═══ -->
+    <div style="width:176px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+      <div class="grp" style="padding-top:10px">Event Analytics</div>
+      <div class="nav on"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Overview</span></div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Rotation</span><span class="n" style="font-size:9px;color:var(--ink-3)">523</span></div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Market Map</span></div>
+      <div class="grp">Alpha Engines</div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Relative Value</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Arbitrage</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div class="grp">Workspace</div>
+      <div class="nav"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Watchlist</span><span class="n" style="font-size:9px;color:var(--ink-3)">7</span></div>
+      <div class="nav soon"><span style="width:3px;height:3px;background:currentColor;display:block;opacity:.6"></span><span style="flex-grow:1">Alerts</span><span class="b b-mild" style="font-size:7.5px;padding:2px 3px">Q4</span></div>
+      <div style="flex-grow:1"></div>
+      <div style="border-top:1px solid var(--rule);padding:10px 12px">
+        <div class="lbl" style="margin-bottom:7px">Chart Legend</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="width:14px;height:2px;background:var(--ema20);display:block"></span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA20 · structure</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="width:14px;height:2px;background:var(--ema200);display:block"></span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-2)">EMA200 · regime</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CONTENT ═══ -->
+    <div style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)">
+
+      <!-- ── ERROR BANNER · 36px, v0.1.0 ErrorBanner geometry ── -->
+      <div style="height:36px;flex-shrink:0;display:flex;align-items:center;gap:11px;padding:0 14px;border-bottom:1px solid #4C2724;background:#190C0B">
+        <svg width="15" height="15" viewBox="0 0 15 15" style="flex-shrink:0">
+          <circle cx="7.5" cy="7.5" r="6.6" stroke="#D2665F" fill="none"></circle>
+          <path d="M7.5 4 V8.4" stroke="#D2665F" stroke-linecap="round"></path>
+          <circle cx="7.5" cy="10.9" r="0.85" fill="#D2665F"></circle>
+        </svg>
+        <span style="font:500 11.5px/1 var(--f-sans);color:#E08078">Market data unavailable</span>
+        <span class="n" style="font-size:10px;color:var(--ink-2)">The live monitor could not complete the current update.</span>
+        <div style="flex-grow:1"></div>
+        <span class="n" style="font-size:10px;color:var(--ink-3)">since 19:16:22 UTC · 15m 42s</span>
+      </div>
+
+      <!-- ── HEADER BAND · 108px ── -->
+      <div style="height:108px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel)">
+        <div style="width:520px;flex-shrink:0;padding:13px 18px;display:flex;flex-direction:column;justify-content:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="lbl">Market Status</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">update failed · 15m · USDT-M PERP</span>
+          </div>
+          <div style="font:600 21px/1 var(--f-sans);letter-spacing:.03em;color:var(--ink-hi)">MARKET DATA UNAVAILABLE</div>
+          <div style="display:flex;align-items:center;gap:11px">
+            <span class="b b-err" style="font-size:11px;padding:5px 9px;letter-spacing:.14em;font-weight:600">ERROR</span>
+            <span class="n" style="font-size:10.5px;color:var(--ink-2)">last complete snapshot 19:15:00 UTC</span>
+            <span class="n" style="font-size:10.5px;color:var(--ink-3)">next auto retry in 12s</span>
+          </div>
+        </div>
+        <div style="flex-grow:1;display:flex;align-items:stretch">
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">Status</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:#D2665F">ERROR</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">update incomplete</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">Feed</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:#D2665F">DOWN</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">retry 3 of 4</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">Universe</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--ink-2)">523</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">last known</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">Loaded</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--ink-2)">525</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">cached series</span>
+          </div>
+          <div style="flex:1 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">Failed</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:#D2665F">61</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">this update</span>
+          </div>
+          <div style="flex:1.15 1 0;border-left:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;justify-content:center;gap:9px">
+            <span class="lbl">Latest Stress Candidate</span>
+            <span class="n" style="font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--ink-3)">—</span>
+            <span class="n" style="font-size:9.5px;color:var(--ink-3)">not evaluated</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MONITOR STRIP · 62px ── -->
+      <div style="height:62px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2);background:var(--panel-2)">
+        <div style="width:96px;flex-shrink:0;display:flex;align-items:center;padding:0 14px;border-right:1px solid var(--rule)">
+          <span class="lbl" style="line-height:1.4">Monitor<br>Status</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="width:5px;height:5px;background:#D2665F;border-radius:50%;display:block"></span>
+            <span class="n" style="font:600 10px/1 var(--f-mono);letter-spacing:.1em;color:#D2665F">FEED DOWN</span>
+          </div>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">binance-futures · no response</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">last ok 19:16:04 UTC</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="n" style="font:600 10px/1 var(--f-mono);letter-spacing:.1em;color:var(--ink-3)">EVENT UNKNOWN</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">detector could not run</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">state is not "none"</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="n" style="font:600 10px/1 var(--f-mono);letter-spacing:.1em;color:#D2AB4E">RECOVERY MODEL STALE</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">frozen at 19:15:00 UTC</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">not recomputed</span>
+        </div>
+        <div style="flex:1 1 0;border-right:1px solid var(--rule);padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="n" style="font:600 10px/1 var(--f-mono);letter-spacing:.1em;color:#D2AB4E">DETECTOR PAUSED</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">resumes when feed returns</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">2 bars missed</span>
+        </div>
+        <div style="flex:1 1 0;padding:0 13px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+          <span class="n" style="font:600 10px/1 var(--f-mono);letter-spacing:.1em;color:#D2665F">COVERAGE BELOW FLOOR</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">464 / 523 · 88.7%</span>
+          <span class="n" style="font-size:9.5px;color:var(--ink-3)">61 failed this update</span>
+        </div>
+      </div>
+
+      <!-- ── DIAGNOSIS + RECOVERY · 320px, three dense columns. No stack traces. ── -->
+      <div style="height:320px;flex-shrink:0;display:flex;border-bottom:1px solid var(--rule-2)">
+
+        <div style="width:604px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">What Happened</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">19:16:22 UTC</span></div>
+          <div style="padding:16px 16px 0">
+            <div style="font:400 12px/1.65 var(--f-sans);color:var(--ink)">
+              The live monitor could not complete the current update. 61 of 523 symbols failed to
+              return closed 15m candles within the request timeout, leaving coverage below the
+              80% floor the detector requires.
+            </div>
+            <div style="margin-top:16px;padding:11px 12px;border:1px solid var(--rule-2);background:#0D1116">
+              <div class="lbl" style="margin-bottom:8px">Reported Cause</div>
+              <div class="n" style="font-size:10.5px;line-height:1.55;color:var(--ink-2)">binance-futures · GET /fapi/v1/klines<br>request timeout after 10000 ms · 4 retries exhausted</div>
+            </div>
+            <div style="margin-top:14px;font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)">
+              This is a feed failure, not an absence of market stress. Event state is
+              <span class="n" style="color:var(--ink-2)">unknown</span> — it is not
+              <span class="n" style="color:var(--ink-2)">none</span>.
+            </div>
+          </div>
+          <div style="flex-grow:1"></div>
+          <div style="display:flex;align-items:center;gap:9px;padding:0 16px 14px">
+            <button type="button" class="btn pri">Retry now</button>
+            <button type="button" class="btn">View feed log</button>
+            <div style="flex-grow:1"></div>
+            <span class="n" style="font-size:10px;color:var(--ink-3)">auto retry 4 of 4 in 12s</span>
+          </div>
+        </div>
+
+        <div style="width:450px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">Feed Status</span><span class="n" style="font-size:9.5px;color:#D2665F">DISCONNECTED</span></div>
+          <div style="padding:12px 14px">
+            <sc-for list="{{feedRows}}" as="f" hint-placeholder-count="7">
+              <div class="kv">
+                <span style="font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{f.k}}</span>
+                <span class="n" style="font-size:11px;color:{{f.c}}">{{f.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex-grow:1"></div>
+          <div style="padding:0 14px 14px">
+            <div style="font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)">
+              Endpoints recover independently. Ticker and exchangeInfo are still responding, so the
+              universe list remains valid.
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:1 1 0;min-width:0;background:var(--panel);display:flex;flex-direction:column">
+          <div class="ph"><span class="pt">Still Available</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">degraded</span></div>
+          <div style="padding:12px 14px">
+            <sc-for list="{{available}}" as="a" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:10px;height:28px;border-bottom:1px solid #10141A">
+                <span style="width:7px;height:7px;border:1px solid {{a.mark}};background:{{a.fill}};display:block;flex-shrink:0"></span>
+                <span style="flex-grow:1;font:400 10.5px/1 var(--f-sans);color:var(--ink-2)">{{a.k}}</span>
+                <span class="n" style="font-size:9.5px;color:{{a.c}}">{{a.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex-grow:1"></div>
+          <div style="padding:0 14px 14px">
+            <div style="font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)">
+              Frozen values below are the last complete snapshot. They are never silently refreshed
+              while the feed is down.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LAST COMPLETE SNAPSHOT · frozen, dimmed, explicitly labelled ── -->
+      <div style="flex-grow:1;display:flex;flex-direction:column;min-height:0">
+        <div style="height:26px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--rule);background:#12100C">
+          <span class="b b-warn">FROZEN</span>
+          <span class="n" style="font-size:10px;color:var(--ink-2)">Last complete snapshot · 19:15:00 UTC · not refreshed while the feed is down</span>
+        </div>
+        <div class="frozen" style="flex-grow:1;display:flex;min-height:0">
+          <div style="width:604px;flex-shrink:0;border-right:1px solid var(--rule-2);background:var(--panel);display:flex;flex-direction:column">
+            <div class="ph"><span class="pt">Market Breadth</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">523 symbols</span></div>
+            <div style="padding:8px 12px">
+              <sc-for list="{{frozenBreadth}}" as="b" hint-placeholder-count="4">
+                <div style="height:26px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #10141A">
+                  <span style="width:158px;font:400 11px/1 var(--f-sans);color:var(--ink)">{{b.label}}</span>
+                  <span class="n" style="width:52px;text-align:right;font-size:13px;color:var(--ink-hi)">{{b.pct}}</span>
+                  <svg width="228" height="10" style="display:block;flex-shrink:0">
+                    <rect x="0" y="0" width="228" height="10" fill="#141920"></rect>
+                    <rect x="0" y="0" width="{{b.w}}" height="10" fill="{{b.c}}"></rect>
+                    <rect x="114" y="0" width="1" height="10" fill="#2B333E"></rect>
+                  </svg>
+                  <span class="n" style="width:60px;text-align:right;font-size:10.5px;color:var(--ink-3)">{{b.n}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="flex:1 1 0;min-width:0;background:var(--panel);display:flex;flex-direction:column">
+            <div class="ph"><span class="pt">Sector Recovery</span><span class="n" style="font-size:9.5px;color:var(--ink-3)">frozen</span></div>
+            <div style="padding:8px 14px;display:flex;gap:26px;flex-wrap:wrap">
+              <sc-for list="{{frozenSectors}}" as="s" hint-placeholder-count="7">
+                <div>
+                  <div class="lbl" style="margin-bottom:7px">{{s.name}}</div>
+                  <div class="n" style="font-size:14px;color:var(--ink-hi)">{{s.v}}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <div style="height:24px;flex-shrink:0;border-top:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center">
+    <sc-for list="{{status}}" as="s" hint-placeholder-count="5">
+      <div style="padding:0 13px;height:100%;display:flex;align-items:center;gap:6px;border-right:1px solid var(--rule)">
+        <span class="lbl">{{s.k}}</span>
+        <span class="n" style="font-size:10px;color:{{s.c}}">{{s.v}}</span>
+      </div>
+    </sc-for>
+    <div style="flex-grow:1"></div>
+    <div style="padding:0 13px;display:flex;align-items:center;gap:12px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span class="n" style="font-size:9px;color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 4px;background:#141920">{{k.k}}</span>
+          <span style="font:400 9.5px/1 var(--f-sans);color:var(--ink-3)">{{k.v}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"accent":{"editor":"color","default":"#C99A3A","options":["#C99A3A","#5B93C4","#43C892","#DC8A55"],"section":"Theme"},"$preview":{"width":1680,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      feedRows: [
+        { k: 'Connection', v: 'DISCONNECTED', c: '#D2665F' },
+        { k: 'Last successful poll', v: '19:16:04 UTC', c: '#848D9B' },
+        { k: 'Retry attempt', v: '3 / 4', c: '#D2AB4E' },
+        { k: 'Next attempt', v: 'in 12s', c: '#848D9B' },
+        { k: 'Failing endpoint', v: '/fapi/v1/klines', c: '#848D9B' },
+        { k: 'Ticker endpoint', v: 'OK · 41ms', c: '#43C892' },
+        { k: 'exchangeInfo', v: 'OK · cached', c: '#43C892' },
+      ],
+      available: [
+        { k: 'Universe list', v: 'VALID', c: '#43C892', mark: '#1B4938', fill: '#0A1C17' },
+        { k: 'Watchlist', v: 'LOCAL', c: '#43C892', mark: '#1B4938', fill: '#0A1C17' },
+        { k: 'Last complete snapshot', v: 'FROZEN', c: '#D2AB4E', mark: '#4C3E1D', fill: '#1A1508' },
+        { k: 'Event detection', v: 'PAUSED', c: '#D2AB4E', mark: '#4C3E1D', fill: '#1A1508' },
+        { k: 'Live recovery metrics', v: 'UNAVAILABLE', c: '#D2665F', mark: '#4C2724', fill: '#1D0E0D' },
+      ],
+      frozenBreadth: [
+        { label: 'Above EMA200', pct: '38.2%', w: 87, c: '#5B93C4', n: '200 / 523' },
+        { label: 'Above EMA20', pct: '54.9%', w: 125, c: '#9B7BE0', n: '287 / 523' },
+        { label: 'Recovery > 50%', pct: '46.1%', w: 105, c: '#43C892', n: '241 / 523' },
+        { label: 'Recovery > 80%', pct: '21.4%', w: 49, c: '#2E9E77', n: '112 / 523' },
+      ],
+      frozenSectors: [
+        { name: 'L1', v: '61.4%' }, { name: 'L2', v: '52.8%' }, { name: 'Meme', v: '38.9%' },
+        { name: 'DeFi', v: '57.2%' }, { name: 'AI', v: '66.1%' }, { name: 'Gaming', v: '44.7%' },
+        { name: 'Other', v: '49.3%' },
+      ],
+      status: [
+        { k: 'Event', v: 'UNKNOWN', c: '#565E6A' },
+        { k: 'Interval', v: '15m', c: '#848D9B' },
+        { k: 'Universe', v: '464 / 523 · 88.7%', c: '#D2AB4E' },
+        { k: 'Status', v: 'ERROR', c: '#D2665F' },
+        { k: 'Frozen at', v: '19:15:00 UTC', c: '#D2AB4E' },
+      ],
+      keys: [
+        { k: 'R', v: 'Retry' },
+        { k: 'L', v: 'Feed log' },
+        { k: '/', v: 'Search symbol' },
+        { k: 'W', v: 'Watchlist' },
+      ],
+    }
+  }
+}
+</script>
+</body>
+</html>
