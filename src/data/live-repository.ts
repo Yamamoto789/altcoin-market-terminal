@@ -112,7 +112,10 @@ export class LiveRotationRepository implements RotationRepository {
     const data = await this.request<RelativeValueSnapshot>(`/relative-value/${encodeURIComponent(asset)}`)
     return { data, computedAt: data.computedAt, stale: data.stale }
   }
-  getOpportunityStatus() { return this.request<OpportunityStatus>('/opportunities/status') }
+  async getOpportunityStatus() {
+    const data = await this.request<OpportunityStatus>('/opportunities/status')
+    return { data, computedAt: data.computedAt ?? Date.now(), stale: data.stale }
+  }
   getOpportunities(kind: OpportunityKind) { return this.request<TerminalSnapshot<Opportunity[]>>(`/arbitrage/${encodeURIComponent(kind)}`) }
   getAlertRules() { return this.request<TerminalSnapshot<AlertRule[]>>('/alerts/rules') }
   createAlertRule(rule: Omit<AlertRule, 'id' | 'createdAt' | 'updatedAt'>) {

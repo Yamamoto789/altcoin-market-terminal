@@ -61,7 +61,8 @@ export interface RelativeComparison {
 }
 export interface RelativeValueSnapshot { computedAt: number; stale: boolean; coverage: { perpetualFeeds: number; assets: number; possiblePairs: number; computedPairs: number; executablePairs: number }; fairValues: unknown[]; comparisons: RelativeComparison[] }
 
-export interface DepthTier { notional: number; buy: Record<string, number | boolean | null>; sell: Record<string, number | boolean | null>; sufficientLiquidity: boolean; totalSlippagePct: number | null }
+export interface DepthExecution { requestedNotional: number; executedNotional: number; baseQuantity: number; vwap: number | null; topPrice: number | null; slippagePct: number | null; capacityNotional: number; sufficientLiquidity: boolean; levelsConsumed: number }
+export interface DepthTier { notional: number; buy: DepthExecution; sell: DepthExecution; sufficientLiquidity: boolean; totalSlippagePct: number | null }
 export interface CrossOpportunity {
   id: string; kind: 'CROSS_EXCHANGE'; classification: OpportunityClassification; asset: string; symbol: string
   venueA: VenueId; venueB: VenueId; direction: { buyVenue: VenueId; sellVenue: VenueId }
@@ -71,8 +72,9 @@ export interface CrossOpportunity {
   depth: DepthTier[]; funding: Record<string, number | boolean | null>; quoteAgeMs: { buy: number | null; sell: number | null }
   dataFresh: boolean; riskFlags: string[]; liquidityUsd: number; riskClass: string; updatedAt: number
 }
-export interface TheoreticalOpportunity { id: string; kind: 'FUNDING' | 'BASIS'; classification: 'THEORETICAL'; asset: string; symbol: string; riskFlags: string[]; liquidityUsd: number; updatedAt: number; [key: string]: unknown }
-export type Opportunity = CrossOpportunity | TheoreticalOpportunity
+export interface FundingOpportunity { id: string; kind: 'FUNDING'; classification: 'THEORETICAL'; asset: string; symbol: string; longVenue: VenueId | null; shortVenue: VenueId | null; fundingByVenue: Partial<Record<VenueId, number | null>>; intervalHoursByVenue: Partial<Record<VenueId, number | null>>; nextFundingAtByVenue: Partial<Record<VenueId, number | null>>; fundingDifferential: number | null; annualizedDifferentialPct: number | null; windowMismatch: boolean | null; riskFlags: string[]; riskClass: 'MED' | 'HIGH'; liquidityUsd: number; updatedAt: number }
+export interface BasisOpportunity { id: string; kind: 'BASIS'; classification: 'THEORETICAL'; asset: string; symbol: string; venue: VenueId; midPrice: number | null; fairValue: number | null; basisPct: number | null; referenceExecutable: false; riskFlags: string[]; riskClass: 'HIGH'; liquidityUsd: number; updatedAt: number }
+export type Opportunity = CrossOpportunity | FundingOpportunity | BasisOpportunity
 export interface OpportunityStatus { running: boolean; computedAt: number | null; stale: boolean; coverage: Record<string, number>; lastError: string | null; targetNotional: number; notionals: number[]; feeSources: Partial<Record<VenueId, string>> }
 
 export type AlertRuleType = 'MARKET_STRESS_EVENT_DETECTED' | 'SYMBOL_CROSSES_EMA200' | 'SYMBOL_RECOVERY_THRESHOLD' | 'WATCHLIST_CONDITION' | 'FUNDING_EXTREME' | 'OI_REGIME_CHANGE' | 'CROSS_EXCHANGE_OPPORTUNITY'
@@ -93,7 +95,7 @@ export interface TerminalRepositoryMethods {
   getMarketStructureSymbol(symbol: string): Promise<Snapshot<StructureDetail>>
   getRelativeValue(): Promise<Snapshot<RelativeValueSnapshot>>
   getRelativeValueAsset(asset: string): Promise<Snapshot<RelativeValueSnapshot>>
-  getOpportunityStatus(): Promise<OpportunityStatus>
+  getOpportunityStatus(): Promise<Snapshot<OpportunityStatus>>
   getOpportunities(kind: OpportunityKind): Promise<Snapshot<Opportunity[]>>
   getAlertRules(): Promise<Snapshot<AlertRule[]>>
   createAlertRule(rule: Omit<AlertRule, 'id' | 'createdAt' | 'updatedAt'>): Promise<Snapshot<AlertRule>>

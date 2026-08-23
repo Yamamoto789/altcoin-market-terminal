@@ -15,6 +15,7 @@ const MarketStructurePage = lazy(() => import('@/pages/MarketStructurePage'))
 const EventArchivePage = lazy(() => import('@/pages/EventArchivePage'))
 const BasisPage = lazy(() => import('@/pages/BasisPage'))
 const FundingPage = lazy(() => import('@/pages/FundingPage'))
+const OpportunityDetailPage = lazy(() => import('@/pages/OpportunityDetailPage'))
 const ReservedPage = lazy(() => import('@/pages/ReservedPage'))
 
 function RouteFallback() {
@@ -37,7 +38,7 @@ export default function App() {
         <Route path="/symbol/:symbol" element={<SymbolDetailPage />} />
         <Route path="/map" element={<MarketMapPage />} />
         <Route path="/arbitrage" element={<Navigate to="/arbitrage/cross-exchange" replace />} />
-        <Route path="/arbitrage/:kind/:id" element={<ReservedPage module="opportunity-detail" />} />
+        <Route path="/arbitrage/:kind/:id" element={<OpportunityDetailPage />} />
         <Route path="/arbitrage/:tab" element={<ArbitragePage />} />
         <Route path="/basis" element={<BasisPage />} />
         <Route path="/funding" element={<FundingPage />} />

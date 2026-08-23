@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F7 — Arbitrage Scanner + opportunity detail + depth/slippage**
+**F8 — Watchlist + Alerts**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -32,8 +32,8 @@ are appended rather than rewriting prior results.
 | F4 | Event History + Rotation + Market Map integration | COMPLETE |
 | F5 | Basis / Relative Value | COMPLETE |
 | F6 | Funding Comparison | COMPLETE |
-| F7 | Arbitrage Scanner + opportunity detail + depth/slippage | IN PROGRESS |
-| F8 | Watchlist + Alerts | PENDING |
+| F7 | Arbitrage Scanner + opportunity detail + depth/slippage | COMPLETE |
+| F8 | Watchlist + Alerts | IN PROGRESS |
 | F9 | Venue Health + Operations | PENDING |
 | F10 | Unified Symbol Detail | PENDING |
 | F11 | Complete EN / zh-TW coverage | PENDING |
@@ -134,6 +134,20 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, deterministic relative-value contract,
   and production build — PASS.
 - Diff audit: frontend type/page/route and ledger only; protected paths untouched.
+
+### 2026-08-24 — F7: Arbitrage Scanner + opportunity detail
+
+- Replaced the legacy design specimen with the live cached opportunity scanner for
+  Cross Exchange, Funding, and Basis, preserving backend ordering and classification.
+- Added the 16-column opportunity table, URL-persistent actionable/notional controls,
+  classification counts, six-gate vocabulary, blocker histogram, and fee-source strip.
+- Added contextual opportunity detail with the backend six-tier depth/slippage ladder,
+  selected decision notional, edge waterfall, fee sources, and complete risk flags.
+- Kept `ACTIONABLE` operational-blue and explicitly defined it as satisfied input/cost
+  conditions rather than a profit prediction or trade recommendation.
+- Targeted verification: typecheck, lint, deterministic depth/fees/classification/API
+  opportunity contract, and production build — PASS.
+- Diff audit: frontend data/page/route and ledger only; protected paths untouched.
 
 ## Blockers
 
