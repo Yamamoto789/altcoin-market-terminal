@@ -28,14 +28,21 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/overview" replace />} />
         <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/market-structure" element={<ReservedPage module="market-structure" />} />
         <Route path="/rotation" element={<RotationPage />} />
         <Route path="/symbol/:symbol" element={<SymbolDetailPage />} />
         <Route path="/map" element={<MarketMapPage />} />
         <Route path="/arbitrage" element={<Navigate to="/arbitrage/cross-exchange" replace />} />
+        <Route path="/arbitrage/:kind/:id" element={<ReservedPage module="opportunity-detail" />} />
         <Route path="/arbitrage/:tab" element={<ArbitragePage />} />
-        <Route path="/relative-value" element={<ReservedPage module="relative-value" />} />
+        <Route path="/basis" element={<ReservedPage module="basis" />} />
+        <Route path="/funding" element={<ReservedPage module="funding" />} />
+        <Route path="/relative-value" element={<Navigate to="/basis" replace />} />
         <Route path="/alerts" element={<ReservedPage module="alerts" />} />
         <Route path="/watchlist" element={<WatchlistPage />} />
+        <Route path="/venues" element={<ReservedPage module="venues" />} />
+        <Route path="/operations" element={<ReservedPage module="operations" />} />
+        <Route path="/events" element={<ReservedPage module="events" />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Routes>
     </Suspense>

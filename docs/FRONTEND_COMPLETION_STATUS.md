@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F1 — Data contracts / routing / shared polling**
+**F2 — Always-On Overview**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -26,8 +26,8 @@ are appended rather than rewriting prior results.
 
 | Milestone | Scope | Status |
 |---|---|---|
-| F1 | Data contracts / routing / shared polling | IN PROGRESS |
-| F2 | Always-On Overview | PENDING |
+| F1 | Data contracts / routing / shared polling | COMPLETE |
+| F2 | Always-On Overview | IN PROGRESS |
 | F3 | Market Structure | PENDING |
 | F4 | Event History + Rotation + Market Map integration | PENDING |
 | F5 | Basis / Relative Value | PENDING |
@@ -52,7 +52,24 @@ After every milestone:
 
 Primary OOS and Sensitivity are never run as part of this work.
 
+## Completed
+
+### 2026-08-24 — F1: Data contracts / routing / shared polling
+
+- Added typed frontend contracts for always-on market data, market structure,
+  relative value, opportunities, alerts, venue health, data quality, and operations.
+- Extended the single repository seam with cached backend reads and alert mutations;
+  page components still contain no raw fetch calls.
+- Added shared polling that retains the last completed snapshot during refresh/error
+  and reports unsupported repository capabilities explicitly.
+- Added the complete frozen v0.4 route map and four-group navigation, including
+  contextual opportunity detail and event archive routes.
+- Added cached venue-health polling to the shell Venues cell.
+- Updated the two approved zh-TW navigation supersessions: 自選清單 and 警報.
+- Targeted verification: `npm run typecheck`, `npm run lint`,
+  `npm run test:frontend-state`, and `npm run build` — PASS.
+- Diff audit: no backend, research, handoff, or frozen design file changed.
+
 ## Blockers
 
 - None.
-

@@ -92,6 +92,37 @@ function useAsync<T>(
   }
 }
 
+/**
+ * Shared bounded polling for v0.4 cached backend resources.
+ *
+ * The previous completed snapshot remains visible during refreshes and failures.
+ * A missing repository capability fails once with an explicit UNSUPPORTED message;
+ * page components never fall back to a raw fetch.
+ */
+export function usePollingSnapshot<T>(
+  run: (() => Promise<Snapshot<T>>) | undefined,
+  key: string,
+  intervalMs: number,
+  enabled = true,
+): AsyncResult<T> {
+  const [nonce, setNonce] = useState(0)
+  const [tick, setTick] = useState(0)
+  const requestKey = `${key}:${tick}:${nonce}`
+  const stableRun = useCallback(async () => {
+    if (!run) throw new Error('UNSUPPORTED: repository capability is unavailable')
+    return run()
+  }, [run])
+  const result = useAsync(stableRun, requestKey, enabled)
+
+  useEffect(() => {
+    if (!enabled || intervalMs <= 0) return
+    const timer = window.setInterval(() => setTick((value) => value + 1), intervalMs)
+    return () => window.clearInterval(timer)
+  }, [enabled, intervalMs])
+
+  return { ...result, reload: () => setNonce((value) => value + 1) }
+}
+
 export function useActiveEvent(): AsyncResult<MarketEvent | null> {
   const app = useAppData()
   return {

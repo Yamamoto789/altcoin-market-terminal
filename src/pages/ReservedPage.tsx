@@ -22,6 +22,13 @@ const MODULES: Record<string, { title: string; blurb: string; needs: string[] }>
       'Threshold and state-transition alerts on the five axes — EMA200 reclaim, recovery percentile crossing, alpha z-score breach. Needs a persistence layer the mock repository does not have.',
     needs: ['alert store', 'evaluation on each model tick', 'delivery channel'],
   },
+  'market-structure': { title: 'MARKET STRUCTURE', blurb: 'Cached OI, funding, liquidation and taker-flow contracts are connected through the typed repository seam.', needs: ['state distribution', 'quality-aware table', 'evidence panel'] },
+  basis: { title: 'BASIS', blurb: 'Same-unit relative-value comparisons are available from the completed backend cache.', needs: ['pair-type controls', 'comparison table', 'unsupported ledger'] },
+  funding: { title: 'FUNDING', blurb: 'Venue funding rates, intervals and timing remain separate and null-preserving.', needs: ['funding matrix', 'differential caveat', 'venue detail'] },
+  'opportunity-detail': { title: 'OPPORTUNITY DETAIL', blurb: 'The selected scanner row owns its depth tiers, fees, slippage and gate status.', needs: ['depth ladder', 'edge waterfall', 'quality checklist'] },
+  venues: { title: 'VENUE HEALTH', blurb: 'Venue, transport and capability health are read from cached operational endpoints.', needs: ['venue cards', 'capability matrix', 'transport table'] },
+  operations: { title: 'OPERATIONS', blurb: 'Process-local counters expose collection, requests, storage and scanner health.', needs: ['process health', 'request telemetry', 'retention status'] },
+  events: { title: 'EVENT HISTORY', blurb: 'Durable event snapshots remain available after restart.', needs: ['event archive', 'coverage', 'open event action'] },
 }
 
 export default function ReservedPage({ module }: { module: string }) {
