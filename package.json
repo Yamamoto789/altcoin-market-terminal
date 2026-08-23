@@ -1,7 +1,7 @@
 {
   "name": "binance-deleveraging-monitor",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "A Binance Futures cross-sectional deleveraging, recovery, and market-structure research terminal.",
   "scripts": {
@@ -12,10 +12,11 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.server.json",
     "lint": "eslint .",
-    "verify": "npm run typecheck && npm run lint && npm run verify:data && npm run test:model && npm run test:research-cache && npm run build",
+    "verify": "npm run typecheck && npm run lint && npm run test:frontend-state && npm run verify:data && npm run test:model && npm run test:research-cache && npm run build",
     "verify:data": "node --experimental-strip-types scripts/verify-repository.ts",
     "test:model": "tsx scripts/verify-model.ts",
     "test:research-cache": "tsx scripts/verify-research-feature-matrix.ts",
+    "test:frontend-state": "tsx scripts/verify-frontend-state.ts",
     "smoke:binance": "tsx scripts/smoke-binance.ts",
     "diagnose:events": "tsx scripts/diagnose-events.ts",
     "validate:factors": "tsx scripts/validate-factors.ts",

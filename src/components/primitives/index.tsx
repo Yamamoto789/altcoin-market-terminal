@@ -7,6 +7,10 @@ import type { CSSProperties, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from './Icon'
 import { INK } from '@/design/state'
+import { useI18n } from '@/i18n'
+
+const translated = (value: ReactNode, tr: (text: string) => string) =>
+  typeof value === 'string' ? tr(value) : value
 
 /* ── panel chrome ──────────────────────────────────────────────────── */
 
@@ -21,10 +25,11 @@ export function PanelHeader({
   right?: ReactNode
   className?: string
 }) {
+  const { tr } = useI18n()
   return (
     <div className={cn('ph', className)}>
-      <span className="pt">{title}</span>
-      {right ?? (note ? <span className="n text-[9.5px] text-ink-3">{note}</span> : null)}
+      <span className="pt">{tr(title)}</span>
+      {right ?? (note ? <span className="n text-[9.5px] text-ink-3">{translated(note, tr)}</span> : null)}
     </div>
   )
 }
@@ -56,9 +61,10 @@ export function Panel({
 
 /** Micro label — the uppercase 8.5px key used above every value. */
 export function Label({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  const { tr } = useI18n()
   return (
     <span className={cn('lbl', className)} style={style}>
-      {children}
+      {translated(children, tr)}
     </span>
   )
 }
@@ -78,9 +84,10 @@ export function Badge({
   className?: string
   style?: CSSProperties
 }) {
+  const { tr } = useI18n()
   return (
-    <span className={cn('b', variant, className)} style={style} title={title}>
-      {children}
+    <span className={cn('b', variant, className)} style={style} title={title ? tr(title) : undefined}>
+      {translated(children, tr)}
     </span>
   )
 }
@@ -102,6 +109,7 @@ export function StatCell({
   size?: number
   className?: string
 }) {
+  const { tr } = useI18n()
   return (
     <div
       className={cn(
@@ -109,14 +117,14 @@ export function StatCell({
         className,
       )}
     >
-      <Label>{label}</Label>
+      <Label>{tr(label)}</Label>
       <span
         className="n leading-none tracking-[-0.01em]"
         style={{ fontSize: size, color: color ?? INK.hi }}
       >
         {value}
       </span>
-      {sub ? <span className="n text-[9.5px] text-ink-3">{sub}</span> : null}
+      {sub ? <span className="n text-[9.5px] text-ink-3">{translated(sub, tr)}</span> : null}
     </div>
   )
 }
@@ -142,22 +150,23 @@ export function MetricGroup({
   note?: string
   rows: Metric[]
 }) {
+  const { tr } = useI18n()
   return (
     <div className="mg">
       <div className="flex items-center justify-between border-b border-rule bg-[#0E1217] px-3 pt-[9px] pb-[7px]">
         <div className="flex items-center gap-[7px]">
           <span className="block h-[10px] w-[2px]" style={{ background: accent }} />
-          <Label style={{ color: accent }}>{title}</Label>
+          <Label style={{ color: accent }}>{tr(title)}</Label>
         </div>
-        {note ? <span className="n text-[9px] text-ink-3">{note}</span> : null}
+        {note ? <span className="n text-[9px] text-ink-3">{tr(note)}</span> : null}
       </div>
       {rows.map((r) => (
-        <div className="mr" key={r.key} title={r.hint}>
-          <span className="mk">{r.key}</span>
+        <div className="mr" key={r.key} title={r.hint ? tr(r.hint) : undefined}>
+          <span className="mk">{tr(r.key)}</span>
           <div className="flex items-baseline gap-2">
-            {r.sub ? <span className="n text-[9px] text-ink-3">{r.sub}</span> : null}
+            {r.sub ? <span className="n text-[9px] text-ink-3">{translated(r.sub, tr)}</span> : null}
             <span className="mv" style={r.color ? { color: r.color } : undefined}>
-              {r.value}
+              {translated(r.value, tr)}
             </span>
           </div>
         </div>
@@ -184,14 +193,15 @@ export function Chip({
   count?: ReactNode
   title?: string
 }) {
+  const { tr } = useI18n()
   return (
     <button
       type="button"
       className={cn('f', active && (quiet ? 'qon' : 'on'))}
       onClick={onClick}
-      title={title}
+      title={title ? tr(title) : undefined}
     >
-      {children}
+      {translated(children, tr)}
       {count !== undefined ? (
         <span className="ml-[6px]" style={{ color: active ? INK.hi : INK.faint }}>
           {count}
@@ -213,11 +223,12 @@ export function SelectFace({
   dashed?: boolean
   icon?: ReactNode
 }) {
+  const { tr } = useI18n()
   return (
     <div className="sel-ctl" style={dashed ? { borderStyle: 'dashed' } : undefined}>
       {icon}
-      <Label>{label}</Label>
-      {value !== undefined ? <span className="n text-[10.5px] text-ink">{value}</span> : null}
+      <Label>{tr(label)}</Label>
+      {value !== undefined ? <span className="n text-[10.5px] text-ink">{translated(value, tr)}</span> : null}
       {!dashed ? <Icon name="chevronDown" size={8} color={INK.dim} width={1.4} /> : null}
     </div>
   )
@@ -284,11 +295,12 @@ export function EmptyState({
   actions?: ReactNode
   icon?: 'search' | 'watch' | 'event'
 }) {
+  const { tr } = useI18n()
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-[14px] px-10 py-8">
       <Icon name={icon} size={34} color="#2F3946" width={1.3} />
       <div className="text-center">
-        <div className="font-sans text-[13px] leading-none font-medium text-ink-hi">{title}</div>
+        <div className="font-sans text-[13px] leading-none font-medium text-ink-hi">{tr(title)}</div>
         {body ? (
           <div className="mt-2 max-w-[460px] font-sans text-[11px] leading-[1.6] text-ink-3">
             {body}
@@ -309,6 +321,7 @@ export function ErrorBanner({
   detail?: ReactNode
   action?: ReactNode
 }) {
+  const { tr } = useI18n()
   return (
     <div className="flex items-center gap-[11px] border-b border-[#4C2724] bg-[#190C0B] px-3 py-[10px]">
       <svg width="15" height="15" viewBox="0 0 15 15" className="shrink-0" aria-hidden="true">
@@ -317,7 +330,7 @@ export function ErrorBanner({
         <circle cx="7.5" cy="10.9" r="0.85" fill="#D2665F" />
       </svg>
       <div className="flex-1">
-        <div className="font-sans text-[11.5px] leading-none font-medium text-[#E08078]">{title}</div>
+        <div className="font-sans text-[11.5px] leading-none font-medium text-[#E08078]">{tr(title)}</div>
         {detail ? <div className="n mt-[5px] text-[10px] text-ink-2">{detail}</div> : null}
       </div>
       {action}
@@ -326,11 +339,14 @@ export function ErrorBanner({
 }
 
 export function StaleRibbon({ since }: { since: string }) {
+  const { locale } = useI18n()
   return (
     <div className="flex items-center gap-2 border-b border-rule bg-[#12100C] px-3 py-[6px]">
-      <Badge variant="b-warn">STALE</Badge>
+      <Badge variant="b-warn">{locale === 'zh-TW' ? '資料過時' : 'STALE'}</Badge>
       <span className="n text-[10px] text-ink-2">
-        Showing the last complete snapshot. Recovery metrics are frozen at {since}.
+        {locale === 'zh-TW'
+          ? `顯示最後一份完整快照；恢復指標停留於 ${since}。`
+          : `Showing the last complete snapshot. Recovery metrics are frozen at ${since}.`}
       </span>
     </div>
   )
@@ -346,12 +362,14 @@ export function CoverageWarning({
   requested: number
   reasons: { reason: string; count: number }[]
 }) {
+  const { locale } = useI18n()
   return (
     <div className="flex items-center gap-[11px] border-b border-[#4C3E1D] bg-[#12100C] px-3 py-[9px]">
-      <Badge variant="b-warn">{requested - computed} EXCLUDED</Badge>
+      <Badge variant="b-warn">{requested - computed} {locale === 'zh-TW' ? '排除' : 'EXCLUDED'}</Badge>
       <span className="n flex-1 text-[10.5px] text-ink-2">
-        {computed} of {requested} symbols computed. Percentiles are ranked against the computed set
-        only.
+        {locale === 'zh-TW'
+          ? `已計算 ${computed} / ${requested} 檔標的；百分位僅以完成計算的樣本排名。`
+          : `${computed} of ${requested} symbols computed. Percentiles are ranked against the computed set only.`}
       </span>
       <span className="n text-[10px] text-ink-3">
         {reasons.map((r) => `${r.count} ${r.reason}`).join(' · ')}

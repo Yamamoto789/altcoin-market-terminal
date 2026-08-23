@@ -12,6 +12,7 @@ import { AppShell } from '@/components/shell/AppShell'
 import {
   Badge,
   ErrorBanner,
+  EmptyState,
   Label,
   MetricGroup,
   Panel,
@@ -25,6 +26,8 @@ import {
   RelativeStrengthChart,
 } from '@/components/charts/Statistical'
 import { useActiveEvent, useSymbolDetail, useWatchlist } from '@/data/hooks'
+import { useAppData } from '@/data/app-state'
+import { useI18n } from '@/i18n'
 import { metricGroups } from '@/design/metricGroups'
 import {
   INK,
@@ -67,6 +70,7 @@ function levelKey(l: RecoveryLevel) {
 }
 
 function StructureLevels({ detail }: { detail: SymbolDetail }) {
+  const { t } = useI18n()
   const { asset, series } = detail
   const rows = useMemo(() => {
     const fromLevels = series.levels.map((l) => {
@@ -94,8 +98,8 @@ function StructureLevels({ detail }: { detail: SymbolDetail }) {
   return (
     <>
       <div className="ph">
-        <span className="pt">Structure &amp; Levels</span>
-        <span className="n text-[9.5px] text-ink-3">dist. from last</span>
+        <span className="pt">{t('symbol.structureLevels')}</span>
+        <span className="n text-[9.5px] text-ink-3">{t('symbol.distanceFromLast')}</span>
       </div>
       {rows.map((r) => {
         const d = ((asset.lastPrice - r.price) / r.price) * 100
@@ -126,6 +130,8 @@ export default function SymbolDetailPage() {
   const { symbol = '' } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const app = useAppData()
+  const { t } = useI18n()
   const { data: event } = useActiveEvent()
   const { data: detail, loading, error } = useSymbolDetail(event?.id, symbol)
   const { symbols: watchlist, toggle: toggleWatch } = useWatchlist()
@@ -172,19 +178,19 @@ export default function SymbolDetailPage() {
 
   return (
     <AppShell
-      module="Symbol Detail"
+      module={t('symbol.detail')}
       watchCount={watchlist.length}
       navFooter={
         detail ? (
           <div className="border-t border-rule px-3 py-[11px]">
-            <Label className="mb-2 block">Chart Layers</Label>
+            <Label className="mb-2 block">{t('symbol.chartLayers')}</Label>
             {[
               { k: 'EMA20', c: INK.ema20, v: fmtPrice(detail.asset.trend.ema20) },
               { k: 'EMA200', c: INK.ema200, v: fmtPrice(detail.asset.trend.ema200) },
-              { k: 'FOMO high', c: '#3E4A56', v: fmtPrice(detail.asset.crash.fomoHigh) },
-              { k: 'Recovery levels', c: INK.amber, v: '25/50/80' },
-              { k: 'Structural low', c: '#B84F49', v: fmtPrice(detail.asset.crash.structuralLow) },
-              { k: 'Wick low', c: '#7A3733', v: fmtPrice(detail.asset.crash.wickLow) },
+              { k: t('symbol.fomoHigh'), c: '#3E4A56', v: fmtPrice(detail.asset.crash.fomoHigh) },
+              { k: t('symbol.recoveryLevels'), c: INK.amber, v: '25/50/80' },
+              { k: t('symbol.structuralLow'), c: '#B84F49', v: fmtPrice(detail.asset.crash.structuralLow) },
+              { k: t('symbol.wickLow'), c: '#7A3733', v: fmtPrice(detail.asset.crash.wickLow) },
             ].map((l) => (
               <div key={l.k} className="flex items-center gap-[7px] py-[3.5px]">
                 <span className="block h-[2px] w-3 shrink-0" style={{ background: l.c }} />
@@ -196,15 +202,15 @@ export default function SymbolDetailPage() {
         ) : undefined
       }
       status={[
-        { key: 'Symbol', value: symbol },
-        { key: 'Interval', value: detail?.series.interval ?? DASH },
-        { key: 'Bars', value: detail ? String(detail.series.candles.length) : DASH },
-        { key: 'Event', value: event?.id ?? DASH },
+        { key: t('common.symbol'), value: symbol },
+        { key: t('common.interval'), value: detail?.series.interval ?? DASH },
+        { key: t('symbol.bars'), value: detail ? String(detail.series.candles.length) : DASH },
+        { key: t('shell.event'), value: app.state === 'NO_ACTIVE_EVENT' ? t('shell.none') : event?.id ?? DASH },
       ]}
       keys={[
-        { key: 'Esc', action: 'Back' },
-        { key: 'W', action: 'Watchlist' },
-        { key: 'J K', action: 'Next symbol' },
+        { key: 'Esc', action: t('common.back') },
+        { key: 'W', action: t('shell.watchlist') },
+        { key: 'J K', action: t('symbol.nextSymbol') },
       ]}
     >
       {error ? (
@@ -219,9 +225,17 @@ export default function SymbolDetailPage() {
         />
       ) : null}
 
-      {loading || !detail || !asset || !readout ? (
+      {app.state !== 'ACTIVE_EVENT' ? (
+        app.state === 'ERROR' ? (
+          <div className="flex flex-1 flex-col"><ErrorBanner title={t('overview.errorTitle')} detail={app.error?.message} /><EmptyState title={t('overview.errorTitle')} body={t('overview.errorBody')} icon="event" /></div>
+        ) : app.state === 'INITIALIZING' ? (
+          <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div>
+        ) : (
+          <EmptyState title={t('symbol.noEventTitle')} body={t('symbol.noEventBody')} icon="event" actions={<button type="button" className="btn" onClick={() => navigate('/rotation')}>{t('shell.rotation')}</button>} />
+        )
+      ) : loading || !detail || !asset || !readout ? (
         <div className="flex flex-1 items-center justify-center">
-          <span className="n text-[10.5px] text-ink-3">Loading {symbol} series…</span>
+          <span className="n text-[10.5px] text-ink-3">{t('symbol.loading')}</span>
         </div>
       ) : (
         <>
@@ -255,14 +269,14 @@ export default function SymbolDetailPage() {
             </div>
             <div className="flex flex-1 items-stretch">
               <StatCell
-                label="Recovery"
+                label={t('symbol.recovery')}
                 value={pct(asset.recovery.recoveryPct)}
                 sub={`max ${pct(asset.recovery.maxRecoveryPct)}`}
                 color={recInk}
                 size={17}
               />
               <StatCell
-                label="Recovery rank"
+                label={t('symbol.recoveryRank')}
                 value={`#${asset.recovery.recoveryRank}`}
                 sub={`of ${event?.universeSize ?? DASH} · P${percentile(
                   asset.recovery.recoveryPercentile,
@@ -270,20 +284,20 @@ export default function SymbolDetailPage() {
                 size={17}
               />
               <StatCell
-                label="Sector rank"
+                label={t('symbol.sectorRank')}
                 value={`#${asset.relative.sectorRank}`}
                 sub={`${asset.sector} · of ${asset.relative.sectorSize}`}
                 size={17}
               />
               <StatCell
-                label="Drawdown"
+                label={t('symbol.drawdown')}
                 value={signedPct(asset.crash.drawdownPct)}
                 sub={`wick ${signedPct(asset.crash.wickDrawdownPct)}`}
                 color={INK.down}
                 size={17}
               />
               <StatCell
-                label="Deleveraging alpha"
+                label={t('symbol.alpha')}
                 value={signedPct(asset.relative.deleveragingAlphaPct)}
                 sub={`${sigma(asset.relative.alphaZ)} cross-section`}
                 color={asset.relative.deleveragingAlphaPct > 0 ? INK.up : INK.down}
@@ -384,7 +398,7 @@ export default function SymbolDetailPage() {
 
               <div className="flex h-[192px] shrink-0 border-t border-rule-2">
                 <Panel
-                  title="Relative Strength"
+                  title={t('symbol.relativeStrength')}
                   note="normalised at crash low = 100"
                   className="min-w-0 flex-1 basis-0 border-r border-rule-2"
                 >
@@ -427,7 +441,7 @@ export default function SymbolDetailPage() {
                 </Panel>
 
                 <Panel
-                  title="Recovery Path"
+                  title={t('symbol.recoveryPath')}
                   note="hours from crash low"
                   className="min-w-0 flex-1 basis-0"
                 >
