@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F8 — Watchlist + Alerts**
+**F9 — Venue Health + Operations**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -33,8 +33,8 @@ are appended rather than rewriting prior results.
 | F5 | Basis / Relative Value | COMPLETE |
 | F6 | Funding Comparison | COMPLETE |
 | F7 | Arbitrage Scanner + opportunity detail + depth/slippage | COMPLETE |
-| F8 | Watchlist + Alerts | IN PROGRESS |
-| F9 | Venue Health + Operations | PENDING |
+| F8 | Watchlist + Alerts | COMPLETE |
+| F9 | Venue Health + Operations | IN PROGRESS |
 | F10 | Unified Symbol Detail | PENDING |
 | F11 | Complete EN / zh-TW coverage | PENDING |
 | F12 | State handling + 1440/1280 visual polish | PENDING |
@@ -148,6 +148,21 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, deterministic depth/fees/classification/API
   opportunity contract, and production build — PASS.
 - Diff audit: frontend data/page/route and ledger only; protected paths untouched.
+
+### 2026-08-24 — F8: Watchlist + Alerts
+
+- Rebuilt Watchlist as an always-on join of cached current-market and
+  market-structure rows, adding event recovery only when an event is available.
+- Kept all twelve frozen columns explicit and rendered missing event/venue fields
+  as unavailable rather than zero; add/remove continues through the repository seam.
+- Added alert rule and event workspaces for exactly the seven backend-supported rule
+  types, including create, enable/disable, delete confirmation, filtered event views,
+  and acknowledgement.
+- Kept rule payloads visible, URL views shareable, and alert semantics read-only with
+  respect to trade execution.
+- Targeted verification: typecheck, lint, deterministic alert CRUD/crossing/watchlist
+  and acknowledgement contract, frontend-state contract, and production build — PASS.
+- Diff audit: frontend pages/routes and ledger only; protected paths untouched.
 
 ## Blockers
 

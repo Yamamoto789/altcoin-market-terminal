@@ -16,6 +16,7 @@ const EventArchivePage = lazy(() => import('@/pages/EventArchivePage'))
 const BasisPage = lazy(() => import('@/pages/BasisPage'))
 const FundingPage = lazy(() => import('@/pages/FundingPage'))
 const OpportunityDetailPage = lazy(() => import('@/pages/OpportunityDetailPage'))
+const AlertsPage = lazy(() => import('@/pages/AlertsPage'))
 const ReservedPage = lazy(() => import('@/pages/ReservedPage'))
 
 function RouteFallback() {
@@ -43,7 +44,8 @@ export default function App() {
         <Route path="/basis" element={<BasisPage />} />
         <Route path="/funding" element={<FundingPage />} />
         <Route path="/relative-value" element={<Navigate to="/basis" replace />} />
-        <Route path="/alerts" element={<ReservedPage module="alerts" />} />
+        <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/alerts/rules/:id" element={<AlertsPage />} />
         <Route path="/watchlist" element={<WatchlistPage />} />
         <Route path="/venues" element={<ReservedPage module="venues" />} />
         <Route path="/operations" element={<ReservedPage module="operations" />} />
