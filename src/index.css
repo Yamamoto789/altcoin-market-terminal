@@ -657,3 +657,10 @@
     opacity: 0.7;
   }
 }
+
+/* Frozen desktop widths: the widest v0.4 tables fit the 1264px content area
+   at 1440 and remain internally scrollable inside the 1104px area at 1280. */
+table[class*="min-w-[1500px]"],
+table[class*="min-w-[1420px]"] {
+  min-width: 1262px;
+}

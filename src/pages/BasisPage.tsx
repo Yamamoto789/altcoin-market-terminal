@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
 import { Badge, Chip, ErrorBanner, Label, Panel, StaleRibbon } from '@/components/primitives'
-import { usePollingSnapshot, useWatchlist } from '@/data/hooks'
+import { presentationState, usePollingSnapshot, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
 import { DASH, pct, price, utcTime } from '@/design/format'
@@ -24,6 +24,7 @@ export default function BasisPage() {
   const pair: PairType = requested === 'spot-perp' || requested === 'future-perp' ? requested : 'perp-perp'
   const result = usePollingSnapshot(repo.getRelativeValue ? () => repo.getRelativeValue!() : undefined, 'relative-value', 30_000)
   const rows = pair === 'perp-perp' ? result.data?.comparisons ?? [] : []
+  const viewState = pair === 'perp-perp' ? presentationState(result, !result.loading && rows.length === 0) : 'UNSUPPORTED'
   const coverage = result.data?.coverage
   const zh = locale === 'zh-TW'
   const tabs: { key: PairType; en: string; zh: string }[] = [
@@ -48,7 +49,7 @@ export default function BasisPage() {
         [zh ? '可能配對' : 'Possible pairs', coverage?.possiblePairs],
         [zh ? '已計算' : 'Computed', coverage?.computedPairs],
         [zh ? '可執行輸入' : 'Executable inputs', coverage?.executablePairs],
-        [zh ? '資料狀態' : 'Data state', result.data?.stale ? 'STALE' : result.data ? 'FRESH' : DASH],
+        [zh ? '資料狀態' : 'Data state', viewState],
       ].map(([label, value]) => <div className="flex flex-col justify-center border-r border-rule px-4 last:border-r-0" key={String(label)}><Label>{label}</Label><div className="n mt-2 text-[17px] text-ink-hi">{value ?? DASH}</div></div>)}
     </div>
     <div className="border-b border-amber-900/50 bg-amber-950/20 px-[14px] py-2 text-[10px] text-amber-300">{zh ? '「可執行輸入」只表示即時 bid/ask 新鮮、時間對齊、未交叉且單位一致；不代表可操作套利。' : 'Executable inputs only means fresh, aligned, non-crossed bid/ask inputs with common units. It is not an actionable opportunity.'}</div>

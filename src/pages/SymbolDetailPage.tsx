@@ -166,7 +166,7 @@ export default function SymbolDetailPage() {
   const { symbol = '' } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const repo = useRepository()
   const { data: event } = useActiveEvent()
   const { data: detail, loading, error } = useSymbolDetail(event?.id, symbol)
@@ -255,7 +255,7 @@ export default function SymbolDetailPage() {
         { key: 'J K', action: t('symbol.nextSymbol') },
       ]}
     >
-      {error && event ? (
+      {error && event && !currentResult.data ? (
         <ErrorBanner
           title={`Could not load ${symbol}`}
           detail={error.message}
@@ -267,8 +267,8 @@ export default function SymbolDetailPage() {
         />
       ) : null}
 
-      {!event ? (
-        currentResult.loading ? <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div> : currentResult.error || !currentResult.data ? <div className="flex flex-1 flex-col"><ErrorBanner title={`Could not load ${symbol}`} detail={currentResult.error?.message} /><EmptyState title={t('overview.errorTitle')} body={t('overview.errorBody')} icon="event" /></div> : <div className="flex min-h-0 flex-1 flex-col"><div className="flex h-[92px] shrink-0 items-center border-b border-rule-2 bg-panel px-[18px]"><button type="button" onClick={() => navigate(back)} className="mr-4"><Icon name="arrowLeft" size={12} color={INK.dim}/></button><div><div className="n text-[23px] text-ink-hi">{symbol}</div><div className="mt-2 n text-[10px] text-ink-3">{currentResult.data.base} · USDT-M PERP · {t('shell.none')}</div></div><div className="ml-auto n text-[21px] text-ink-hi">{fmtPrice(currentResult.data.lastClose)}</div></div><UnifiedSections symbol={symbol} current={currentResult.data} structure={structureResult.data} relative={relativeResult.data} opportunity={opportunity} eventDetail={null} onWatch={() => toggleWatch(symbol)} watched={watchlist.includes(symbol)}/><div className="flex flex-1 items-center justify-center bg-[#090C10] text-[10px] text-ink-3">{t('symbol.noEventBody')}</div></div>
+      {!event || (error && Boolean(currentResult.data)) ? (
+        currentResult.loading ? <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div> : currentResult.error || !currentResult.data ? <div className="flex flex-1 flex-col"><ErrorBanner title={`Could not load ${symbol}`} detail={currentResult.error?.message} /><EmptyState title={t('overview.errorTitle')} body={t('overview.errorBody')} icon="event" /></div> : <div className="flex min-h-0 flex-1 flex-col"><div className="flex h-[92px] shrink-0 items-center border-b border-rule-2 bg-panel px-[18px]"><button type="button" onClick={() => navigate(back)} className="mr-4"><Icon name="arrowLeft" size={12} color={INK.dim}/></button><div><div className="n text-[23px] text-ink-hi">{symbol}</div><div className="mt-2 n text-[10px] text-ink-3">{currentResult.data.base} · USDT-M PERP · {event ? event.id : t('shell.none')}</div></div><div className="ml-auto n text-[21px] text-ink-hi">{fmtPrice(currentResult.data.lastClose)}</div></div><UnifiedSections symbol={symbol} current={currentResult.data} structure={structureResult.data} relative={relativeResult.data} opportunity={opportunity} eventDetail={null} onWatch={() => toggleWatch(symbol)} watched={watchlist.includes(symbol)}/><div className="flex flex-1 items-center justify-center bg-[#090C10] text-[10px] text-ink-3">{event ? (locale === 'zh-TW' ? '此標的不在目前事件樣本中；當前市場資料仍可使用。' : 'This symbol is outside the active event sample; current-market data remains available.') : t('symbol.noEventBody')}</div></div>
       ) : loading || !detail || !asset || !readout ? (
         <div className="flex flex-1 items-center justify-center">
           <span className="n text-[10.5px] text-ink-3">{t('symbol.loading')}</span>

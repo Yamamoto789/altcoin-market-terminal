@@ -38,6 +38,19 @@ export interface AsyncResult<T> {
   reload: () => void
 }
 
+export type PresentationState = 'INITIALIZING' | 'HEALTHY' | 'PARTIAL_DATA' | 'STALE' | 'EMPTY' | 'ERROR' | 'UNSUPPORTED'
+
+/** One display-state vocabulary for every cached v0.4 resource. */
+export function presentationState<T>(result: AsyncResult<T>, empty = false): PresentationState {
+  if (result.error?.message.startsWith('UNSUPPORTED:')) return 'UNSUPPORTED'
+  if (result.error && !result.snapshot) return 'ERROR'
+  if (result.loading && !result.snapshot) return 'INITIALIZING'
+  if (result.snapshot?.stale) return 'STALE'
+  if (result.error && result.snapshot) return 'PARTIAL_DATA'
+  if (empty) return 'EMPTY'
+  return 'HEALTHY'
+}
+
 interface Settled<T> {
   key: string
   snapshot: Snapshot<T> | null

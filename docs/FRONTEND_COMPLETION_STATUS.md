@@ -6,7 +6,7 @@ are appended rather than rewriting prior results.
 
 ## Current Milestone
 
-**F12 — State handling + 1440/1280 visual polish**
+**F13 — Live backend integration QA**
 
 ## Implementation Checkpoint — 2026-08-24
 
@@ -37,8 +37,8 @@ are appended rather than rewriting prior results.
 | F9 | Venue Health + Operations | COMPLETE |
 | F10 | Unified Symbol Detail | COMPLETE |
 | F11 | Complete EN / zh-TW coverage | COMPLETE |
-| F12 | State handling + 1440/1280 visual polish | IN PROGRESS |
-| F13 | Live backend integration QA | PENDING |
+| F12 | State handling + 1440/1280 visual polish | COMPLETE |
+| F13 | Live backend integration QA | IN PROGRESS |
 | F14 | Documentation + final audit | PENDING |
 
 ## Verification Policy
@@ -205,6 +205,22 @@ Primary OOS and Sensitivity are never run as part of this work.
 - Targeted verification: typecheck, lint, frontend locale/state contract, and
   production build — PASS.
 - Diff audit: frontend i18n/display consumers and ledger only; protected paths untouched.
+
+### 2026-08-24 — F12: State handling + 1440/1280 visual polish
+
+- Added the shared `INITIALIZING | HEALTHY | PARTIAL_DATA | STALE | EMPTY |
+  ERROR | UNSUPPORTED` presentation-state derivation while retaining prior snapshots.
+- Corrected widest-table sizing to the frozen 1262px contract: it fits the 1264px
+  content area at 1440 and scrolls only inside its container at 1280.
+- Fixed Unified Symbol Detail so a symbol outside the active-event sample falls back
+  to current-market data instead of remaining behind an event error/loading state.
+- Browser QA at 1280×800 covered all thirteen product/context routes with no page-level
+  horizontal overflow or unhandled alert; 1440×900 Overview, Arbitrage, and Symbol
+  Detail were visually inspected against the frozen terminal hierarchy.
+- Targeted verification: typecheck, lint, frontend-state contract, production build,
+  DOM overflow metrics, and rendered screenshots — PASS.
+- Diff audit: shared frontend state, responsive CSS, symbol fallback, and ledger only;
+  protected paths untouched.
 
 ## Blockers
 
