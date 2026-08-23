@@ -172,6 +172,22 @@ export const migrations: readonly Migration[] = [
       CREATE INDEX opportunities_asset_computed_idx ON opportunity_snapshots (canonical_asset, computed_at DESC);
     `,
   },
+  {
+    version: 2,
+    name: 'event_symbol_continuity',
+    sql: `
+      CREATE TABLE event_symbol_snapshots (
+        event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        symbol TEXT NOT NULL,
+        computed_at INTEGER NOT NULL,
+        payload_json TEXT NOT NULL,
+        coverage_json TEXT NOT NULL,
+        PRIMARY KEY (event_id, symbol)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX event_symbol_snapshots_computed_at_idx ON event_symbol_snapshots (computed_at DESC);
+      CREATE INDEX event_symbol_snapshots_symbol_idx ON event_symbol_snapshots (symbol, computed_at DESC);
+    `,
+  },
 ]
 
 const checksum = (migration: Migration) => createHash('sha256').update(`${migration.version}:${migration.name}:${migration.sql}`).digest('hex')

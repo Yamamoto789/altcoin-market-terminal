@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 3 — Event History**
+**Milestone 4 — Persistent Watchlist + Alert Core**
 
 ## Completed
 
@@ -63,11 +63,24 @@ must not be rewritten; corrections are appended as new notes.
 - Live persistence contained 527 instruments, 109,725 closed candles, and one
   always-on snapshot. Temporary smoke database was removed after verification.
 
+### 2026-08-24 — Milestone 3: Event history
+
+- Extended durable event lifecycle records with bounded latest per-symbol detail
+  continuity and indexed migration 2.
+- Made `/api/events` work with no current event and after backend restart.
+- Added `GET /api/events/:id` and a GET rotation read beside the existing POST
+  filter contract; overview, rotation, map, and symbol routes transparently use
+  the atomic snapshot for the current event or SQLite for historical events.
+- Preserved full `eventOnsetAt`, `eventDetectedAt`, and `stressPeakAt` values;
+  retrospective onset is never substituted for detection information time.
+- Added deterministic restart API verification for archive list/detail, overview,
+  GET/POST rotation, sector map, symbol detail, and null active event.
+- `npm run verify`: PASS. Frozen V1 and design-freeze paths unchanged.
+
 ## In Progress
 
-- Durable event lifecycle/history reads and restart restoration.
-- Historical event overview, rotation, map, and symbol snapshot endpoints while
-  preserving all current-event API contracts.
+- Durable alert-rule and alert-event schema/repositories.
+- CRUD, acknowledgement, and deterministic trigger-evaluation foundations.
 
 ## Blockers
 
@@ -95,8 +108,9 @@ must not be rewritten; corrections are appended as new notes.
 | `npm run smoke:binance` | PASS | 2026-08-24 |
 | Always-on market calculations/API | PASS | 2026-08-24 |
 | Live no-event market backend | PASS | 2026-08-24 |
+| Event history restart/API | PASS | 2026-08-24 |
 
 ## Next Action
 
-Complete durable event history and historical event snapshot APIs, including
-restart behavior and strict onset/detection information-time semantics.
+Implement persistent alert rules/events and CRUD/acknowledgement APIs without
+adding notification-provider or credential complexity.

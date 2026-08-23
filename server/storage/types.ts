@@ -99,6 +99,7 @@ export interface StorageRepositories {
   stressDiagnostics: import('./repositories/coreRepositories.ts').StressDiagnosticRepository
   events: import('./repositories/coreRepositories.ts').EventRepository
   eventSnapshots: import('./repositories/coreRepositories.ts').EventSnapshotRepository
+  eventSymbols: import('./repositories/coreRepositories.ts').EventSymbolRepository
   watchlists: import('./repositories/coreRepositories.ts').WatchlistRepository
   marketStructure: import('./repositories/coreRepositories.ts').MarketStructureRepository
   venueHealth: import('./repositories/coreRepositories.ts').VenueHealthRepository

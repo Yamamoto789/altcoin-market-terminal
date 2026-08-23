@@ -38,6 +38,11 @@ Migration 1 creates normalized tables and timestamp/instrument indexes for:
 - venue-health observations;
 - relative-value/arbitrage opportunity snapshots.
 
+Migration 2 adds one bounded latest-detail row per event and symbol. It overwrites
+that row on the next atomic event snapshot instead of appending a new full candle
+payload every 15 minutes, preserving restart continuity without unbounded detail
+snapshot growth.
+
 JSON columns retain source-specific or evolving payload detail beside normalized
 identity, timestamp, status, and quality fields. Missing financial values remain
 SQL `NULL`; they are not converted to zero.

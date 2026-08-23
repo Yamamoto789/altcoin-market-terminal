@@ -67,6 +67,11 @@ export class InstrumentRepository {
     return row ? instrumentFromRow(row) : null
   }
 
+  getByVenueSymbol(venue: InstrumentRecord['venue'], venueSymbol: string): InstrumentRecord | null {
+    const row = this.database.prepare('SELECT * FROM instruments WHERE venue = ? AND venue_symbol = ?').get(venue, venueSymbol) as Record<string, unknown> | undefined
+    return row ? instrumentFromRow(row) : null
+  }
+
   list(venue?: InstrumentRecord['venue']): InstrumentRecord[] {
     const rows = (venue
       ? this.database.prepare('SELECT * FROM instruments WHERE venue = ? ORDER BY canonical_id').all(venue)
@@ -224,6 +229,31 @@ export class EventSnapshotRepository {
   }
 }
 
+export class EventSymbolRepository {
+  constructor(private readonly storage: StorageDatabase) {}
+
+  saveMany(eventId: string, computedAt: number, entries: { symbol: string; payload: unknown }[], coverage: unknown): void {
+    const statement = this.storage.connection().prepare(`
+      INSERT INTO event_symbol_snapshots (event_id, symbol, computed_at, payload_json, coverage_json)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(event_id, symbol) DO UPDATE SET computed_at=excluded.computed_at,
+        payload_json=excluded.payload_json, coverage_json=excluded.coverage_json
+    `)
+    const encodedCoverage = encode(coverage)
+    this.storage.transaction(() => {
+      for (const entry of entries) statement.run(eventId, entry.symbol, timestamp(computedAt, 'computedAt'), encode(entry.payload), encodedCoverage)
+    })
+  }
+
+  get(eventId: string, symbol: string): { computedAt: number; payload: unknown; coverage: unknown } | null {
+    const row = this.storage.connection().prepare(`
+      SELECT computed_at, payload_json, coverage_json FROM event_symbol_snapshots
+      WHERE event_id = ? AND symbol = ?
+    `).get(eventId, symbol.toUpperCase()) as Record<string, unknown> | undefined
+    return row ? { computedAt: Number(row.computed_at), payload: decode(String(row.payload_json)), coverage: decode(String(row.coverage_json)) } : null
+  }
+}
+
 export class WatchlistRepository {
   constructor(private readonly storage: StorageDatabase) {}
 
@@ -344,7 +374,8 @@ export function createStorageRepositories(storage: StorageDatabase): StorageRepo
     instruments: new InstrumentRepository(database), exchangeMetadata: new ExchangeMetadataRepository(database),
     candles: new CandleRepository(storage), marketSnapshots: new MarketSnapshotRepository(database),
     stressDiagnostics: new StressDiagnosticRepository(database), events: new EventRepository(database),
-    eventSnapshots: new EventSnapshotRepository(database), watchlists: new WatchlistRepository(storage),
+    eventSnapshots: new EventSnapshotRepository(database), eventSymbols: new EventSymbolRepository(storage),
+    watchlists: new WatchlistRepository(storage),
     marketStructure: new MarketStructureRepository(database), venueHealth: new VenueHealthRepository(database),
     opportunities: new OpportunityRepository(database),
   }

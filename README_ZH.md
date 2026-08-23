@@ -17,6 +17,8 @@
 - 提供 Overview、Rotation、Symbol Detail 與 Market Map 介面。
 - 支援歷史事件重播、point-in-time universe、event-equal factor validation 與 frozen out-of-sample research。
 - 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、watchlists，以及後續 market-structure／opportunity records。
+- Backend restart 後仍可讀取 durable event archive，以及各 event 最新的 overview、
+  rotation、map 與 symbol snapshots。
 
 ## 畫面與介面
 

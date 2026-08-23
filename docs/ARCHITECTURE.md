@@ -68,6 +68,19 @@ Every response carries `computedAt`, `stale`, and universe coverage. Missing EMA
 ticker, or interval history is serialized as `null` with per-symbol quality metadata,
 not as zero.
 
+### Event history
+
+Every completed event-relative snapshot upserts the event lifecycle record and saves
+the latest overview, rotation, market-map, and per-symbol detail payload. The archive
+survives restart and is available through `GET /api/events`, `GET /api/events/:id`,
+and the existing event-relative route family. Both GET and backward-compatible POST
+rotation reads are supported. Current-event reads still prefer the atomic in-memory
+snapshot; historical reads use the durable repository.
+
+`eventOnsetAt` remains retrospective geometry. The persisted `eventDetectedAt` is
+the first closed-bar `knownAt` and is never replaced by onset when an event is read
+from history.
+
 ## Research pipeline
 
 ```text

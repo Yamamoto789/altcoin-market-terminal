@@ -181,6 +181,8 @@ export class SnapshotService {
       this.storage.eventSnapshots.save(snapshot.event.id, 'OVERVIEW', snapshot.computedAt, snapshot.overview, snapshot.coverage)
       this.storage.eventSnapshots.save(snapshot.event.id, 'ROTATION', snapshot.computedAt, snapshot.assets, snapshot.coverage)
       this.storage.eventSnapshots.save(snapshot.event.id, 'MARKET_MAP', snapshot.computedAt, snapshot.marketMap, snapshot.coverage)
+      this.storage.eventSymbols.saveMany(snapshot.event.id, snapshot.computedAt,
+        [...snapshot.details].map(([symbol, detail]) => ({ symbol, payload: detail })), snapshot.coverage)
       this.storageLastError = null
     } catch (error) {
       this.storageLastError = error instanceof Error ? error.message : String(error)

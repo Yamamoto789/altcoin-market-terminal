@@ -42,6 +42,7 @@ try {
     createdAt: now, updatedAt: now, closedAt: null,
   })
   repositories.eventSnapshots.save('EVT-TEST', 'OVERVIEW', now, { event: 'EVT-TEST' }, { computed: 1 })
+  repositories.eventSymbols.saveMany('EVT-TEST', now, [{ symbol: 'BTCUSDT', payload: { asset: { symbol: 'BTCUSDT' } } }], { computed: 1 })
   assert.deepEqual(repositories.watchlists.set(['btcusdt', 'ETHUSDT', 'BTCUSDT'], 'default', now), ['BTCUSDT', 'ETHUSDT'])
   repositories.marketStructure.save({
     instrumentId: instrument.id, venue: 'BINANCE', observationType: 'OPEN_INTEREST',
@@ -70,6 +71,7 @@ try {
   assert.equal(persisted.marketSnapshots.latest()?.payload && (persisted.marketSnapshots.latest()!.payload as { status: string }).status, 'OK')
   assert.equal(persisted.stressDiagnostics.latest(1).length, 1)
   assert.equal(persisted.eventSnapshots.latest('EVT-TEST', 'OVERVIEW')?.computedAt, now)
+  assert.equal((persisted.eventSymbols.get('EVT-TEST', 'btcusdt')?.payload as { asset: { symbol: string } }).asset.symbol, 'BTCUSDT')
   assert.equal(persisted.marketStructure.list(instrument.id, 'OPEN_INTEREST', 0, now).length, 1)
   assert.equal(persisted.venueHealth.latest()[0]?.state, 'CONNECTED')
   assert.equal(persisted.opportunities.latest('CROSS_EXCHANGE')[0]?.netEdgePct, null)

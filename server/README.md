@@ -6,6 +6,8 @@ Durable state uses built-in `node:sqlite` with startup migrations and WAL. The d
 
 The always-on market snapshot is built from the same closed-candle cache before event-relative recovery analysis. `/api/market/status`, `/api/market/breadth`, `/api/market/symbols`, `/api/market/symbols/:symbol`, and `/api/market/stress` remain populated under `Event = NONE`. They expose descriptive cross-sectional market state and detector conditions, not predictive Alpha.
 
+Event lifecycle records and the latest overview, rotation, map, and symbol-detail snapshots are durable. `/api/events` remains available with no current event and after restart. Historical route reads use SQLite, while a matching current event continues to use the atomic in-memory snapshot. Persisted onset and detection timestamps retain their original distinct semantics.
+
 Sector metadata is a maintained static map in `config/sectors.ts`; unknown bases are `Other`. Sector relative strength requires at least two aligned computed peers. When fewer exist, `vsSectorPct` is neutral (`0`) and the chart's sector curve is flat at `100`, rather than inventing precision.
 
 `volumeZ` is provisional. It robustly compares the recovery-window mean quote volume with equal-length rolling windows in the cached pre-event history. It returns neutral `0` when fewer than two equal-length baseline windows are available.
