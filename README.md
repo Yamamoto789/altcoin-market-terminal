@@ -134,6 +134,8 @@ Copy `.env.example` to `.env` only when local overrides are needed. `.env` files
 
 For a direct production process or a non-root Docker deployment with persistent
 SQLite storage and health checks, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The public-data credential and no-execution boundary is documented in
+[docs/SECURITY.md](docs/SECURITY.md).
 
 ## Verification
 

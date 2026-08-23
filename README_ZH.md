@@ -133,6 +133,8 @@ npm run dev:api
 
 需要直接 production process，或使用 non-root Docker、persistent SQLite 與
 healthcheck 部署時，請參閱 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+Public-data credential 與禁止 execution 的邊界請參閱
+[docs/SECURITY.md](docs/SECURITY.md)。
 
 ## 驗證
 

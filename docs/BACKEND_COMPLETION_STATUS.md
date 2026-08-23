@@ -6,7 +6,7 @@ must not be rewritten; corrections are appended as new notes.
 
 ## Current Milestone
 
-**Milestone 19 — Security and Configuration**
+**Milestone 20 — Testing and Final Audit**
 
 ## Completed
 
@@ -371,10 +371,30 @@ must not be rewritten; corrections are appended as new notes.
 - Docker/Podman is not installed on this Mac, so an actual image build was not
   claimed; the documented build command remains for the Docker-capable VPS.
 
+### 2026-08-24 — Milestone 19: Security and configuration
+
+- Confirmed all current exchange integrations use public market-data interfaces;
+  adapters expose no account, position, wallet, signature, private-stream, order,
+  cancellation, or execution capability. Hyperliquid POSTs query public `/info`.
+- Confirmed the only frontend variables are data source, API base URL, and local
+  Vite proxy target. No exchange credential is required or accepted by the UI.
+- Added `npm run test:security`, which scans tracked and non-ignored files without
+  printing candidate values and rejects common credential/private-key signatures,
+  non-empty sensitive example values, sensitive files, Vite secret variables,
+  authenticated venue methods, execution surfaces, and broad Docker copies.
+- Current audit: 191 repository files checked, zero findings. Separate full Git
+  history scan across 23 commits found zero credential-signature file hits; history
+  also contains no blob above 10 MiB.
+- `npm audit --omit=dev`: PASS, 0 vulnerabilities. Runtime `.env` values on a VPS
+  remain an operator responsibility and cannot be inspected by repository audit.
+- Added `docs/SECURITY.md` covering localhost defaults, reverse-proxy authentication,
+  firewall/TLS, log redaction, frontend-public configuration, and no-execution scope.
+
 ## In Progress
 
-- Audit repository and runtime configuration for secrets, frontend credential
-  exposure, unsafe network methods, order execution, and tracked sensitive files.
+- Run final clean-install verification, all deterministic backend tests, safe public
+  live smokes, documentation audit, secret/large-file audit, status/diff, and Frozen
+  V1 integrity checks without rerunning OOS or sensitivity.
 
 ## Blockers
 
@@ -431,8 +451,10 @@ must not be rewritten; corrections are appended as new notes.
 | Structured observability, redaction, and shutdown state | PASS | 2026-08-24 |
 | Production process startup and graceful SIGTERM smoke | PASS | 2026-08-24 |
 | Docker/VPS deployment contract | PASS (static; Docker unavailable locally) | 2026-08-24 |
+| Repository/current-history secret and execution audit | PASS (0 findings) | 2026-08-24 |
+| Production dependency audit | PASS (0 vulnerabilities) | 2026-08-24 |
 
 ## Next Action
 
-Complete the secret/config/execution-surface audit and add deterministic safeguards
-without introducing market-data credentials or order-placement capabilities.
+Complete the final documentation and verification matrix, then report exact live
+coverage, unsupported capabilities, commits, and protected-research integrity.
