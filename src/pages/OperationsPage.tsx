@@ -11,6 +11,10 @@ const elapsed = (ms: number | undefined) => ms === undefined ? DASH : `${Math.fl
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {}
 const shown = (value: unknown): ReactNode => value === null || value === undefined ? DASH : typeof value === 'boolean' ? (value ? 'YES' : 'NO') : typeof value === 'number' ? value.toLocaleString('en-US') : String(value)
 const at = (value: unknown) => typeof value === 'number' ? `${utcTime(value)} UTC` : DASH
+const originDisplay = (value: unknown) => {
+  const text = String(value ?? '')
+  try { const parsed = new URL(text); return { host: parsed.host, title: parsed.origin } } catch { const clean = text.split(/[?#]/)[0].replace(/^https?:\/\//, '').replace(/^.*@/, ''); return { host: clean.split('/')[0] || DASH, title: clean || DASH } }
+}
 
 function Metrics({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
   return <Panel title={title}>{rows.map(([key, value]) => <div className="mr border-b border-rule" key={key}><span className="mk">{key}</span><span className="mv">{value}</span></div>)}</Panel>
@@ -67,7 +71,7 @@ export default function OperationsPage() {
 
     <div className="operations-grid grid shrink-0 grid-cols-3 gap-px bg-rule-2">{panels.map((panel) => <Metrics key={panel.title} {...panel} />)}</div>
 
-    <Panel title={zh ? '請求傳輸' : 'Request Transport'} note={`${requests.length} origins`} className="min-h-[180px] shrink-0 border-t border-rule-2"><div className="overflow-auto"><table className="rt w-full"><thead><tr>{(zh ? ['來源','佇列','進行中','斷路器','成功','失敗','失敗數','重試','最後錯誤'] : ['Origin','Queue','In Flight','Circuit','Last OK','Last Fail','Fails','Retries','Last Error']).map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>{requests.map((request, index) => <tr key={String(request.origin ?? index)}>{['origin','queued','inFlight','circuit','lastSuccessfulAt','lastFailureAt','consecutiveFailures','totalRetries','lastError'].map((key) => <td className={`${key === 'origin' || key === 'lastError' ? 'l' : ''} n`} key={key}>{key.includes('At') ? at(request[key]) : shown(request[key])}</td>)}</tr>)}</tbody></table></div></Panel>
+    <Panel title={zh ? '請求傳輸' : 'Request Transport'} note={`${requests.length} origins`} className="min-h-[180px] shrink-0 border-t border-rule-2"><div className="overflow-auto"><table className="rt operations-transport w-full"><colgroup>{[160,60,72,100,94,94,58,62,240].map((width, index) => <col key={index} style={{ width }} />)}</colgroup><thead><tr>{(zh ? ['來源','佇列','進行中','斷路器','成功','失敗','失敗數','重試','最後錯誤'] : ['Origin','Queue','In Flight','Circuit','Last OK','Last Fail','Fails','Retries','Last Error']).map((label, index) => <th className={index === 0 || index === 8 ? 'l' : ''} key={label}>{label}</th>)}</tr></thead><tbody>{requests.map((request, index) => <tr key={String(request.origin ?? index)}>{['origin','queued','inFlight','circuit','lastSuccessfulAt','lastFailureAt','consecutiveFailures','totalRetries','lastError'].map((key) => { const origin = originDisplay(request[key]); return <td className={`${key === 'origin' || key === 'lastError' ? 'l' : ''} n`} key={key} title={key === 'origin' ? origin.title : undefined}>{key === 'origin' ? origin.host : key.includes('At') ? at(request[key]) : shown(request[key])}</td> })}</tr>)}</tbody></table></div></Panel>
     <div className="flex h-[34px] shrink-0 items-center gap-3 border-t border-rule-2 bg-panel-2 px-[14px]"><Badge variant={data?.semantics.apiReadsTriggerExchangeRequests === false ? 'b-rot' : 'b-warn'}>CACHED READS</Badge><span className="text-[9.5px] text-ink-3">{zh ? 'API 讀取不會觸發交易所請求；錯誤內容已清理。' : 'API reads do not trigger exchange requests; errors are sanitised.'}</span><span className="n ml-auto text-[9.5px] text-ink-3">health {shown(snapshotHealth.ok)}</span></div>
   </AppShell>
 }

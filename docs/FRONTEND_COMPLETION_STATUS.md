@@ -332,3 +332,92 @@ Primary OOS and Sensitivity are never run as part of this work.
   `89f338e8b01cc205c489f3f50b6ffcf428081139f8a42b897bbb3c81a894e3fc`.
 - Protected-path audit: no diff under `design/v0.4/`, `design/v0.1.1/`, `research/`,
   `server/research/`, or `research/specs/frozen-v1.json`.
+
+## FINAL RE-QA REMEDIATION
+
+### Release blocker and root cause
+
+- Received the final Claude design re-QA with one release blocker and the remaining
+  responsive, table, locale, and diagnostic conformance findings. Each finding was
+  checked against the frozen artboards, `handoff/UI_V0.4_IMPLEMENTATION.md`, and the
+  current implementation before editing.
+- The runaway request loop was confirmed in the shared data abstraction: `useAsync`
+  treated the `run` callback's JavaScript identity as request identity, while many
+  polling pages correctly expressed semantic identity in a key but supplied an inline
+  closure. A fetch state update therefore created a new closure and restarted the
+  effect immediately.
+- `useAsync` now stores the latest callback separately and restarts only for the
+  semantic request key, explicit reload nonce, or enabled state. The same-render
+  callback is installed before the request effect, so symbol, opportunity kind,
+  event, alert view, and other real parameter changes use current values without a
+  stale closure. The existing single interval remains the only polling scheduler.
+
+### Deterministic polling tests
+
+- Added `npm run test:polling` to the standard `npm run verify` gate. It mounts a
+  component that intentionally passes an inline callback and verifies: same-key
+  rerenders make no request; cadence makes one refresh; a semantic key change refreshes
+  immediately with current parameters; disabled mode makes no request; unmount clears
+  the timer; and error / not-found rerenders do not form a feedback loop.
+- Extended frontend conformance checks for measured zero versus null, 28px headers,
+  zh-TW table-header typography, Market Structure compact-column order, Overview
+  `vs EMA20` reduction, frozen colgroups, Basis/Funding display anatomy, origin widths,
+  and Symbol Detail translations.
+
+### Request-count browser verification
+
+- Counts below are clean-route totals over 8.2 seconds through a local counting proxy
+  in front of the live Vite/API pair. They include React StrictMode's two initial reads
+  and shared shell health/event/venue/watchlist reads, so totals are intentionally
+  higher than each page hook's isolated cadence.
+- Valid Symbol Detail: 24 total; current symbol 2, structure symbol 2, relative-value
+  asset 2, cross-exchange scanner 9, and shared shell reads 9.
+- Not-found Symbol Detail: 24 total; each not-found symbol/structure/relative endpoint
+  was called exactly 2 times at initial load, scanner cadence was 9, and there was no
+  repeated 404 feedback loop.
+- Venue Health: 15 total; venue status 4, data quality 2, operations 2, shared reads 7.
+  Arbitrage: 21 total; cross-exchange scanner 9, status 3, shared reads 9.
+- Basis 11; Funding 11; Watchlist 13; Alerts 13; Operations 11; Market Structure Map
+  11; Rotation 9; Opportunity Detail 18; Event Archive 8; Overview 17; Market Structure
+  11. No route produced hundreds of requests per second.
+
+### Remaining visual findings fixed
+
+- Overview CURRENT MARKET EXTREMES now uses the frozen eight-field anatomy, drops
+  `vs EMA20` at 1280, and contains the remaining compact row inside its own reachable
+  table scroll region without page-level overflow; 1440 retains the complete column set.
+- Market Structure's 1280 `Liquidations` column now occupies slot 7, directly after
+  Taker Imbalance and before the fenced State column. All table headers localise in
+  zh-TW; computed browser styles are 9.5px, approximately `.02em`, and no uppercase
+  transformation. Shared table header height is 28px.
+- Basis shows `PERP`, keeps execution venues in the LEG A / LEG B context, and renders
+  only the signed backend executable directional percentage in its percentage column.
+  Funding uses the frozen short venue-pair display (`HL`, `BIN`) with the full pair in
+  title detail and keeps the published 1280 timing merge.
+- Arbitrage Markets now displays market-type pairs (`PERP·PERP`) instead of repeating
+  venue identity. Classification calculations and styling were not changed.
+- Venue Health uses the frozen 130px Origin width and readable sanitized hosts, and
+  presents historical coverage as labelled rows with human-readable UTC timestamps.
+  Operations now has explicit transport widths and readable origins. No credential,
+  path query, or raw camelCase timestamp is exposed as primary UI.
+- Watchlist and both Alerts tables now carry their frozen per-column width contracts.
+  Symbol Detail's remaining static CURRENT MARKET, BACKEND FIELDS, watch action,
+  Funding, Taker, liquidation-coverage, CURRENT, and alert strings use locale keys.
+
+### Final browser and verification results
+
+- Live backend: 1440 English and 1280 Traditional Chinese sweeps covered Overview,
+  Market Structure, Rotation, Market Map, Basis, Funding, Arbitrage, Opportunity Detail,
+  Watchlist, Alerts, Venue Health, Operations, valid Symbol Detail, and not-found Symbol
+  Detail. Every route had zero page-level horizontal overflow, zero lingering skeletons,
+  and zero browser console errors.
+- Deterministic ACTIVE_EVENT fixture: CURRENT MARKET remained first and EVENT RECOVERY
+  followed it. Classification-only QA configuration with zero-fee environment overrides
+  showed 3 ACTIONABLE and 3 THEORETICAL rows simultaneously; `.cls-act`, `.cls-theo`,
+  hatch, rails, and the no-profit-guarantee language remained distinct. No product or
+  research data was modified.
+- `npm run verify` — PASS. v0.4 verifier — `v0.4 design freeze intact`. v0.1.1 verifier
+  — `design freeze intact`. No diff exists under either frozen design tree, research,
+  `server/research/`, or `research/specs/frozen-v1.json`.
+- Frozen V1 changed: NO. Primary OOS rerun: NO. Sensitivity rerun: NO. Backend financial
+  semantics changed: NO. Release preparation performed: NO.

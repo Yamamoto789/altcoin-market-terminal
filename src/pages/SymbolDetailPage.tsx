@@ -140,7 +140,7 @@ function UnifiedSections({ symbol, current, structure, relative, opportunity, ev
   onWatch: () => void
   watched: boolean
 }) {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   const navigate = useNavigate()
   const zh = locale === 'zh-TW'
   const state = structure?.state
@@ -154,12 +154,12 @@ function UnifiedSections({ symbol, current, structure, relative, opportunity, ev
   ]
   return <>
     <div className="flex h-[30px] shrink-0 border-b border-rule-2 bg-panel-2">{sections.map((section) => <div className="flex flex-1 items-center gap-2 border-r border-rule px-3 last:border-r-0" key={section.key}><span className="n text-[9px] text-ink-2">{section.key}</span><Badge variant={section.present ? 'q-fresh' : 'b-none'}>{enumLabel(section.present ? 'PRESENT' : 'ABSENT', locale)}</Badge></div>)}</div>
-    <SectionBand title={zh ? '價格 / 恢復' : 'Price / Recovery'} rail="#C99A3A" note={current ? 'CURRENT MARKET' : 'ABSENT'} />
-    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-6"><div><Label>{zh ? '當前市場' : 'Current Market'}</Label><div className="mt-2 n text-[18px] text-ink-hi">{fmtPrice(current?.lastClose)}</div></div><div className="n text-[10px] text-ink-2">24H {signedPct(current?.returnsPct.h24)} · 6H {signedPct(current?.returnsPct.h6)}</div><div className="text-[9.5px] text-ink-3">{eventDetail ? `${zh ? '事件恢復' : 'Event recovery'} ${pct(eventDetail.asset.recovery.recoveryPct)}` : (zh ? '沒有事件恢復基準' : 'No event-recovery baseline')}</div><button type="button" className="btn ml-auto" onClick={onWatch}>{watched ? '✓ Watch' : '+ Watch'}</button></div></SectionRegion>
+    <SectionBand title={zh ? '價格 / 恢復' : 'Price / Recovery'} rail="#C99A3A" note={current ? t('symbol.currentMarket') : 'ABSENT'} />
+    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-6"><div><Label>{t('symbol.currentMarket')}</Label><div className="mt-2 n text-[18px] text-ink-hi">{fmtPrice(current?.lastClose)}</div></div><div className="n text-[10px] text-ink-2">24H {signedPct(current?.returnsPct.h24)} · 6H {signedPct(current?.returnsPct.h6)}</div><div className="text-[9.5px] text-ink-3">{eventDetail ? `${zh ? '事件恢復' : 'Event recovery'} ${pct(eventDetail.asset.recovery.recoveryPct)}` : (zh ? '沒有事件恢復基準' : 'No event-recovery baseline')}</div><button type="button" className="btn ml-auto" onClick={onWatch}>{watched ? t('symbol.watching') : t('symbol.watch')}</button></div></SectionRegion>
     <SectionBand title={zh ? '市場結構' : 'Market Structure'} rail="#A98BE8" note={state ? enumLabel(state.state, locale) : 'ABSENT'} />
     <SectionRegion rail="#A98BE8" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-4">{state ? <Badge variant={`ms-${state.state.toLowerCase().replace('_', '-')}`}>{enumLabel(state.state, locale)}</Badge> : <Badge variant="q-missing">{enumLabel('MISSING', locale)}</Badge>}<span className="n text-[9px] text-ink-3">{state?.reasonCodes.join(' · ') || DASH}</span><button type="button" className="btn ml-auto" onClick={() => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)}>{zh ? '證據' : 'Evidence'}</button></div></SectionRegion>
-    <SectionBand title={zh ? '部位狀況' : 'Positioning'} rail="#5B93C4" note={state ? 'BACKEND FIELDS' : 'ABSENT'} />
-    <SectionRegion rail="#5B93C4" className="grid shrink-0 grid-cols-4 bg-panel">{[['OI Δ', signedPct(state?.openInterest.changePct)], ['Funding', state?.funding.rate == null ? DASH : pct(state.funding.rate * 100, 4)], ['Taker', signedPct(state?.takerFlow.imbalance)], ['Liq cov', state?.liquidations.coverage ?? DASH]].map(([key, value]) => <div className="border-r border-rule p-3 last:border-r-0" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</SectionRegion>
+    <SectionBand title={zh ? '部位狀況' : 'Positioning'} rail="#5B93C4" note={state ? t('symbol.backendFields') : 'ABSENT'} />
+    <SectionRegion rail="#5B93C4" className="grid shrink-0 grid-cols-4 bg-panel">{[['OI Δ', signedPct(state?.openInterest.changePct)], [t('symbol.funding'), state?.funding.rate == null ? DASH : pct(state.funding.rate * 100, 4)], [t('symbol.taker'), signedPct(state?.takerFlow.imbalance)], [t('symbol.liquidationCoverage'), state?.liquidations.coverage ?? DASH]].map(([key, value]) => <div className="border-r border-rule p-3 last:border-r-0" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</SectionRegion>
     <SectionBand title={zh ? '事件脈絡' : 'Event Context'} rail="#C99A3A" note={eventDetail ? 'ACTIVE EVENT' : 'ABSENT'} />
     <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3">{eventDetail ? <div className="grid grid-cols-4 gap-px">{[['Drawdown', signedPct(eventDetail.asset.crash.drawdownPct)], ['Recovery', pct(eventDetail.asset.recovery.recoveryPct)], ['Alpha', signedPct(eventDetail.asset.relative.deleveragingAlphaPct)], ['Rank', `#${eventDetail.asset.recovery.recoveryRank}`]].map(([key, value]) => <div className="border-r border-rule px-3" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</div> : <div className="inact">{zh ? '目前沒有活動事件；本區塊按合約省略。' : 'No active event; this section is contractually absent.'}</div>}</SectionRegion>
     <SectionBand title={zh ? '相對價值' : 'Relative Value'} rail="#74ADDA" note={comparison ? `${comparison.venueA} ↔ ${comparison.venueB}` : 'ABSENT'} />
@@ -251,7 +251,7 @@ export default function SymbolDetailPage() {
       status={[
         { key: t('common.symbol'), value: symbol },
         { key: t('common.interval'), value: detail?.series.interval ?? '15m' },
-        { key: t('symbol.bars'), value: detail ? String(detail.series.candles.length) : currentResult.data ? 'CURRENT' : DASH },
+        { key: t('symbol.bars'), value: detail ? String(detail.series.candles.length) : currentResult.data ? t('symbol.current') : DASH },
         { key: t('shell.event'), value: event?.id ?? t('shell.none') },
       ]}
       keys={[
@@ -380,10 +380,10 @@ export default function SymbolDetailPage() {
                   className="btn pri flex-1"
                   onClick={() => toggleWatch(asset.symbol)}
                 >
-                  {watchlist.includes(asset.symbol) ? '✓ Watching' : '+ Watchlist'}
+                  {watchlist.includes(asset.symbol) ? t('symbol.watching') : t('symbol.watchlistAction')}
                 </button>
                 <button type="button" className="btn">
-                  Alert
+                  {t('symbol.alert')}
                 </button>
               </div>
             </div>

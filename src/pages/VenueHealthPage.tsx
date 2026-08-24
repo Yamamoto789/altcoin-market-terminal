@@ -3,7 +3,7 @@ import { Badge, ErrorBanner, Panel } from '@/components/primitives'
 import { usePollingSnapshot, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
-import { DASH, utcTime } from '@/design/format'
+import { DASH, utcDateTime, utcTime } from '@/design/format'
 import type { VenueId } from '@/data/terminal-types'
 
 const VENUES: VenueId[] = ['BINANCE', 'OKX', 'BYBIT', 'HYPERLIQUID']
@@ -11,6 +11,18 @@ const CAPS = ['INSTRUMENTS','TICKER','TOP_OF_BOOK','FUNDING','OPEN_INTEREST','MA
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {}
 const stamp = (value: number | null | undefined) => value == null ? DASH : `${utcTime(value)} UTC`
 const age = (value: number | null | undefined, now: number) => value == null ? DASH : `${Math.max(0, (now - value) / 1_000).toFixed(1)}s`
+const originDisplay = (value: unknown) => {
+  const text = String(value ?? '')
+  try { const parsed = new URL(text); return { host: parsed.host, title: parsed.origin } } catch { const clean = text.split(/[?#]/)[0].replace(/^https?:\/\//, '').replace(/^.*@/, ''); return { host: clean.split('/')[0] || DASH, title: clean || DASH } }
+}
+const coverageLabel: Record<string, string> = {
+  binanceLiquidations: 'Binance Liquidations', venueTopOfBook: 'Venue Top of Book', venueRestSnapshots: 'Venue REST Snapshots',
+  historicalAvailable: 'Historical available', liveCoverageFrom: 'Live coverage from', retained: 'Retained', historicalCoverageFrom: 'Historical coverage from',
+}
+const coverageLabelZh: Record<string, string> = {
+  binanceLiquidations: 'Binance 清算', venueTopOfBook: '交易所最佳買賣價', venueRestSnapshots: '交易所 REST 快照',
+  historicalAvailable: '歷史資料可用', liveCoverageFrom: '即時覆蓋起點', retained: '已保留', historicalCoverageFrom: '歷史覆蓋起點',
+}
 const venueForOrigin = (origin: unknown): VenueId | null => {
   const text = String(origin ?? '').toLowerCase()
   if (text.includes('binance')) return 'BINANCE'
@@ -31,6 +43,13 @@ export default function VenueHealthPage() {
   const requests = Array.isArray(operations.data?.requests) ? operations.data.requests.map(asRecord) : []
   const now = quality.data?.computedAt ?? status.snapshot?.computedAt ?? operations.data?.computedAt ?? 0
   const zh = locale === 'zh-TW'
+  const historyLabels = zh ? coverageLabelZh : coverageLabel
+  const historicalRows = Object.entries(quality.data?.historicalCoverage ?? {}).flatMap(([section, value]) =>
+    Object.entries(asRecord(value)).map(([field, fieldValue]) => ({
+      label: `${historyLabels[section] ?? section} · ${historyLabels[field] ?? field}`,
+      value: typeof fieldValue === 'number' && field.toLowerCase().includes('from') ? `${utcDateTime(fieldValue)} UTC` : typeof fieldValue === 'boolean' ? (fieldValue ? 'YES' : 'NO') : fieldValue == null ? 'UNKNOWN' : String(fieldValue),
+    })),
+  )
 
   return <AppShell module={zh ? '交易所狀態' : 'Venue Health'} watchCount={symbols.length} keys={[]} status={[
     { key: zh ? '已配置' : 'Configured', value: String(quality.data?.coverage.venuesConfigured ?? venues.length) },
@@ -72,8 +91,8 @@ export default function VenueHealthPage() {
 
     <div className="flex min-h-0 flex-1">
       <Panel title={zh ? '能力矩陣' : 'Capability Matrix'} note={zh ? '不支援與缺失是明確狀態' : 'Unsupported and missing are explicit states'} className="min-w-0 flex-1 border-r border-rule-2"><div className="min-h-0 flex-1 overflow-auto"><table className="rt w-full"><thead><tr><th className="l">{zh ? '能力' : 'Capability'}</th>{VENUES.map((venue) => <th key={venue}>{venue}</th>)}</tr></thead><tbody>{CAPS.map((capability) => <tr key={capability}><td className="l n text-ink-hi">{capability}</td>{VENUES.map((venue) => { const row = quality.data?.venues.find((item) => item.venue === venue); const supported = row?.capabilities[capability]; return <td key={venue}><Badge variant={supported === 'SUPPORTED' ? 'q-fresh' : supported === 'UNSUPPORTED' ? 'q-unsup' : 'q-missing'}>{supported ?? 'UNKNOWN'}</Badge></td> })}</tr>)}</tbody></table></div></Panel>
-      <Panel title={zh ? '來源傳輸 / 網路狀態' : 'Per-Origin Transport / Network State'} note={`${requests.length} origins`} className="w-[590px] shrink-0"><div className="min-h-0 flex-1 overflow-auto"><table className="rt venue-transport w-full"><thead><tr>{(zh ? ['來源','佇列','進行中','斷路器','最近成功','最近失敗','失敗','最後錯誤'] : ['Origin','Queue','In Flight','Circuit','Last OK','Last Fail','Fails','Last Error']).map((label, index) => <th className={`${index === 2 || index === 5 ? 'drop-1280' : ''} ${index === 0 || index === 7 ? 'l' : ''}`} key={label}>{label}</th>)}</tr></thead><tbody>{requests.map((request, index) => <tr key={String(request.origin ?? index)}>{['origin','queued','inFlight','circuit','lastSuccessfulAt','lastFailureAt','consecutiveFailures','lastError'].map((key, fieldIndex) => <td className={`${fieldIndex === 2 || fieldIndex === 5 ? 'drop-1280' : ''} ${fieldIndex === 0 || fieldIndex === 7 ? 'l' : ''} n`} key={key}>{key.includes('At') && typeof request[key] === 'number' ? stamp(request[key] as number) : String(request[key] ?? DASH)}</td>)}</tr>)}</tbody></table></div>
-        <div className="ph"><span className="pt">{zh ? '歷史覆蓋限制' : 'Historical Coverage Limits'}</span></div>{Object.entries(quality.data?.historicalCoverage ?? {}).map(([key, value]) => <div className="mr border-b border-rule" key={key}><span className="mk">{key}</span><span className="mv text-[9px]">{Object.entries(asRecord(value)).map(([field, fieldValue]) => `${field}: ${fieldValue ?? 'UNKNOWN'}`).join(' · ') || 'UNKNOWN'}</span></div>)}
+      <Panel title={zh ? '來源傳輸 / 網路狀態' : 'Per-Origin Transport / Network State'} note={`${requests.length} origins`} className="w-[590px] shrink-0"><div className="min-h-0 flex-1 overflow-auto"><table className="rt venue-transport w-full"><colgroup>{[130,44,60,84,66,66,44,96].map((width, index) => <col key={index} className={index === 2 || index === 5 ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup><thead><tr>{(zh ? ['來源','佇列','進行中','斷路器','最近成功','最近失敗','失敗','最後錯誤'] : ['Origin','Queue','In Flight','Circuit','Last OK','Last Fail','Fails','Last Error']).map((label, index) => <th className={`${index === 2 || index === 5 ? 'drop-1280' : ''} ${index === 0 || index === 7 ? 'l' : ''}`} key={label}>{label}</th>)}</tr></thead><tbody>{requests.map((request, index) => <tr key={String(request.origin ?? index)}>{['origin','queued','inFlight','circuit','lastSuccessfulAt','lastFailureAt','consecutiveFailures','lastError'].map((key, fieldIndex) => { const origin = originDisplay(request[key]); return <td className={`${fieldIndex === 2 || fieldIndex === 5 ? 'drop-1280' : ''} ${fieldIndex === 0 || fieldIndex === 7 ? 'l' : ''} n`} key={key} title={fieldIndex === 0 ? origin.title : undefined}>{fieldIndex === 0 ? origin.host : key.includes('At') && typeof request[key] === 'number' ? stamp(request[key] as number) : String(request[key] ?? DASH)}</td> })}</tr>)}</tbody></table></div>
+        <div className="ph"><span className="pt">{zh ? '歷史覆蓋限制' : 'Historical Coverage Limits'}</span></div>{historicalRows.map((row) => <div className="mr border-b border-rule" key={row.label}><span className="mk">{row.label}</span><span className="mv text-[9px]">{row.value}</span></div>)}
       </Panel>
     </div>
   </AppShell>

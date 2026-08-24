@@ -39,13 +39,24 @@ import {
   deltaPp,
   duration,
   pct,
+  price,
   signedPct,
   utcDate,
   utcStamp,
   utcTime,
 } from '@/design/format'
 import type { BreadthMetric, MarketEvent, RecoveryAsset, SectorAggregate } from '@contracts/types'
+import type { AlwaysOnSymbol } from '@/data/terminal-types'
 import { enumLabel } from '@/i18n/display'
+
+function CurrentExtremes({ weakest, strongest, locale }: { weakest: AlwaysOnSymbol[]; strongest: AlwaysOnSymbol[]; locale: 'en' | 'zh-TW' }) {
+  const zh = locale === 'zh-TW'
+  const headers = zh ? ['標的','價格','6h','6h 回撤','距 EMA20','距 EMA200','主動買入','品質'] : ['Symbol','Price','6h','DD 6h','vs EMA20','vs EMA200','Taker','Quality']
+  return <Panel title={zh ? '當前市場極值' : 'CURRENT MARKET EXTREMES'} note={zh ? '非事件相對值' : 'not event-relative'} className="min-w-0 flex-1"><div className="flex min-h-0 flex-1">{[
+    { title: zh ? '最弱 · 6H 回撤' : 'WEAKEST · 6H DRAWDOWN', rows: weakest },
+    { title: zh ? '最強 · 6H 報酬' : 'STRONGEST · 6H RETURN', rows: strongest },
+  ].map((group) => <div key={group.title} className="flex min-w-0 w-1/2 flex-col border-r border-rule last:border-r-0"><div className="px-3 py-2"><Label>{group.title}</Label></div><table className="rt overview-extremes-table w-full"><colgroup>{[94,76,60,66,70,74,60,80].map((width, index) => <col key={index} className={index === 4 ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup><thead><tr>{headers.map((header, index) => <th key={header} className={`${index === 0 ? 'l' : ''} ${index === 4 ? 'drop-1280' : ''}`}>{header}</th>)}</tr></thead><tbody>{group.rows.map((row) => <tr key={row.symbol}><td className="l n text-ink-hi">{row.symbol}</td><td className="n">{price(row.lastClose)}</td><td className="n">{signedPct(row.returnsPct.h6, 2)}</td><td className="n">{signedPct(row.drawdown6hPct, 2)}</td><td className="drop-1280 n">{signedPct(row.distanceFromEma20Pct, 2)}</td><td className="n">{signedPct(row.distanceFromEma200Pct, 2)}</td><td className="n">{row.takerBuyRatio24h === null ? DASH : pct(row.takerBuyRatio24h * 100, 1)}</td><td><Badge variant={row.dataQuality.missing.length ? 'q-partial' : 'q-fresh'}>{enumLabel(row.dataQuality.missing.length ? 'PARTIAL' : 'FRESH', locale)}</Badge></td></tr>)}</tbody></table></div>)}</div></Panel>
+}
 
 function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNode; monitor?: ReactNode; eventContent?: ReactNode }) {
   const { health, lastPolledAt } = useAppData()
@@ -135,13 +146,13 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       </div>
 
       <div className="flex h-[300px] shrink-0 border-b border-rule-2">
-        <Panel title={t('overview.latestStressCandidate')} note={t('overview.productionDetector')} className="w-[754px] shrink-0 border-r border-rule-2 max-[1280px]:w-[604px]">
+        <Panel title={t('overview.latestStressCandidate')} note={t('overview.productionDetector')} className="w-[754px] shrink-0 border-r border-rule-2 max-[1280px]:w-[428px]">
           <div className="flex items-end gap-4 px-4 pt-4"><div><Label>{t('overview.median6hDrawdown')}</Label><div className="n mt-[9px] text-[30px] leading-none text-ink-hi">{candidateText}</div></div><div className="pb-[3px]"><div className="n text-[10px] text-ink-3">{t('overview.observed')} {observedAt ? `${utcTime(observedAt)}:00 UTC` : DASH}</div><div className="mt-1.5 text-[10px] text-ink-3">{t('overview.worstCandidate')}</div></div><div className="flex-1" /><div className="pb-[3px] text-right"><Badge variant="b-mild">{t('overview.belowTrigger')}</Badge><div className="n mt-2 text-[10px] text-ink-3">{t('overview.trigger')}</div></div></div>
           <div className="px-4 pt-[18px]"><div className="h-[10px] bg-[#101419]"><div className="h-full bg-[#2E3844]" style={{ width: `${Math.min(100, Math.abs(candidate?.medianDrawdownPct ?? 0) / 20 * 100)}%` }} /></div></div>
           <div className="px-4 pt-5"><div className="inact-hd mb-2.5">{t('overview.criteriaTitle')}</div>{[t('overview.criteriaMedian'), t('overview.criteriaBreadth'), t('overview.criteriaBreadth'), t('overview.criteriaBreadth')].map((rule, index) => <div key={index} className="flex h-6 items-center gap-2.5 border-t border-[#10141A]"><span className="h-[7px] w-[7px] border border-[#3A424D]" /><span className="flex-1 text-[10.5px] text-ink-3">{rule}</span><span className="n text-[10.5px] text-ink-3">{index === 0 ? candidateText : `${marketStatus?.stress.conditionCount ?? 0} / ${marketStatus?.stress.minimumConditions ?? 2}`}</span></div>)}</div>
           <div className="inact mt-auto px-4 pb-[11px]">{t('overview.criteriaFooter')}</div>
         </Panel>
-        <Panel title="CURRENT MARKET EXTREMES" note="not event-relative" className="min-w-0 flex-1"><div className="flex flex-1">{[{ title: 'WEAKEST · 6H DRAWDOWN', rows: weakest, metric: 'drawdown' }, { title: 'STRONGEST · 6H RETURN', rows: strongest, metric: 'return' }].map((group) => <div key={group.title} className="w-1/2 border-r border-rule last:border-r-0"><div className="px-3 py-2"><Label>{group.title}</Label></div>{group.rows.map((row) => <div key={row.symbol} className="flex h-[30px] items-center gap-2 border-t border-[#10141A] px-3"><span className="n text-ink-hi">{row.symbol}</span><span className="n text-ink-3">{row.lastClose}</span><span className="n ml-auto text-ink">{signedPct(group.metric === 'drawdown' ? row.drawdown6hPct : row.returnsPct.h6, 2)}</span><Badge variant={row.dataQuality.missing.length ? 'q-partial' : 'q-fresh'}>{enumLabel(row.dataQuality.missing.length ? 'PARTIAL' : 'FRESH', locale)}</Badge></div>)}</div>)}</div></Panel>
+        <CurrentExtremes weakest={weakest} strongest={strongest} locale={locale} />
       </div>
       </SectionRegion>
 

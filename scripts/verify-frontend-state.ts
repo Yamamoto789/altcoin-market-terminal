@@ -10,6 +10,7 @@ import {
   writeLocale,
 } from '../src/i18n'
 import type { EmaState, HealthStatus, MarketEvent } from '../handoff/types'
+import { DASH, pct } from '../src/design/format'
 
 const baseHealth: HealthStatus = {
   ok: true,
@@ -80,6 +81,8 @@ const backendEnum: EmaState = 'EMA200_REJECTED'
 writeLocale('en', storage)
 writeLocale('zh-TW', storage)
 assert.equal(backendEnum, 'EMA200_REJECTED')
+assert.equal(pct(0, 4), '0.0000%', 'measured zero remains a visible numeric value')
+assert.equal(pct(null, 4), DASH, 'null remains unavailable rather than becoming zero')
 
 // Frozen v0.4 visual-contract regressions are source-verifiable before browser QA.
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -90,22 +93,49 @@ const structure = source('src/pages/MarketStructurePage.tsx')
 const rotation = source('src/pages/RotationPage.tsx')
 const operations = source('src/pages/OperationsPage.tsx')
 const venues = source('src/pages/VenueHealthPage.tsx')
+const basis = source('src/pages/BasisPage.tsx')
+const funding = source('src/pages/FundingPage.tsx')
+const watchlist = source('src/pages/WatchlistPage.tsx')
+const alerts = source('src/pages/AlertsPage.tsx')
+const symbol = source('src/pages/SymbolDetailPage.tsx')
 const display = source('src/i18n/display.ts')
 
 assert.match(css, /\.q-fresh\s*\{\s*color:#3eb88c/)
 assert.match(css, /\.sec-region\s*\{\s*border-left:3px/)
+assert.match(css, /table\.rt th[\s\S]*?height: 28px/)
+assert.match(css, /\[data-locale='zh-TW'\] table\.rt th[\s\S]*?font-size: 9\.5px;[\s\S]*?letter-spacing: 0\.02em;[\s\S]*?text-transform: none;/)
 assert.match(arbitrage, /variant=\{row\.classification === 'ACTIONABLE' \? 'cls-act' : 'cls-theo'\}/)
 assert.match(arbitrage, /class-row-theo hatch/)
 assert.doesNotMatch(arbitrage, /cls-actionable|cls-theoretical/)
 assert.match(overview, /w-\[456px\]/)
 assert.match(overview, /w-\[352px\]/)
+assert.match(overview, /max-\[1280px\]:w-\[428px\]/)
+assert.match(overview, /index === 4 \? 'drop-1280'/)
 assert.match(overview, /header=\{<EventHeader/)
-assert.match(structure, /\[112,74,74,84,76,80,92,92,74,82,130,118,96\]/)
-assert.match(structure, /only-1280.*LIQUIDATIONS/)
+assert.match(structure, /\[112,74,74,84,76,80\]/)
+assert.match(structure, /\[92,92,74,82\]/)
+assert.match(structure, /\[130,118,96\]/)
+const compactLiquidations = structure.indexOf('<th className="only-1280">')
+const fullLiquidations = structure.indexOf('{headers.slice(6, 10)')
+const stateTail = structure.indexOf('{headers.slice(10)')
+assert.ok(compactLiquidations > 0 && compactLiquidations < fullLiquidations && fullLiquidations < stateTail, '1280 Liquidations occupies slot 7 before fenced State')
+assert.match(structure, /'標的','價格 Δ','OI Δ','資金費率'.*'狀態','資料完整度','新鮮度'/)
 assert.match(rotation, /w-\[396px\].*shadow-\[-14px_0_24px/s)
 assert.doesNotMatch(operations, /<pre|JSON\.stringify/)
 assert.doesNotMatch(venues, /<pre|JSON\.stringify/)
+assert.match(basis, />PERP</)
+assert.match(basis, />\{best\.spread\}</)
+assert.match(funding, /venuePairName\(row\.venueA\).*venuePairName\(row\.venueB\)/)
+assert.match(arbitrage, /markets: 'PERP·PERP'/)
+assert.match(venues, /\[130,44,60,84,66,66,44,96\]/)
+assert.match(venues, /utcDateTime\(fieldValue\)/)
+assert.match(operations, /operations-transport/)
+assert.match(watchlist, /\[28,102,82,56,62,50,126,72,66,74,66,126\]/)
+assert.match(alerts, /\[44,\s*196,\s*88,\s*78,\s*218,\s*80,\s*46,\s*92\]/)
+assert.match(alerts, /\[108,\s*88,\s*184,\s*86,\s*94,\s*214,\s*84\]/)
+assert.doesNotMatch(symbol, /CURRENT MARKET|BACKEND FIELDS|\+ Watch|Liq cov/)
 assert.equal(zhTW['shell.arbitrage'], '套利機會')
+assert.equal(zhTW['symbol.currentMarket'], '當前市場')
 assert.match(display, /FRESH: '資料即時'/)
 
 console.log('frontend state and locale contract verified')

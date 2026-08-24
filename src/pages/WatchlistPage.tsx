@@ -43,6 +43,7 @@ export default function WatchlistPage() {
     <Panel title={zh ? '統一自選清單' : 'Unified Watchlist'} note={zh ? '當前市場永遠顯示；事件欄位只在事件存在時顯示數值' : 'Current market remains available; event fields populate only when an event exists'}>
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="rt watchlist-table w-full">
+          <colgroup>{[28,102,82,56,62,50,126,72,66,74,66,126].map((width, index) => <col key={index} className={index === 5 || index === 11 ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup>
           <thead><tr>{headers.map((label, index) => <th className={`${index === 5 || index === 11 ? 'drop-1280' : ''} ${[0,1,6].includes(index) ? 'l' : ''}`} key={label}>{label}</th>)}</tr></thead>
           <tbody>{rows.map((row) => {
             const emaState = row.market?.ema20AboveEma200 == null ? DASH : row.market.ema20AboveEma200 ? 'EMA20 > EMA200' : 'EMA20 ≤ EMA200'

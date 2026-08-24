@@ -17,7 +17,7 @@ const TABS: { slug: string; kind: OpportunityKind; en: string; zh: string }[] = 
 function cell(row: Opportunity, key: string) {
   if (row.kind === 'CROSS_EXCHANGE') {
     const fields: Record<string, string> = {
-      direction: `${row.direction.buyVenue} → ${row.direction.sellVenue}`, markets: `${row.venueA}/${row.venueB}`,
+      direction: `${row.direction.buyVenue} → ${row.direction.sellVenue}`, markets: 'PERP·PERP',
       buy: price(row.entry.buyAsk), sell: price(row.entry.sellBid), raw: pct(row.rawBasisPct, 3), gross: pct(row.grossEdgePct, 3),
       fees: pct(row.feePct.total, 3), slip: pct(row.expectedSlippagePct, 3), net: pct(row.netEdgePct, 3), depth: notional(row.availableDepth),
       funding: typeof row.funding.differential === 'number' ? pct(row.funding.differential * 100, 4) : DASH,
@@ -27,13 +27,13 @@ function cell(row: Opportunity, key: string) {
   }
   if (row.kind === 'FUNDING') {
     const fields: Record<string, string> = {
-      direction: `${row.longVenue ?? DASH} / ${row.shortVenue ?? DASH}`, markets: Object.keys(row.fundingByVenue).join('/'),
+      direction: `${row.longVenue ?? DASH} / ${row.shortVenue ?? DASH}`, markets: 'PERP·PERP',
       funding: row.fundingDifferential === null ? DASH : pct(row.fundingDifferential * 100, 4), net: pct(row.annualizedDifferentialPct, 2),
       depth: notional(row.liquidityUsd), fresh: row.windowMismatch === false ? 'ALIGNED' : 'MISMATCH',
     }
     return fields[key] ?? DASH
   }
-  const fields: Record<string, string> = { direction: row.venue, markets: 'PERPETUAL', buy: price(row.midPrice), sell: price(row.fairValue), raw: pct(row.basisPct, 3), depth: notional(row.liquidityUsd), fresh: 'REFERENCE' }
+  const fields: Record<string, string> = { direction: row.venue, markets: 'PERP·REF', buy: price(row.midPrice), sell: price(row.fairValue), raw: pct(row.basisPct, 3), depth: notional(row.liquidityUsd), fresh: 'REFERENCE' }
   return fields[key] ?? DASH
 }
 

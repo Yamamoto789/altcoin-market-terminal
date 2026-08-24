@@ -317,6 +317,11 @@
   [data-locale='zh-TW'] .lbl {
     font-size: 9.5px;
   }
+  [data-locale='zh-TW'] table.rt th {
+    font-size: 9.5px;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
   [data-locale='zh-TW'] .inact {
     line-height: 1.75;
   }
@@ -452,7 +457,7 @@
     text-transform: uppercase;
     color: var(--ink-2);
     padding: 0 7px;
-    height: 30px;
+    height: 28px;
     border-bottom: 1px solid var(--rule-2);
     text-align: right;
     white-space: nowrap;
@@ -701,6 +706,8 @@ table[class*="min-w-[1420px]"] {
 .funding-table { min-width:810px; }
 .watchlist-table { min-width:910px; }
 .opportunity-table { min-width:808px; }
+.overview-extremes-table { min-width:580px; }
+div:has(> table.overview-extremes-table) { overflow-x:auto; }
 .operations-grid > * { min-width:340px; }
 
 @media (max-width: 1280px) {
@@ -711,6 +718,7 @@ table[class*="min-w-[1420px]"] {
   .funding-table { min-width:0; }
   .watchlist-table { min-width:0; }
   .opportunity-table { min-width:0; }
+  .overview-extremes-table { min-width:510px; }
   .basis-groups { grid-template-columns:72px 236px 236px 1fr; }
   .drop-1280 { display:none !important; }
   .only-1280 { display:inline !important; }
