@@ -32,7 +32,7 @@ export function signed(v: number | null | undefined, dp = 1, suffix = ''): strin
 /** Unsigned percent, e.g. a recovery ratio. */
 export function pct(v: number | null | undefined, dp = 0): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return DASH
-  return v.toFixed(dp) + '%'
+  return (v < 0 ? MINUS + Math.abs(v).toFixed(dp) : v.toFixed(dp)) + '%'
 }
 
 export function signedPct(v: number | null | undefined, dp = 1): string {
@@ -53,7 +53,7 @@ export function hours(h: number | null | undefined): string {
 /** 0..1 ratio rendered at two decimals. */
 export function ratio(v: number | null | undefined, dp = 2): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return DASH
-  return v.toFixed(dp)
+  return v < 0 ? MINUS + Math.abs(v).toFixed(dp) : v.toFixed(dp)
 }
 
 /** Percentile is 0..100 with one decimal — never suffixed with %. */
@@ -85,6 +85,16 @@ const p2 = (v: number) => (v < 10 ? '0' : '') + v
 export function utcTime(ts: number): string {
   const d = new Date(ts)
   return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`
+}
+
+/** Compact two-leg funding schedule; complete UTC detail stays in the cell title. */
+export function compactFundingTimes(first: number | null | undefined, second: number | null | undefined): string {
+  const a = first == null ? null : utcTime(first)
+  const b = second == null ? null : utcTime(second)
+  if (a === null && b === null) return DASH
+  if (a === null) return b!
+  if (b === null || a === b) return a
+  return `${a}·${b}`
 }
 
 export function utcDateTime(ts: number): string {

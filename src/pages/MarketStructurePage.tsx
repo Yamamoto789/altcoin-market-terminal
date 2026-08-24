@@ -5,7 +5,7 @@ import { Badge, ErrorBanner, Label, MiniBar, Panel, SkeletonRow, StaleRibbon } f
 import { usePollingSnapshot, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import type { MarketStructureState, StructureResult } from '@/data/terminal-types'
-import { DASH, pct, signedPct, utcStamp } from '@/design/format'
+import { DASH, pct, ratio, signedPct, utcStamp } from '@/design/format'
 import { useI18n } from '@/i18n'
 import { enumLabel } from '@/i18n/display'
 
@@ -20,15 +20,15 @@ function Evidence({ row, onClose }: { row: StructureResult; onClose: () => void 
   return <aside className="flex w-[492px] shrink-0 flex-col border-l border-rule-2 bg-panel">
     <div className="flex h-11 items-center gap-3 border-b border-rule-2 px-4">
       <span className="n text-[14px] text-ink-hi">{row.symbol}</span><Badge variant={badgeClass[row.state]}>{enumLabel(row.state, locale)}</Badge>
-      <button className="btn ml-auto" onClick={onClose}>ESC · CLOSE</button>
+      <button className="btn ml-auto" onClick={onClose}>ESC · {locale === 'zh-TW' ? '關閉' : 'CLOSE'}</button>
     </div>
     <div className="grid grid-cols-2 gap-px bg-rule p-px">
       {[
-        ['PRICE Δ', signedPct(row.price.changePct, 2)], ['OI Δ', signedPct(row.openInterest.changePct, 2)],
-        ['FUNDING', row.funding.rate === null ? DASH : pct(row.funding.rate * 100, 4)], ['FUND Δ', row.funding.change === null ? DASH : pct(row.funding.change * 100, 4)],
-        ['TAKER IMB', row.takerFlow.imbalance?.toFixed(3) ?? DASH], ['LIQ COV', row.liquidations.coverage],
-        ['LONG LIQ', row.liquidations.longNotional === null ? DASH : `$${(row.liquidations.longNotional / 1e6).toFixed(2)}M`],
-        ['SHORT LIQ', row.liquidations.shortNotional === null ? DASH : `$${(row.liquidations.shortNotional / 1e6).toFixed(2)}M`],
+        [locale === 'zh-TW' ? '價格 Δ' : 'PRICE Δ', signedPct(row.price.changePct, 2)], ['OI Δ', signedPct(row.openInterest.changePct, 2)],
+        [locale === 'zh-TW' ? '資金費率' : 'FUNDING', row.funding.rate === null ? DASH : pct(row.funding.rate * 100, 4)], [locale === 'zh-TW' ? '資金 Δ' : 'FUND Δ', row.funding.change === null ? DASH : pct(row.funding.change * 100, 4)],
+        [locale === 'zh-TW' ? '主動成交不平衡' : 'TAKER IMB', ratio(row.takerFlow.imbalance, 3)], [locale === 'zh-TW' ? '清算覆蓋' : 'LIQ COV', row.liquidations.coverage],
+        [locale === 'zh-TW' ? '多單清算' : 'LONG LIQ', row.liquidations.longNotional === null ? DASH : `$${(row.liquidations.longNotional / 1e6).toFixed(2)}M`],
+        [locale === 'zh-TW' ? '空單清算' : 'SHORT LIQ', row.liquidations.shortNotional === null ? DASH : `$${(row.liquidations.shortNotional / 1e6).toFixed(2)}M`],
       ].map(([key, value]) => <div key={key} className="bg-panel-2 px-3 py-4"><Label>{key}</Label><div className="n mt-2 text-[13px] text-ink-hi">{value}</div></div>)}
     </div>
     <Panel title="WHY THIS STATE" note="backend reason codes" className="border-t border-rule-2">
@@ -36,13 +36,13 @@ function Evidence({ row, onClose }: { row: StructureResult; onClose: () => void 
     </Panel>
     <Panel title="DATA COMPLETENESS" note="DATA_COMPLETENESS_ONLY" className="border-t border-rule-2">
       <div className="p-3"><div className="flex items-center gap-3"><MiniBar width={260} value={row.dataQuality.completeness * 100} color="#A98BE8" /><span className="n text-ink-hi">{pct(row.dataQuality.completeness * 100, 0)}</span></div>
-      <div className="mt-3 text-[10px] leading-relaxed text-ink-3">Missing: {row.dataQuality.missingFields.join(', ') || '—'}<br/>Stale: {row.dataQuality.staleFields.join(', ') || '—'}</div></div>
+      <div className="mt-3 text-[10px] leading-relaxed text-ink-3">{locale === 'zh-TW' ? '缺失' : 'Missing'}: {row.dataQuality.missingFields.join(', ') || '—'}<br/>{locale === 'zh-TW' ? '過時' : 'Stale'}: {row.dataQuality.staleFields.join(', ') || '—'}</div></div>
     </Panel>
   </aside>
 }
 
 export default function MarketStructurePage() {
-  const { locale } = useI18n()
+  const { t, tr, locale } = useI18n()
   const repository = useRepository()
   const { symbols: watchlist } = useWatchlist()
   const [params, setParams] = useSearchParams()
@@ -64,19 +64,19 @@ export default function MarketStructurePage() {
     setParams(next)
   }
 
-  return <AppShell module="MARKET STRUCTURE" watchCount={watchlist.length}
-    status={[{ key: 'WINDOW', value: '4h' }, { key: 'TRACKED', value: result.data?.coverage.requested ?? DASH }, { key: 'CLASSIFIED', value: result.data?.coverage.computed ?? DASH }, { key: 'ROWS', value: rows.length }]}
-    keys={[{ key: '/', action: 'search' }, { key: '↵', action: 'evidence' }, { key: 'Esc', action: 'close' }]}>
+  return <AppShell module={t('shell.marketStructure')} watchCount={watchlist.length}
+    status={[{ key: locale === 'zh-TW' ? '時間窗' : 'WINDOW', value: '4h' }, { key: locale === 'zh-TW' ? '已追蹤' : 'TRACKED', value: result.data?.coverage.requested ?? DASH }, { key: locale === 'zh-TW' ? '已分類' : 'CLASSIFIED', value: result.data?.coverage.computed ?? DASH }, { key: locale === 'zh-TW' ? '列數' : 'ROWS', value: rows.length }]}
+    keys={[{ key: '/', action: locale === 'zh-TW' ? '搜尋' : 'search' }, { key: '↵', action: locale === 'zh-TW' ? '依據' : 'evidence' }, { key: 'Esc', action: locale === 'zh-TW' ? '關閉' : 'close' }]}>
     {result.snapshot?.stale ? <StaleRibbon since={utcStamp(result.snapshot.computedAt)} /> : null}
-    {result.error ? <ErrorBanner title="MARKET STRUCTURE UNAVAILABLE" detail={result.error.message} action={<button className="btn" onClick={result.reload}>Retry</button>} /> : null}
+    {result.error ? <ErrorBanner title={locale === 'zh-TW' ? '市場結構無法使用' : 'MARKET STRUCTURE UNAVAILABLE'} detail={result.error.message} action={<button className="btn" onClick={result.reload}>{t('common.retry')}</button>} /> : null}
     <div className="flex h-[118px] shrink-0 border-b border-rule-2 bg-panel">
-      <div className="w-[250px] border-r border-rule-2 p-4"><Label>STATE DISTRIBUTION</Label><div className="mt-3 n text-[24px] text-ink-hi">{result.data?.coverage.computed ?? DASH}</div><div className="mt-2 text-[10px] text-ink-3">descriptive positioning states · no score</div></div>
+      <div className="w-[250px] border-r border-rule-2 p-4"><Label>STATE DISTRIBUTION</Label><div className="mt-3 n text-[24px] text-ink-hi">{result.data?.coverage.computed ?? DASH}</div><div className="mt-2 text-[10px] text-ink-3">{tr('descriptive positioning states · no score')}</div></div>
       {states.map((state) => { const count = result.data?.stateCounts[state] ?? 0; const total = result.data?.coverage.computed ?? 0; return <button key={state} onClick={() => update('state', selectedState === state ? null : state)} className="flex flex-1 flex-col justify-center gap-2 border-r border-rule px-3 text-left"><Badge variant={badgeClass[state]}>{enumLabel(state, locale)}</Badge><div className="n text-[18px] text-ink-hi">{count}</div><MiniBar width={100} value={total ? count / total * 100 : 0} color="#A98BE8" /></button> })}
     </div>
     <div className="flex h-[70px] shrink-0 flex-wrap items-center gap-2 border-b border-rule-2 bg-panel-2 px-3">
-      <input className="q" placeholder="Symbol…" value={params.get('q') ?? ''} onChange={(event) => update('q', event.target.value || null)} />
+      <input className="q" placeholder={locale === 'zh-TW' ? '標的…' : 'Symbol…'} value={params.get('q') ?? ''} onChange={(event) => update('q', event.target.value || null)} />
       {states.map((state) => <button key={state} className={`chip ${selectedState === state ? 'on' : ''}`} onClick={() => update('state', selectedState === state ? null : state)}>{enumLabel(state, locale)} {result.data?.stateCounts[state] ?? 0}</button>)}
-      <span className="ml-auto n text-[9px] text-ink-3">Data Completeness · DATA_COMPLETENESS_ONLY</span>
+      <span className="ml-auto n text-[9px] text-ink-3">{locale === 'zh-TW' ? '資料完整度' : 'Data Completeness'} · DATA_COMPLETENESS_ONLY</span>
     </div>
     <div className="flex min-h-0 flex-1">
       <div className="min-w-0 flex-1 overflow-auto">
@@ -84,7 +84,7 @@ export default function MarketStructurePage() {
         <table className="rt ms-table w-full"><colgroup>{[112,74,74,84,76,80].map((width, index) => <col key={`base-${index}`} style={{ width }} />)}<col className="only-1280" style={{ width: 132 }} />{[92,92,74,82].map((width, index) => <col key={`liq-${index}`} className="drop-1280" style={{ width }} />)}{[130,118,96].map((width, index) => <col key={`tail-${index}`} style={{ width }} />)}</colgroup><thead><tr>{headers.slice(0, 6).map((head, index) => <th key={head} className={index === 0 ? 'l' : ''}>{head}</th>)}<th className="only-1280">{locale === 'zh-TW' ? '清算' : 'LIQUIDATIONS'}</th>{headers.slice(6, 10).map((head) => <th key={head} className="drop-1280">{head}</th>)}{headers.slice(10).map((head, index) => <th key={head} className={`${index === 0 ? 'l fence' : ''}`}>{head}</th>)}</tr></thead>
         <tbody>{rows.map((row) => <tr key={row.symbol} className={selectedSymbol === row.symbol ? 'sel' : ''} onClick={() => update('symbol', row.symbol)}>
           <td className="l text-ink-hi">{row.symbol}</td><td>{signedPct(row.price.changePct,2)}</td><td>{signedPct(row.openInterest.changePct,2)}</td>
-          <td>{row.funding.rate === null ? <span className="dash">—</span> : pct(row.funding.rate * 100,4)}</td><td>{row.funding.change === null ? <span className="dash">—</span> : pct(row.funding.change * 100,4)}</td><td>{row.takerFlow.imbalance?.toFixed(3) ?? DASH}</td>
+          <td>{row.funding.rate === null ? <span className="dash">—</span> : pct(row.funding.rate * 100,4)}</td><td>{row.funding.change === null ? <span className="dash">—</span> : pct(row.funding.change * 100,4)}</td><td>{ratio(row.takerFlow.imbalance, 3)}</td>
           <td className="only-1280"><span className="n text-[9px]">{row.liquidations.imbalance?.toFixed(2) ?? DASH} · {row.liquidations.shortNotional === null ? DASH : `$${(row.liquidations.shortNotional/1e6).toFixed(1)}M`}</span></td><td className="drop-1280">{row.liquidations.longNotional === null ? DASH : `$${(row.liquidations.longNotional/1e6).toFixed(2)}M`}</td><td className="drop-1280">{row.liquidations.shortNotional === null ? DASH : `$${(row.liquidations.shortNotional/1e6).toFixed(2)}M`}</td><td className="drop-1280">{row.liquidations.imbalance?.toFixed(2) ?? DASH}</td><td className="drop-1280">{row.liquidations.coverage}</td>
           <td className="l fence"><Badge variant={badgeClass[row.state]}>{enumLabel(row.state, locale)}</Badge></td><td>{pct(row.dataQuality.completeness*100,0)}</td><td><Badge variant={row.dataQuality.stale ? 'q-stale' : row.dataQuality.criticalInputsComplete ? 'q-fresh' : 'q-partial'}>{enumLabel(row.dataQuality.stale ? 'STALE' : row.dataQuality.criticalInputsComplete ? 'FRESH' : 'PARTIAL', locale)}</Badge><span className="only-1280 ml-1 n text-[8px] text-ink-3">{row.liquidations.coverage}</span></td>
         </tr>)}</tbody></table>}

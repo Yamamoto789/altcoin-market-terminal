@@ -10,7 +10,8 @@ import {
   writeLocale,
 } from '../src/i18n'
 import type { EmaState, HealthStatus, MarketEvent } from '../handoff/types'
-import { DASH, pct } from '../src/design/format'
+import { compactFundingTimes, DASH, pct, signedPct } from '../src/design/format'
+import { translateLiteral } from '../src/i18n/literals'
 
 const baseHealth: HealthStatus = {
   ok: true,
@@ -83,6 +84,13 @@ writeLocale('zh-TW', storage)
 assert.equal(backendEnum, 'EMA200_REJECTED')
 assert.equal(pct(0, 4), '0.0000%', 'measured zero remains a visible numeric value')
 assert.equal(pct(null, 4), DASH, 'null remains unavailable rather than becoming zero')
+assert.equal(signedPct(-1.25, 2), '−1.25%', 'negative financial values use the frozen Unicode minus')
+assert.equal(pct(-1.25, 2), '−1.25%', 'negative percentage values use the frozen Unicode minus')
+const fundingTimeA = Date.UTC(2026, 0, 1, 3, 0)
+const fundingTimeB = Date.UTC(2026, 0, 1, 20, 0)
+assert.equal(compactFundingTimes(fundingTimeA, fundingTimeA), '03:00')
+assert.equal(compactFundingTimes(fundingTimeA, fundingTimeB), '03:00·20:00')
+assert.equal(compactFundingTimes(null, null), DASH)
 
 // Frozen v0.4 visual-contract regressions are source-verifiable before browser QA.
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -109,8 +117,14 @@ assert.match(arbitrage, /class-row-theo hatch/)
 assert.doesNotMatch(arbitrage, /cls-actionable|cls-theoretical/)
 assert.match(overview, /w-\[456px\]/)
 assert.match(overview, /w-\[352px\]/)
-assert.match(overview, /max-\[1280px\]:w-\[428px\]/)
-assert.match(overview, /index === 4 \? 'drop-1280'/)
+assert.match(overview, /overview-extremes-region flex h-\[186px\]/)
+assert.match(overview, /overview-extremes-table table-fixed w-full/)
+assert.match(overview, /flex h-\[232px\]/)
+assert.match(overview, /flex h-\[200px\]/)
+assert.doesNotMatch(overview, /max-\[1280px\]:w-\[428px\]/)
+assert.doesNotMatch(overview, /index === 4 \? 'drop-1280'/)
+assert.doesNotMatch(css, /overview-extremes-table\s*\{\s*min-width/)
+assert.doesNotMatch(css, /:has\(> table\.overview-extremes-table\)/)
 assert.match(overview, /header=\{<EventHeader/)
 assert.match(structure, /\[112,74,74,84,76,80\]/)
 assert.match(structure, /\[92,92,74,82\]/)
@@ -126,6 +140,8 @@ assert.doesNotMatch(venues, /<pre|JSON\.stringify/)
 assert.match(basis, />PERP</)
 assert.match(basis, />\{best\.spread\}</)
 assert.match(funding, /venuePairName\(row\.venueA\).*venuePairName\(row\.venueB\)/)
+assert.match(funding, /compactFundingTimes\(row\.funding\.nextFundingAtA, row\.funding\.nextFundingAtB\)/)
+assert.match(funding, /title=\{fullTimes\} aria-label=\{fullTimes\}/)
 assert.match(arbitrage, /markets: 'PERP·PERP'/)
 assert.match(venues, /\[130,44,60,84,66,66,44,96\]/)
 assert.match(venues, /utcDateTime\(fieldValue\)/)
@@ -136,6 +152,10 @@ assert.match(alerts, /\[108,\s*88,\s*184,\s*86,\s*94,\s*214,\s*84\]/)
 assert.doesNotMatch(symbol, /CURRENT MARKET|BACKEND FIELDS|\+ Watch|Liq cov/)
 assert.equal(zhTW['shell.arbitrage'], '套利機會')
 assert.equal(zhTW['symbol.currentMarket'], '當前市場')
+assert.equal(zhTW['overview.stressConditions'], '壓力判定條件')
+assert.equal(zhTW['rotation.savedScreens'], '已儲存篩選')
+assert.equal(translateLiteral('EARLY TURN', 'zh-TW'), '早期轉折')
+assert.equal(translateLiteral('Node', 'zh-TW'), 'Node.js 版本')
 assert.match(display, /FRESH: '資料即時'/)
 
 console.log('frontend state and locale contract verified')

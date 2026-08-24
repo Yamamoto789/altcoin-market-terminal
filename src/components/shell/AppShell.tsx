@@ -164,7 +164,7 @@ function LanguageSelector() {
 
 function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
   const { state, event, eventSnapshot, health, lastPolledAt } = useAppData()
-  const { t } = useI18n()
+  const { t, tr } = useI18n()
   const feed = useFeedStatus()
   const repository = useRepository()
   const venueRun = useCallback(() => repository.getVenueStatus!(), [repository])
@@ -237,7 +237,7 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
         {state === 'ACTIVE_EVENT' && event ? (
           <>
             <Badge variant={regimeClass(event.regime)} style={{ fontSize: 9 }}>
-              {regimeLabel(event.regime)}
+              {tr(regimeLabel(event.regime))}
             </Badge>
             <span className="n text-[10px] text-ink-3">
               {now === null ? '—' : duration(now - event.regimeSince)}

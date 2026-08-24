@@ -421,3 +421,74 @@ Primary OOS and Sensitivity are never run as part of this work.
   `server/research/`, or `research/specs/frozen-v1.json`.
 - Frozen V1 changed: NO. Primary OOS rerun: NO. Sensitivity rerun: NO. Backend financial
   semantics changed: NO. Release preparation performed: NO.
+
+## FINAL RELEASE-GATE REMEDIATION
+
+### HIGH-1 — Overview Extremes
+
+- Verified the release-gate root cause against the frozen Overview artboards and handoff:
+  Latest Stress Candidate and Current Market Extremes incorrectly shared one constrained
+  row, leaving neither Extremes table its intended half of the full content width.
+- Restored the frozen Current Market composition: cross-sectional distribution / stress
+  breadth / stress conditions, EMA structure / volume / taker flow, then a dedicated
+  full-width two-panel Extremes row. No additional 1280 column drop was introduced.
+- The eight frozen columns use proportional fixed-layout columns. At 1440 each table is
+  approximately 625px; at 1280 each is 545–546px. Browser DOM checks found no table or
+  wrapper overflow and no clipped header or value in EN or zh-TW.
+- Both live `NO_ACTIVE_EVENT` and deterministic `ACTIVE_EVENT` passed. Active-event order
+  remains Current Market followed by Event Recovery; EMA Structure, Latest Stress
+  Candidate, section bands, and 3px region rails remain present.
+
+### HIGH-2 — zh-TW presentation audit
+
+- Moved the reported hard-coded presentation strings into the existing display/i18n
+  boundary across Overview, Market Structure, Rotation, Market Map, and Operations.
+  This includes the Current Market panels, event header/path and breadth display,
+  state/completeness labels, Rotation inspector/filter language, Market Map quadrant
+  labels and glosses, and Operations process labels.
+- Sector display labels now render `Meme`, `DeFi`, `Gaming`, and `Other` as frozen zh-TW
+  display strings while their backend values remain unchanged. Canonical market symbols,
+  venues, EMA20/EMA200, OI, VWAP, UTC, and wire enums were not rewritten.
+- A rendered zh-TW sweep of the five primary routes found none of the reported English
+  presentation leaks. Basis, Funding, Arbitrage, Watchlist, Alerts, Venue Health, and
+  Symbol Detail received short regression coverage without redesigning working content.
+
+### Funding compact Next Funding
+
+- Next Funding now renders one compact UTC time when the legs agree and a middle-dot pair
+  when they differ. Full two-leg timing remains in `title` and `aria-label`.
+- At 1280 the frozen Interval merge stays in the same cell as a compact second line; the
+  nine visible columns scale by the frozen width proportions. Next Funding and Quality
+  are fully visible with zero internal or page-level horizontal overflow.
+
+### Accepted non-blocking behavior
+
+- Alerts at 1280 retains 91px of reachable internal table scrolling. This is accepted:
+  frozen §9 defines no Alerts reduction, so no new column-drop design was invented.
+
+### Polling, testing, and browser QA
+
+- Polling architecture and intervals were not changed. `npm run test:polling` passed its
+  semantic-key, cadence, disabled, unmount, error, and not-found regression checks; the
+  browser sweep showed stable completed states with no runaway request activity.
+- `npm run verify` — PASS, including typecheck, lint, frontend state, polling, financial
+  semantics, data quality, API/security/completion checks, and production build.
+- Browser QA — PASS at 1440 EN, 1280 EN, 1440 zh-TW, and 1280 zh-TW on Overview, Market
+  Structure, Rotation, Market Map, Operations, and Funding. Short regression coverage on
+  Arbitrage, Venue Health, and Symbol Detail also passed. No page overflow, required-cell
+  clipping, indefinite skeleton, or browser console error was found.
+- Null versus zero, unknown fees, THEORETICAL versus ACTIONABLE, descriptive Market
+  Structure, explicit UNSUPPORTED states, and no-fabricated-data behavior remain intact.
+  Shared negative financial display now consistently uses the frozen Unicode minus.
+
+### Design hashes and research protection
+
+- v0.4 — `v0.4 design freeze intact`; spec hash
+  `d4a2b2b857e69bc92981132fa6d776f642b85e127c7ec5dbbd44f9e68469dd00`;
+  all 23 declared artifact hashes verified.
+- v0.1.1 — `design freeze intact`; spec hash
+  `89f338e8b01cc205c489f3f50b6ffcf428081139f8a42b897bbb3c81a894e3fc`;
+  all 10 declared artifact hashes verified.
+- No diff exists under `design/v0.4/`, `design/v0.1.1/`, `research/`,
+  `server/research/`, or `research/specs/frozen-v1.json`. Frozen V1 changed: NO.
+  Primary OOS rerun: NO. Sensitivity rerun: NO. Release preparation performed: NO.

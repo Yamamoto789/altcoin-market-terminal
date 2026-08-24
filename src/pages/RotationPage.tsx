@@ -255,6 +255,7 @@ function Inspector({
   onToggleWatch: () => void
   onOpen: () => void
 }) {
+  const { tr, locale } = useI18n()
   const groups = useMemo(() => metricGroups(asset, true), [asset])
   // Doubles as a prefetch: Enter then opens the detail page from cache.
   const { data: detail, loading: detailLoading } = useSymbolDetail(eventId, asset.symbol)
@@ -267,7 +268,7 @@ function Inspector({
       right={
         <div className="flex items-center gap-2">
           <span className="n text-[9px] text-ink-3">J / K</span>
-          <span className="n text-[9px] text-ink-3">↵ full detail</span>
+          <span className="n text-[9px] text-ink-3">↵ {locale === 'zh-TW' ? '完整詳情' : 'full detail'}</span>
         </div>
       }
     >
@@ -278,7 +279,7 @@ function Inspector({
               <span className="n text-[19px] font-semibold tracking-[0.01em] text-ink-hi">
                 {asset.symbol}
               </span>
-              <span className="n text-[10px] text-ink-3">{asset.sector} · PERP</span>
+              <span className="n text-[10px] text-ink-3">{tr(asset.sector)} · PERP</span>
             </div>
             <div className="mt-[7px] flex items-baseline gap-[9px]">
               <span className="n text-[16px] text-ink-hi">{fmtPrice(asset.lastPrice)}</span>
@@ -292,13 +293,13 @@ function Inspector({
             <Badge
               variant={emaClass(asset.trend.state)}
               style={{ fontSize: 10, padding: '4px 6px' }}
-              title={emaDefinition(asset.trend.state)}
+              title={tr(emaDefinition(asset.trend.state))}
             >
-              {emaShort(asset.trend.state)}
+              {tr(emaShort(asset.trend.state))}
             </Badge>
-            <span className="n text-[9.5px] text-ink-3">Rotation #{asset.rotationRank}</span>
+            <span className="n text-[9.5px] text-ink-3">{locale === 'zh-TW' ? '輪動' : 'Rotation'} #{asset.rotationRank}</span>
             <span className="n text-[9.5px] text-ink-3">
-              Sector #{asset.relative.sectorRank} / {asset.relative.sectorSize}
+              {locale === 'zh-TW' ? '板塊' : 'Sector'} #{asset.relative.sectorRank} / {asset.relative.sectorSize}
             </span>
           </div>
         </div>
@@ -375,7 +376,7 @@ function Inspector({
 
 function RotationNonActiveState() {
   const app = useAppData()
-  const { t, locale } = useI18n()
+  const { t, tr, locale } = useI18n()
   const health = app.health
   const candidate = signedPct(health?.noEventCandidate?.medianDrawdownPct, 2)
   const at = health?.noEventCandidate?.at ?? app.lastPolledAt
@@ -389,7 +390,7 @@ function RotationNonActiveState() {
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-panel">
       <div className="shrink-0 border-b border-rule-2 bg-panel-2">
-        <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]"><div className="relative flex items-center"><Icon name="search" size={11} color={INK.faint} /><div className="ml-2 flex h-[26px] w-[190px] items-center border border-rule-2 px-2"><span className="n text-[11px] text-[#3A424D]">{t('rotation.searchSymbol')}</span></div></div><div className="h-[18px] w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{sector}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('rotation.filtersUnavailable')}</Badge></div>
+        <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]"><div className="relative flex items-center"><Icon name="search" size={11} color={INK.faint} /><div className="ml-2 flex h-[26px] w-[190px] items-center border border-rule-2 px-2"><span className="n text-[11px] text-[#3A424D]">{t('rotation.searchSymbol')}</span></div></div><div className="h-[18px] w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{tr(sector)}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('rotation.filtersUnavailable')}</Badge></div>
         <div className="flex items-center gap-2 px-[14px] py-2"><Label>{t('rotation.quick')}</Label><span className="dash">—</span><div className="flex-1" /><Label>{t('rotation.sort')}</Label><span className="dash">—</span></div>
       </div>
       <div className="flex h-[27px] shrink-0 bg-panel-2">{COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}{STATE_COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}</div>
@@ -414,7 +415,7 @@ function RotationNonActiveState() {
 export default function RotationPage() {
   const navigate = useNavigate()
   const app = useAppData()
-  const { t, locale } = useI18n()
+  const { t, tr, locale } = useI18n()
   const [params, setParams] = useSearchParams()
   const { data: activeEvent } = useActiveEvent()
   const repo = useRepository()
@@ -584,11 +585,11 @@ export default function RotationPage() {
       watchCount={watchlist.length}
       navFooter={
         <div className="border-t border-rule px-3 py-[10px]">
-          <Label className="mb-2 block">{locale === 'zh-TW' ? '已儲存篩選' : 'Saved Screens'}</Label>
+          <Label className="mb-2 block">{t('rotation.savedScreens')}</Label>
           {[
-            { k: 'EMA200 reclaims', n: counts.EMA200_RECLAIM },
-            { k: 'Extreme crash', n: counts.EXTREME_CRASH },
-            { k: 'High alpha', n: counts.HIGH_ALPHA },
+            { k: t('rotation.ema200Reclaims'), n: counts.EMA200_RECLAIM },
+            { k: t('rotation.extremeCrash'), n: counts.EXTREME_CRASH },
+            { k: t('rotation.highAlpha'), n: counts.HIGH_ALPHA },
           ].map((s) => (
             <div key={s.k} className="flex items-center justify-between py-1">
               <span className="font-sans text-[10.5px] leading-none text-ink-2">{s.k}</span>
@@ -636,7 +637,7 @@ export default function RotationPage() {
                 active={sector === s}
                 onClick={() => patch({ sector: s === 'All' ? null : s })}
               >
-                {s}
+                {tr(s)}
               </Chip>
             ))}
           </div>
@@ -664,10 +665,10 @@ export default function RotationPage() {
           </div>
           <div className="flex-1" />
           <span className="n text-[10.5px] text-ink-2">
-            {data ? `${data.matched} of ${data.universeSize} symbols match` : DASH}
+            {data ? (locale === 'zh-TW' ? `${data.matched} / ${data.universeSize} 筆標的符合` : `${data.matched} of ${data.universeSize} symbols match`) : DASH}
           </span>
           <div className="h-4 w-px bg-rule-2" />
-          <span className="n text-[10.5px] text-ink-3">sorted by</span>
+          <span className="n text-[10.5px] text-ink-3">{locale === 'zh-TW' ? '排序依據' : 'sorted by'}</span>
           <span className="n text-[10.5px]" style={{ color: INK.amber }}>
             {sortLabel} {sortDir}
           </span>
@@ -675,7 +676,7 @@ export default function RotationPage() {
       </div>
 
       {error && !data ? (
-        <ErrorBanner title="Rotation query failed" detail={error.message} />
+        <ErrorBanner title={locale === 'zh-TW' ? '輪動查詢失敗' : 'Rotation query failed'} detail={error.message} />
       ) : null}
       {snapshot?.stale ? <StaleRibbon since={`${utcTime(snapshot.computedAt)} UTC`} /> : null}
 
@@ -744,7 +745,7 @@ export default function RotationPage() {
                                 className="text-[8.5px] tracking-[0.05em]"
                                 style={{ color: INK.off }}
                               >
-                                {a.sector.toUpperCase()}
+                                {tr(a.sector)}
                               </span>
                             </div>
                           </td>
@@ -807,9 +808,9 @@ export default function RotationPage() {
                           <td>
                             <Badge
                               variant={emaClass(a.trend.state)}
-                              title={emaDefinition(a.trend.state)}
+                              title={tr(emaDefinition(a.trend.state))}
                             >
-                              {emaShort(a.trend.state)}
+                              {tr(emaShort(a.trend.state))}
                             </Badge>
                           </td>
                           <td className="l fence">{structureBySymbol.get(a.symbol) ? <Badge variant={STRUCTURE_BADGE[structureBySymbol.get(a.symbol)!.state]}>{enumLabel(structureBySymbol.get(a.symbol)!.state, locale)}</Badge> : <Badge variant="ms-incomplete">{enumLabel('INCOMPLETE', locale)}</Badge>}</td>
@@ -905,7 +906,7 @@ export default function RotationPage() {
         ) : (
           <Panel title="Symbol Inspector" className="absolute inset-y-0 right-0 z-10 w-[396px] border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]">
             <div className="flex flex-1 items-center justify-center">
-              <span className="n text-[10.5px] text-ink-3">Select a row to inspect</span>
+              <span className="n text-[10.5px] text-ink-3">{locale === 'zh-TW' ? '選擇一列以檢視' : 'Select a row to inspect'}</span>
             </div>
           </Panel>
         )}

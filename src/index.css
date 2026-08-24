@@ -706,8 +706,6 @@ table[class*="min-w-[1420px]"] {
 .funding-table { min-width:810px; }
 .watchlist-table { min-width:910px; }
 .opportunity-table { min-width:808px; }
-.overview-extremes-table { min-width:580px; }
-div:has(> table.overview-extremes-table) { overflow-x:auto; }
 .operations-grid > * { min-width:340px; }
 
 @media (max-width: 1280px) {
@@ -716,9 +714,19 @@ div:has(> table.overview-extremes-table) { overflow-x:auto; }
   .rotation-table { min-width:0; }
   .basis-table { min-width:0; }
   .funding-table { min-width:0; }
+  .funding-table col:nth-child(1) { width:8.63% !important; }
+  .funding-table col:nth-child(n+2):nth-child(-n+5) { width:11.01% !important; }
+  .funding-table col:nth-child(6) { width:11.31% !important; }
+  .funding-table col:nth-child(7) { width:11.90% !important; }
+  .funding-table col:nth-child(9) { width:12.50% !important; }
+  .funding-table col:nth-child(11) { width:11.62% !important; }
+  .funding-table th,
+  .funding-table td { padding-left:4px; padding-right:4px; }
+  .funding-table td .only-1280 { display:block !important; }
   .watchlist-table { min-width:0; }
   .opportunity-table { min-width:0; }
-  .overview-extremes-table { min-width:510px; }
+  .overview-extremes-table th,
+  .overview-extremes-table td { padding-left:4px; padding-right:4px; }
   .basis-groups { grid-template-columns:72px 236px 236px 1fr; }
   .drop-1280 { display:none !important; }
   .only-1280 { display:inline !important; }

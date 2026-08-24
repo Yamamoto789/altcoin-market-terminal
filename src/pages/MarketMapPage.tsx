@@ -102,7 +102,7 @@ function QuadrantGrid({
 }: {
   quadrants: { quadrant: Quadrant; count: number; medianRecoveryPct: number; medianAlphaPct: number }[]
 }) {
-  const { locale } = useI18n()
+  const { tr, locale } = useI18n()
   const byKey = new Map(quadrants.map((q) => [q.quadrant, q]))
   return (
     <div className="grid grid-cols-2 gap-px border-b border-rule bg-rule">
@@ -120,11 +120,11 @@ function QuadrantGrid({
                 className="n text-[10px] tracking-[0.1em]"
                 style={{ color: meta.color }}
               >
-                {meta.label}
+                {tr(meta.label)}
               </span>
               <span className="n text-[16px] text-ink-hi">{q?.count ?? 0}</span>
             </div>
-            <div className="font-sans text-[9.5px] leading-[1.4] text-ink-3">{meta.blurb}</div>
+            <div className="font-sans text-[9.5px] leading-[1.4] text-ink-3">{tr(meta.blurb)}</div>
             <div className="flex gap-3">
               <div>
                 <Label style={{ fontSize: 8 }}>{locale === 'zh-TW' ? '恢復中位數' : 'Med rec'}</Label>
@@ -162,7 +162,7 @@ function SelectedCard({
   onWatch: () => void
   watched: boolean
 }) {
-  const { t, locale } = useI18n()
+  const { t, tr, locale } = useI18n()
   const rows = [
     { k: locale === 'zh-TW' ? '恢復百分位' : 'Recovery percentile', v: percentile(point.x), c: INK.hi },
     {
@@ -171,15 +171,15 @@ function SelectedCard({
       c: recoveryColor(point.recoveryPct),
     },
     { k: locale === 'zh-TW' ? '去槓桿 Alpha' : 'Deleveraging alpha', v: signedPct(point.y), c: point.y > 0 ? INK.up : INK.down },
-    { k: t('common.sector'), v: point.sector, c: sectorColor(point.sector) },
+    { k: t('common.sector'), v: tr(point.sector), c: sectorColor(point.sector) },
     { k: t('map.notional'), v: notional(point.size), c: INK.base },
-    { k: locale === 'zh-TW' ? '象限' : 'Quadrant', v: quadrantMeta(point.quadrant).label, c: INK.hi },
+    { k: locale === 'zh-TW' ? '象限' : 'Quadrant', v: tr(quadrantMeta(point.quadrant).label), c: INK.hi },
   ]
   return (
     <>
       <div className="ph">
         <span className="pt">{locale === 'zh-TW' ? '已選取' : 'Selected'}</span>
-        <span className="n text-[9.5px] text-ink-3">{quadrantMeta(point.quadrant).label}</span>
+        <span className="n text-[9.5px] text-ink-3">{tr(quadrantMeta(point.quadrant).label)}</span>
       </div>
       <div className="border-b border-rule p-3">
         <div className="flex items-baseline justify-between">
@@ -215,27 +215,27 @@ function SelectedCard({
 
 function InactiveMarketMap() {
   const app = useAppData()
-  const { t } = useI18n()
+  const { t, tr } = useI18n()
   if (app.state === 'ERROR') return <div className="flex flex-1 flex-col"><ErrorBanner title={t('overview.errorTitle')} detail={app.error?.message} /><div className="flex flex-1 items-center justify-center"><button type="button" className="btn" onClick={app.reload}>{t('common.retry')}</button></div></div>
   if (app.state === 'INITIALIZING') return <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div>
   const candidate = signedPct(app.health?.noEventCandidate?.medianDrawdownPct, 2)
   return (
     <div className="flex min-h-0 flex-1">
       <Panel title={t('map.crossSection')} note={`0 symbols · ${t('overview.noBaseline')}`} className="min-w-0 flex-1 border-r border-rule-2">
-        <div className="flex h-[38px] shrink-0 items-center gap-2.5 border-b border-rule bg-[#0D1015] px-3"><Label>{t('map.colourBy')}</Label><span className="f">{t('map.emaState')}</span><span className="f">{t('common.sector')}</span><div className="h-4 w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{sector}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('map.noBaseline')}</Badge></div>
+        <div className="flex h-[38px] shrink-0 items-center gap-2.5 border-b border-rule bg-[#0D1015] px-3"><Label>{t('map.colourBy')}</Label><span className="f">{t('map.emaState')}</span><span className="f">{t('common.sector')}</span><div className="h-4 w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{tr(sector)}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('map.noBaseline')}</Badge></div>
         <div className="relative min-h-0 flex-1 p-5">
           <svg width="100%" height="100%" viewBox="0 0 1140 820" preserveAspectRatio="none"><rect x="70" y="30" width="1030" height="720" fill="#0A0D11" stroke="#1B212A" />{[150,270,510,630].map((y) => <line key={y} x1="70" y1={y} x2="1100" y2={y} stroke="#12171D" />)}{[276,482,688,894].map((x) => <line key={x} x1={x} y1="30" x2={x} y2="750" stroke="#12171D" />)}<line x1="585" y1="30" x2="585" y2="750" stroke="#232B35" strokeDasharray="3 3" /><line x1="70" y1="390" x2="1100" y2="390" stroke="#232B35" strokeDasharray="3 3" /><text x="585" y="800" textAnchor="middle" fill="#565E6A" fontSize="10.5">{t('map.axisRecovery')}</text><text x="18" y="390" textAnchor="middle" fill="#565E6A" fontSize="10.5" transform="rotate(-90 18 390)">{t('map.axisAlpha')}</text></svg>
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><div className="max-w-[560px] border border-rule-2 bg-[rgb(10_13_17_/_92%)] px-[30px] py-[22px] text-center"><div className="text-[13px] font-semibold tracking-[.05em] text-ink-hi">{t('map.noActiveTitle')}</div><div className="mt-[11px] text-[11px] leading-[1.65] text-ink-3">{t('map.noActiveBody')}</div><div className="mt-4 flex justify-center gap-[26px] border-t border-rule pt-[14px]">{[[t('common.monitoring'),t('shell.active'),INK.up],[t('common.universe'),String(app.health?.universe.discovered ?? 0),INK.hi],[t('common.latestCandidate'),candidate,INK.base]].map(([label,value,color]) => <div key={label}><Label>{label}</Label><div className="n mt-2 text-[11.5px]" style={{ color }}>{value}</div></div>)}</div></div></div>
         </div>
       </Panel>
-      <div className="flex w-[340px] shrink-0 flex-col bg-panel"><div className="ph"><span className="pt">{t('map.quadrants')}</span><span className="n text-[9.5px] text-ink-3">{t('common.inactive')}</span></div>{QUADRANT_GRID.map((key) => { const meta = quadrantMeta(key); return <div key={key} className="border-b border-rule px-[14px] py-[13px]"><div className="flex items-center gap-2"><span className="h-[7px] w-[7px] border" style={{ borderColor: meta.color }} /><span className="n text-[10.5px] tracking-[.09em]" style={{ color: meta.color }}>{meta.label}</span><span className="dash ml-auto">—</span></div><div className="mt-2 text-[10px] leading-[1.55] text-ink-3">{meta.blurb}</div></div> })}<div className="border-b border-rule p-[14px]"><Label>{t('map.axisDefinitions')}</Label><div className="inact mt-2.5">{t('map.recoveryPercentileDefinition')}</div><div className="inact mt-2">{t('map.alphaDefinition')}</div></div><div className="mt-auto border-t border-rule p-[14px]"><div className="inact">{t('map.axesUnavailable')}</div></div></div>
+      <div className="flex w-[340px] shrink-0 flex-col bg-panel"><div className="ph"><span className="pt">{t('map.quadrants')}</span><span className="n text-[9.5px] text-ink-3">{t('common.inactive')}</span></div>{QUADRANT_GRID.map((key) => { const meta = quadrantMeta(key); return <div key={key} className="border-b border-rule px-[14px] py-[13px]"><div className="flex items-center gap-2"><span className="h-[7px] w-[7px] border" style={{ borderColor: meta.color }} /><span className="n text-[10.5px] tracking-[.09em]" style={{ color: meta.color }}>{tr(meta.label)}</span><span className="dash ml-auto">—</span></div><div className="mt-2 text-[10px] leading-[1.55] text-ink-3">{tr(meta.blurb)}</div></div> })}<div className="border-b border-rule p-[14px]"><Label>{t('map.axisDefinitions')}</Label><div className="inact mt-2.5">{t('map.recoveryPercentileDefinition')}</div><div className="inact mt-2">{t('map.alphaDefinition')}</div></div><div className="mt-auto border-t border-rule p-[14px]"><div className="inact">{t('map.axesUnavailable')}</div></div></div>
     </div>
   )
 }
 
 export default function MarketMapPage() {
   const navigate = useNavigate()
-  const { t, locale } = useI18n()
+  const { t, tr, locale } = useI18n()
   const [params, setParams] = useSearchParams()
   const { data: activeEvent } = useActiveEvent()
   const repo = useRepository()
@@ -319,13 +319,13 @@ export default function MarketMapPage() {
       <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-rule-2 bg-panel-2 px-[14px]"><Label>{locale === 'zh-TW' ? '地圖模式' : 'Map mode'}</Label><Chip active={mode === 'recovery'} onClick={() => patch({ mode: null })}>{locale === 'zh-TW' ? '事件恢復' : 'Event Recovery'}</Chip><Chip active={mode === 'market-structure'} onClick={() => patch({ mode: 'market-structure', event: null })}>{locale === 'zh-TW' ? '市場結構' : 'Market Structure'}</Chip></div>
       <SectionBand title={mode === 'market-structure' ? (locale === 'zh-TW' ? '模式 · 市場結構' : 'Mode · Market Structure') : (locale === 'zh-TW' ? '模式 · 事件恢復' : 'Mode · Recovery')} rail={mode === 'market-structure' ? '#A98BE8' : '#C99A3A'} note={mode === 'market-structure' ? (locale === 'zh-TW' ? '價格 × 未平倉量；不需要事件' : 'price × open interest; no event required') : (locale === 'zh-TW' ? '恢復百分位 × 去槓桿 Alpha' : 'recovery percentile × deleveraging alpha')} />
       <SectionRegion rail={mode === 'market-structure' ? '#A98BE8' : '#C99A3A'} className="flex min-h-0 flex-1 flex-col">
-      {mode === 'market-structure' ? <>{structure.error ? <ErrorBanner title="Market structure map unavailable" detail={structure.error.message} /> : null}<StructureMap rows={structure.data?.rows ?? []} selected={selected} locale={locale} onSelect={(symbol) => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)} /></> : !event ? <InactiveMarketMap /> : <>
-      {error ? <ErrorBanner title="Market map could not be computed" detail={error.message} /> : null}
+      {mode === 'market-structure' ? <>{structure.error ? <ErrorBanner title={locale === 'zh-TW' ? '市場結構地圖無法使用' : 'Market structure map unavailable'} detail={structure.error.message} /> : null}<StructureMap rows={structure.data?.rows ?? []} selected={selected} locale={locale} onSelect={(symbol) => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)} /></> : !event ? <InactiveMarketMap /> : <>
+      {error ? <ErrorBanner title={locale === 'zh-TW' ? '市場地圖無法計算' : 'Market map could not be computed'} detail={error.message} /> : null}
 
       <div className="flex min-h-0 flex-1">
         <Panel
           title={t('map.crossSection')}
-          note={`${points.length} symbols · liquidity ≥ $40M`}
+          note={`${points.length} ${locale === 'zh-TW' ? '標的' : 'symbols'} · ${locale === 'zh-TW' ? '流動性' : 'liquidity'} ≥ $40M`}
           className="min-w-0 flex-1 border-r border-rule-2"
         >
           <div className="flex h-[38px] shrink-0 items-center gap-[10px] border-b border-rule bg-[#0D1015] px-3">
@@ -333,7 +333,7 @@ export default function MarketMapPage() {
             <div className="flex gap-1">
               {(['EMA State', 'Sector'] as const).map((m) => (
                 <Chip key={m} active={colorBy === m} onClick={() => setColorBy(m)}>
-                  {m}
+                  {tr(m)}
                 </Chip>
               ))}
             </div>
@@ -346,13 +346,13 @@ export default function MarketMapPage() {
                   active={sector === s}
                   onClick={() => patch({ sector: s === 'All' ? null : s })}
                 >
-                  {s}
+                  {tr(s)}
                 </Chip>
               ))}
             </div>
             <div className="flex-1" />
             <span className="n text-[10px] text-ink-3">
-              X recovery percentile · Y deleveraging alpha · size 24h notional
+              {locale === 'zh-TW' ? 'X 恢復百分位 · Y 去槓桿 Alpha · 大小為 24h 名目金額' : 'X recovery percentile · Y deleveraging alpha · size 24h notional'}
             </span>
           </div>
           <div className="min-h-0 flex-1 px-3 pb-2">
