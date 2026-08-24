@@ -490,3 +490,13 @@ must not be rewritten; corrections are appended as new notes.
 
 No automatic next action. Keep the branch unmerged and unreleased until explicitly
 reviewed; build the Docker image on the target Docker-capable VPS before deployment.
+
+## v0.4.0 Release Readiness — 2026-08-25
+
+- Backend M1–M20: COMPLETE.
+- Frontend F1–F14: COMPLETE.
+- Final design QA: COMPLETE.
+- Final Market Structure detail-mode QA: PASS.
+- Release blockers: 0.
+- High-severity findings: 0.
+- Target release: `v0.4.0`.

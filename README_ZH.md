@@ -6,6 +6,8 @@
 
 部分介面仍可能使用原始產品名稱 **Altcoin Rotation Intelligence**。本 repository 是研究與監控系統，不是已驗證的交易策略，也不是交易執行引擎。
 
+**v0.4.0 是已完成的 Full Research & Market Structure Terminal 發佈版本。**
+
 ## 功能
 
 - 從橫截面回撤與崩跌廣度偵測全市場壓力。
@@ -35,6 +37,8 @@
   bounded order-book walking，以及包含 fee／slippage／depth 的 opportunity scanner。
 - 清楚區分 theoretical 與 actionable-quality；未知費率、stale／misaligned
   data、單位不符或 depth 不足時不得標為 actionable。
+  `ACTIONABLE` 只表示所需 inputs 與 modeled costs 已具備；不代表保證獲利，
+  也不是交易建議。
 
 ## 畫面與介面
 
@@ -198,8 +202,8 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - **v0.1** — Research MVP。
 - **v0.2** — Market-structure explanatory data。
 - **v0.3** — Multi-exchange research。
-- **v0.4** — 涵蓋 market structure、relative value、個人工作區、venue
-  health 與 operations 的完整監控終端。
+- **v0.4 — 已完成** — 涵蓋 market structure、relative value、個人工作區、
+  venue health 與 operations 的完整監控終端。
 
 此 roadmap 不代表任何獲利承諾。
 

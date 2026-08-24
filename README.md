@@ -6,6 +6,8 @@ A Binance USDT-M Futures research terminal for detecting broad altcoin deleverag
 
 The application may still use the original product name, **Altcoin Rotation Intelligence**, in parts of the interface. This repository is a research and monitoring system, not a validated trading strategy and not an execution engine.
 
+**v0.4.0 is the completed Full Research & Market Structure Terminal release.**
+
 ## What it does
 
 - Detects market-wide stress from cross-sectional drawdown and crash breadth.
@@ -36,6 +38,8 @@ The application may still use the original product name, **Altcoin Rotation Inte
   bounded book walking, and fee/slippage/depth-aware opportunity scans.
 - Distinguishes theoretical rows from actionable-quality inputs; unknown fees,
   stale/misaligned data, unit mismatch, or insufficient depth cannot be actionable.
+  `ACTIONABLE` means the required inputs and modeled costs are available; it does
+  not mean guaranteed profit or a trading recommendation.
 
 ## Screens / interface
 
@@ -201,7 +205,7 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - **v0.1** — Research MVP.
 - **v0.2** — Market-structure explanatory data.
 - **v0.3** — Multi-exchange research.
-- **v0.4** — Full monitoring terminal across market structure, relative value,
-  workspaces, venue health, and operations.
+- **v0.4 — COMPLETE** — Full monitoring terminal across market structure, relative
+  value, workspaces, venue health, and operations.
 
 No profitability claim is implied by this roadmap.

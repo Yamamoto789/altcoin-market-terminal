@@ -510,3 +510,13 @@ Primary OOS and Sensitivity are never run as part of this work.
   verifier — `design freeze intact`.
 - No protected design or research path changed. Frozen V1 changed: NO. Primary OOS
   rerun: NO. Sensitivity rerun: NO. Release preparation performed: NO.
+
+## v0.4.0 Release Readiness — 2026-08-25
+
+- Backend M1–M20: COMPLETE.
+- Frontend F1–F14: COMPLETE.
+- Final design QA: COMPLETE.
+- Final Market Structure detail-mode QA: PASS.
+- Release blockers: 0.
+- High-severity findings: 0.
+- Target release: `v0.4.0`.
