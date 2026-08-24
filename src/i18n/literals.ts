@@ -93,7 +93,7 @@ const zhLiterals: Record<string, string> = {
   INCOMPLETE: '資料不完整',
   THEORETICAL: '理論機會',
   ACTIONABLE: '可執行條件成立',
-  FRESH: '新鮮',
+  FRESH: '資料即時',
   STALE: '資料過時',
   MISSING: '缺失',
   PARTIAL: '部分資料',

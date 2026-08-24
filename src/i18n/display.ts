@@ -10,7 +10,7 @@ const EN: Record<string, string> = {
 
 const ZH: Record<string, string> = {
   RISK_REBUILD: '風險重建', SHORT_COVERING: '空頭回補', LEVERAGED_CHASE: '槓桿追價', FAILED_RECOVERY: '恢復失敗', NEUTRAL: '中性', INCOMPLETE: '資料不完整',
-  THEORETICAL: '理論機會', ACTIONABLE: '可執行條件成立', FRESH: '新鮮', STALE: '資料過時', MISSING: '缺失', PARTIAL: '部分資料', FUTURE_TIMESTAMP: '未來時間戳', UNSUPPORTED: '不支援',
+  THEORETICAL: '理論機會', ACTIONABLE: '可執行條件成立', FRESH: '資料即時', STALE: '資料過時', MISSING: '缺失', PARTIAL: '部分資料', FUTURE_TIMESTAMP: '未來時間戳', UNSUPPORTED: '不支援',
   GOOD: '良好', DEGRADED: '降級', UNAVAILABLE: '無法使用', UNUSABLE: '不可使用', ACTIVE: '活動中', CLOSED: '已關閉', CONNECTED: '已連線', DISCONNECTED: '已中斷',
   TRIGGERED: '已觸發', ACKNOWLEDGED: '已確認', PRESENT: '已提供', ABSENT: '未提供', RUNNING: '運行中', STOPPED: '已停止', ALIGNED: '時間對齊', MISMATCH: '週期不一致',
   MARKET_STRESS_EVENT_DETECTED: '偵測到市場壓力事件', SYMBOL_CROSSES_EMA200: '標的穿越 EMA200', SYMBOL_RECOVERY_THRESHOLD: '標的恢復門檻', WATCHLIST_CONDITION: '自選清單條件', FUNDING_EXTREME: '極端資金費率', OI_REGIME_CHANGE: 'OI 狀態變化', CROSS_EXCHANGE_OPPORTUNITY: '跨交易所機會',

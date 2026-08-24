@@ -1,11 +1,24 @@
 import { AppShell } from '@/components/shell/AppShell'
-import { Badge, ErrorBanner, Label, Panel } from '@/components/primitives'
+import { Badge, ErrorBanner, Panel } from '@/components/primitives'
 import { usePollingSnapshot, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
 import { DASH, utcTime } from '@/design/format'
+import type { VenueId } from '@/data/terminal-types'
 
+const VENUES: VenueId[] = ['BINANCE', 'OKX', 'BYBIT', 'HYPERLIQUID']
 const CAPS = ['INSTRUMENTS','TICKER','TOP_OF_BOOK','FUNDING','OPEN_INTEREST','MARK_PRICE','INDEX_PRICE','DEPTH','HEALTH']
+const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {}
+const stamp = (value: number | null | undefined) => value == null ? DASH : `${utcTime(value)} UTC`
+const age = (value: number | null | undefined, now: number) => value == null ? DASH : `${Math.max(0, (now - value) / 1_000).toFixed(1)}s`
+const venueForOrigin = (origin: unknown): VenueId | null => {
+  const text = String(origin ?? '').toLowerCase()
+  if (text.includes('binance')) return 'BINANCE'
+  if (text.includes('okx')) return 'OKX'
+  if (text.includes('bybit')) return 'BYBIT'
+  if (text.includes('hyperliquid')) return 'HYPERLIQUID'
+  return null
+}
 
 export default function VenueHealthPage() {
   const repo = useRepository()
@@ -13,7 +26,10 @@ export default function VenueHealthPage() {
   const { symbols } = useWatchlist()
   const status = usePollingSnapshot(repo.getVenueStatus ? () => repo.getVenueStatus!() : undefined, 'venue-status', 10_000)
   const quality = usePollingSnapshot(repo.getDataQuality ? () => repo.getDataQuality!() : undefined, 'data-quality', 10_000)
+  const operations = usePollingSnapshot(repo.getOperations ? () => repo.getOperations!() : undefined, 'venue-operations', 10_000)
   const venues = status.data ?? []
+  const requests = Array.isArray(operations.data?.requests) ? operations.data.requests.map(asRecord) : []
+  const now = quality.data?.computedAt ?? status.snapshot?.computedAt ?? operations.data?.computedAt ?? 0
   const zh = locale === 'zh-TW'
 
   return <AppShell module={zh ? '交易所狀態' : 'Venue Health'} watchCount={symbols.length} keys={[]} status={[
@@ -22,11 +38,43 @@ export default function VenueHealthPage() {
     { key: zh ? '資料品質' : 'Data quality', value: quality.data?.status ?? DASH },
     { key: zh ? '最近計算' : 'Last calc', value: quality.snapshot ? `${utcTime(quality.snapshot.computedAt)} UTC` : DASH },
   ]}>
-    {status.error || quality.error ? <ErrorBanner title={zh ? '交易所狀態無法使用' : 'Venue health unavailable'} detail={status.error?.message ?? quality.error?.message} /> : null}
-    <div className="grid h-[108px] shrink-0 grid-cols-4 border-b border-rule-2 bg-panel">{venues.map((venue) => <div className="border-r border-rule p-4 last:border-r-0" key={venue.venue}><div className="flex items-center justify-between"><span className="n text-[13px] text-ink-hi">{venue.venue}</span><Badge variant={venue.health.state === 'CONNECTED' ? 'b-up' : 'b-warn'}>{venue.health.state}</Badge></div><div className="mt-3 grid grid-cols-3 gap-2 text-[9.5px]"><div><Label>{zh ? '已發現' : 'Discovered'}</Label><div className="n mt-1">{venue.instrumentsDiscovered}</div></div><div><Label>{zh ? '追蹤' : 'Tracked'}</Label><div className="n mt-1">{venue.instrumentsTracked}</div></div><div><Label>{zh ? '失敗' : 'Fails'}</Label><div className="n mt-1">{venue.failureCount}</div></div></div></div>)}</div>
+    {status.error || quality.error || operations.error ? <ErrorBanner title={zh ? '交易所狀態無法使用' : 'Venue health unavailable'} detail={status.error?.message ?? quality.error?.message ?? operations.error?.message} /> : null}
+
+    <div className="grid shrink-0 grid-cols-4 border-b border-rule-2 bg-panel">{VENUES.map((venueId) => {
+      const venue = venues.find((item) => item.venue === venueId)
+      const q = quality.data?.venues.find((item) => item.venue === venueId)
+      const originRows = requests.filter((request) => venueForOrigin(request.origin) === venueId)
+      const circuit = originRows.length ? [...new Set(originRows.map((request) => String(request.circuit ?? 'UNKNOWN')))].join(' / ') : 'UNKNOWN'
+      const rest = venue?.restLastSuccessfulAt != null ? venue.health.error ? 'DEGRADED' : 'OK' : 'UNKNOWN'
+      const ws = venue?.streamLastMessageAt != null ? venue.health.state : venue?.health.state === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'UNKNOWN'
+      return <div className="border-r border-rule p-3 last:border-r-0" key={venueId}>
+        <div className="flex items-center justify-between"><span className="n text-[13px] text-ink-hi">{venueId}</span><Badge variant={venue?.health.state === 'CONNECTED' ? 'b-rot' : venue?.health.state === 'UNSUPPORTED' ? 'q-unsup' : 'b-warn'}>{venue?.health.state ?? 'UNKNOWN'}</Badge></div>
+        <div className="mt-2">{[
+          [zh ? 'REST 狀態' : 'REST health', rest], [zh ? 'WebSocket 狀態' : 'WebSocket health', ws],
+          [zh ? '最近成功更新' : 'Last successful update', stamp(venue?.health.lastSuccessfulAt)], [zh ? '報價年齡' : 'Quote age', age(venue?.streamLastMessageAt ?? venue?.restLastSuccessfulAt, now)],
+          [zh ? '請求失敗' : 'Request failures', String(venue?.failureCount ?? q?.failureCount ?? 'UNKNOWN')], [zh ? '斷路器' : 'Circuit state', circuit],
+          [zh ? '已發現 / 追蹤' : 'Discovered / tracked', venue ? `${venue.instrumentsDiscovered} / ${venue.instrumentsTracked}` : 'UNKNOWN'], [zh ? '能力數' : 'Capabilities', q ? `${Object.values(q.capabilities).filter((value) => value === 'SUPPORTED').length} / ${CAPS.length}` : 'UNKNOWN'],
+        ].map(([key, value]) => <div className="mr border-b border-[#0F1318] !px-0" key={key}><span className="mk">{key}</span><span className="mv text-[9.5px]">{value}</span></div>)}</div>
+      </div>
+    })}</div>
+
+    <div className="grid shrink-0 grid-cols-[360px_1fr] border-b border-rule-2">
+      <Panel title={zh ? '降級階梯' : 'Degradation Ladder'} note={zh ? '字詞與顏色同時表達' : 'word and colour both carry state'} className="border-r border-rule-2">
+        {(['CONNECTED','DEGRADED','STALE','DISCONNECTED','UNSUPPORTED'] as const).map((state) => {
+          const members = venues.filter((venue) => venue.health.state === state).map((venue) => venue.venue).join(' · ') || DASH
+          return <div className="mr border-b border-rule" key={state}><Badge variant={state === 'CONNECTED' ? 'b-rot' : state === 'UNSUPPORTED' ? 'q-unsup' : state === 'STALE' ? 'q-stale' : 'b-warn'}>{state}</Badge><span className="mv text-[9.5px]">{members}</span></div>
+        })}
+      </Panel>
+      <Panel title={zh ? '市場類型能力矩陣' : 'Market-Type Capability Matrix'} note={zh ? '端點未發布市場類型時明確標示 UNKNOWN' : 'UNKNOWN where the endpoint does not publish market-type support'}>
+        <table className="rt w-full"><thead><tr><th className="l">{zh ? '市場類型' : 'Market Type'}</th>{VENUES.map((venue) => <th key={venue}>{venue}</th>)}</tr></thead><tbody>{['SPOT','PERPETUAL','FUTURE'].map((marketType) => <tr key={marketType}><td className="l n text-ink-hi">{marketType}</td>{VENUES.map((venue) => <td key={venue}><Badge variant="b-none">UNKNOWN</Badge></td>)}</tr>)}</tbody></table>
+      </Panel>
+    </div>
+
     <div className="flex min-h-0 flex-1">
-      <Panel title={zh ? '能力矩陣' : 'Capability Matrix'} note={zh ? '不支援與缺失是明確狀態' : 'Unsupported and missing are explicit states'} className="min-w-0 flex-1 border-r border-rule-2"><div className="min-h-0 flex-1 overflow-auto"><table className="w-full border-collapse"><thead><tr><th>{zh ? '能力' : 'Capability'}</th>{['BINANCE','OKX','BYBIT','HYPERLIQUID'].map((venue) => <th key={venue}>{venue}</th>)}</tr></thead><tbody>{CAPS.map((capability) => <tr key={capability}><td className="n text-ink-hi">{capability}</td>{['BINANCE','OKX','BYBIT','HYPERLIQUID'].map((venue) => { const row = quality.data?.venues.find((item) => item.venue === venue); const supported = row?.capabilities[capability]; return <td key={venue}><Badge variant={supported === 'SUPPORTED' ? 'b-up' : 'b-none'}>{supported ?? 'MISSING'}</Badge></td> })}</tr>)}</tbody></table></div></Panel>
-      <aside className="flex w-[420px] shrink-0 flex-col overflow-auto bg-panel"><div className="ph"><span className="pt">{zh ? '資料品質覆蓋' : 'Data Quality Coverage'}</span></div>{Object.entries(quality.data?.coverage ?? {}).map(([key, value]) => <div className="mr border-b border-rule" key={key}><span className="mk">{key}</span><span className="mv">{String(value)}</span></div>)}<div className="ph"><span className="pt">{zh ? '歷史覆蓋限制' : 'Historical Coverage Limits'}</span></div><div className="p-3 text-[9.5px] leading-relaxed text-ink-3">{quality.data ? JSON.stringify(quality.data.historicalCoverage, null, 2) : DASH}</div></aside>
+      <Panel title={zh ? '能力矩陣' : 'Capability Matrix'} note={zh ? '不支援與缺失是明確狀態' : 'Unsupported and missing are explicit states'} className="min-w-0 flex-1 border-r border-rule-2"><div className="min-h-0 flex-1 overflow-auto"><table className="rt w-full"><thead><tr><th className="l">{zh ? '能力' : 'Capability'}</th>{VENUES.map((venue) => <th key={venue}>{venue}</th>)}</tr></thead><tbody>{CAPS.map((capability) => <tr key={capability}><td className="l n text-ink-hi">{capability}</td>{VENUES.map((venue) => { const row = quality.data?.venues.find((item) => item.venue === venue); const supported = row?.capabilities[capability]; return <td key={venue}><Badge variant={supported === 'SUPPORTED' ? 'q-fresh' : supported === 'UNSUPPORTED' ? 'q-unsup' : 'q-missing'}>{supported ?? 'UNKNOWN'}</Badge></td> })}</tr>)}</tbody></table></div></Panel>
+      <Panel title={zh ? '來源傳輸 / 網路狀態' : 'Per-Origin Transport / Network State'} note={`${requests.length} origins`} className="w-[590px] shrink-0"><div className="min-h-0 flex-1 overflow-auto"><table className="rt venue-transport w-full"><thead><tr>{(zh ? ['來源','佇列','進行中','斷路器','最近成功','最近失敗','失敗','最後錯誤'] : ['Origin','Queue','In Flight','Circuit','Last OK','Last Fail','Fails','Last Error']).map((label, index) => <th className={`${index === 2 || index === 5 ? 'drop-1280' : ''} ${index === 0 || index === 7 ? 'l' : ''}`} key={label}>{label}</th>)}</tr></thead><tbody>{requests.map((request, index) => <tr key={String(request.origin ?? index)}>{['origin','queued','inFlight','circuit','lastSuccessfulAt','lastFailureAt','consecutiveFailures','lastError'].map((key, fieldIndex) => <td className={`${fieldIndex === 2 || fieldIndex === 5 ? 'drop-1280' : ''} ${fieldIndex === 0 || fieldIndex === 7 ? 'l' : ''} n`} key={key}>{key.includes('At') && typeof request[key] === 'number' ? stamp(request[key] as number) : String(request[key] ?? DASH)}</td>)}</tr>)}</tbody></table></div>
+        <div className="ph"><span className="pt">{zh ? '歷史覆蓋限制' : 'Historical Coverage Limits'}</span></div>{Object.entries(quality.data?.historicalCoverage ?? {}).map(([key, value]) => <div className="mr border-b border-rule" key={key}><span className="mk">{key}</span><span className="mv text-[9px]">{Object.entries(asRecord(value)).map(([field, fieldValue]) => `${field}: ${fieldValue ?? 'UNKNOWN'}`).join(' · ') || 'UNKNOWN'}</span></div>)}
+      </Panel>
     </div>
   </AppShell>
 }

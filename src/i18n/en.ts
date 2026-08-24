@@ -53,6 +53,8 @@ export const en = {
   'common.monitoring': 'Monitoring',
   'common.latestCandidate': 'Latest Candidate',
   'overview.marketStatus': 'Market Status',
+  'overview.currentMarket': 'Current Market',
+  'overview.eventRecovery': 'Event Recovery',
   'overview.marketEvent': 'Market Event',
   'overview.started': 'Started',
   'overview.medianDrawdown': 'Median Drawdown',

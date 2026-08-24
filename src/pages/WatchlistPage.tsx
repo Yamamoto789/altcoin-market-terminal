@@ -1,11 +1,13 @@
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
-import { Badge, EmptyState, Panel } from '@/components/primitives'
+import { Badge, Panel } from '@/components/primitives'
 import { useActiveEvent, usePollingSnapshot, useRotation, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
 import { DASH, pct, price, signedPct } from '@/design/format'
 import { enumLabel } from '@/i18n/display'
+
+const structureBadge = { RISK_REBUILD: 'ms-risk', SHORT_COVERING: 'ms-short', LEVERAGED_CHASE: 'ms-chase', FAILED_RECOVERY: 'ms-failed', NEUTRAL: 'ms-neutral', INCOMPLETE: 'ms-incomplete' } as const
 
 export default function WatchlistPage() {
   const navigate = useNavigate()
@@ -39,25 +41,23 @@ export default function WatchlistPage() {
     ]}
   >
     <Panel title={zh ? '統一自選清單' : 'Unified Watchlist'} note={zh ? '當前市場永遠顯示；事件欄位只在事件存在時顯示數值' : 'Current market remains available; event fields populate only when an event exists'}>
-      {symbols.length === 0 ? <div className="flex min-h-0 flex-1 flex-col">
-        <EmptyState icon="watch" title={zh ? '自選清單為空' : 'Nothing on the watchlist'} body={zh ? '從當前市場候選加入，或在任何標的頁加入自選。' : 'Add a current-market candidate, or watch a symbol from any symbol surface.'}/>
-        <div className="px-4 pb-4">{(market.data?.rows ?? []).slice(0, 5).map((row) => <div className="flex h-8 items-center border-b border-rule" key={row.symbol}><span className="n w-28 text-ink-hi">{row.symbol}</span><span className="n text-ink-3">{price(row.lastClose)}</span><button className="btn ml-auto" type="button" onClick={() => toggle(row.symbol)}>+ {zh ? '加入' : 'Add'}</button></div>)}</div>
-      </div> : <div className="min-h-0 flex-1 overflow-auto">
-        <table className="min-w-[1100px] w-full border-collapse">
-          <thead><tr>{headers.map((label) => <th key={label}>{label}</th>)}</tr></thead>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="rt watchlist-table w-full">
+          <thead><tr>{headers.map((label, index) => <th className={`${index === 5 || index === 11 ? 'drop-1280' : ''} ${[0,1,6].includes(index) ? 'l' : ''}`} key={label}>{label}</th>)}</tr></thead>
           <tbody>{rows.map((row) => {
             const emaState = row.market?.ema20AboveEma200 == null ? DASH : row.market.ema20AboveEma200 ? 'EMA20 > EMA200' : 'EMA20 ≤ EMA200'
             return <tr className="cursor-pointer" key={row.symbol} onClick={() => navigate(`/symbol/${row.symbol}?from=watchlist`)}>
               <td><button type="button" className="btn" onClick={(event) => { event.stopPropagation(); toggle(row.symbol) }}>×</button></td>
               <td className="n text-ink-hi">{row.symbol}</td><td className="n">{price(row.market?.lastClose)}</td><td className="n">{signedPct(row.market?.returnsPct.h24)}</td>
-              <td className="n">{pct(row.recovery?.recovery.recoveryPct)}</td><td className="n">{row.recovery?.recovery.recoveryPercentile?.toFixed(1) ?? DASH}</td>
-              <td>{row.structure ? <span className={`ms-${row.structure.state.toLowerCase().replace('_', '-')}`}>{enumLabel(row.structure.state, locale)}</span> : DASH}</td>
+              <td className="n fence">{pct(row.recovery?.recovery.recoveryPct)}</td><td className="drop-1280 n">{row.recovery?.recovery.recoveryPercentile?.toFixed(1) ?? DASH}</td>
+              <td>{row.structure ? <Badge variant={structureBadge[row.structure.state]}>{enumLabel(row.structure.state, locale)}</Badge> : DASH}</td>
               <td className="n">{row.structure?.funding.rate == null ? DASH : pct(row.structure.funding.rate * 100, 4)}</td><td className="n">{signedPct(row.structure?.openInterest.changePct)}</td>
-              <td>BINANCE</td><td><Badge variant={row.structure?.dataQuality.stale || row.market?.dataQuality.missing.length ? 'b-warn' : 'b-up'}>{enumLabel(row.structure?.dataQuality.stale ? 'STALE' : row.market ? 'FRESH' : 'MISSING', locale)}</Badge></td><td>{emaState}</td>
+              <td>BINANCE</td><td><Badge variant={row.structure?.dataQuality.stale || row.market?.dataQuality.missing.length ? 'q-stale' : row.market ? 'q-fresh' : 'q-missing'}>{enumLabel(row.structure?.dataQuality.stale ? 'STALE' : row.market ? 'FRESH' : 'MISSING', locale)}</Badge></td><td className="drop-1280">{emaState}</td>
             </tr>
-          })}</tbody>
+          })}{symbols.length === 0 ? <tr className="tall"><td colSpan={12} className="wrap !py-8 text-center"><div className="inact-hd">{zh ? '自選清單為空' : 'WATCHLIST EMPTY'}</div><div className="inact mt-2">{zh ? '從當前市場候選加入，或在任何標的頁加入自選。' : 'Add a current-market candidate, or watch a symbol from any symbol surface.'}</div></td></tr> : null}</tbody>
         </table>
-      </div>}
+        {symbols.length === 0 ? <div className="border-t border-rule-2 px-4 pb-4"><div className="inact-hd py-3">{zh ? '當前市場候選' : 'CURRENT MARKET CANDIDATES'}</div>{(market.data?.rows ?? []).slice(0, 5).map((row) => <div className="flex h-8 items-center border-b border-rule" key={row.symbol}><span className="n w-28 text-ink-hi">{row.symbol}</span><span className="n text-ink-3">{price(row.lastClose)}</span><button className="btn ml-auto" type="button" onClick={() => toggle(row.symbol)}>+ {zh ? '加入' : 'Add'}</button></div>)}</div> : null}
+      </div>
     </Panel>
   </AppShell>
 }

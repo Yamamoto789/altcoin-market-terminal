@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
-import { Badge, Chip, ErrorBanner, Label, Panel } from '@/components/primitives'
+import { Badge, Chip, ErrorBanner, Label, Panel, SectionBand, SectionRegion } from '@/components/primitives'
 import { MarketMapScatter } from '@/components/charts/Statistical'
 import { useActiveEvent, useMarketMap, usePollingSnapshot, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
@@ -54,6 +54,10 @@ const STRUCTURE_INK: Record<MarketStructureState, string> = {
   RISK_REBUILD: '#74ADDA', SHORT_COVERING: '#8DD7C2', LEVERAGED_CHASE: '#B7A1E8',
   FAILED_RECOVERY: '#D58B68', NEUTRAL: '#8993A1', INCOMPLETE: '#565E6A',
 }
+const STRUCTURE_BADGE: Record<MarketStructureState, string> = {
+  RISK_REBUILD: 'ms-risk', SHORT_COVERING: 'ms-short', LEVERAGED_CHASE: 'ms-chase',
+  FAILED_RECOVERY: 'ms-failed', NEUTRAL: 'ms-neutral', INCOMPLETE: 'ms-incomplete',
+}
 
 function StructureMap({ rows, selected, onSelect, locale }: { rows: StructureResult[]; selected: string | null; onSelect: (symbol: string) => void; locale: 'en' | 'zh-TW' }) {
   const complete = rows.filter((row) => row.price.changePct !== null && row.openInterest.changePct !== null)
@@ -68,6 +72,10 @@ function StructureMap({ rows, selected, onSelect, locale }: { rows: StructureRes
           <rect x="70" y="30" width="880" height="520" fill="#0A0D11" stroke="#1B212A" />
           <line x1="510" y1="30" x2="510" y2="550" stroke="#39424E" strokeDasharray="4 4" />
           <line x1="70" y1="290" x2="950" y2="290" stroke="#39424E" strokeDasharray="4 4" />
+          <text x="88" y="52" fill="#565E6A" fontSize="10">{locale === 'zh-TW' ? '恢復失敗 · 價格− / OI+' : 'FAILED RECOVERY · PRICE− / OI+'}</text>
+          <text x="932" y="52" textAnchor="end" fill="#565E6A" fontSize="10">{locale === 'zh-TW' ? '槓桿追價 · 價格+ / OI+' : 'LEVERAGED CHASE · PRICE+ / OI+'}</text>
+          <text x="88" y="532" fill="#565E6A" fontSize="10">{locale === 'zh-TW' ? 'OI 收縮 · 價格− / OI−' : 'OI CONTRACTION · PRICE− / OI−'}</text>
+          <text x="932" y="532" textAnchor="end" fill="#565E6A" fontSize="10">{locale === 'zh-TW' ? '空頭回補 · 價格+ / OI−' : 'SHORT COVERING · PRICE+ / OI−'}</text>
           <text x="510" y="600" textAnchor="middle" fill="#77808C" fontSize="12">{locale === 'zh-TW' ? '價格變化 %' : 'Price change %'}</text>
           <text x="20" y="290" textAnchor="middle" fill="#77808C" fontSize="12" transform="rotate(-90 20 290)">{locale === 'zh-TW' ? '未平倉量變化 %' : 'Open interest change %'}</text>
           {complete.map((row) => {
@@ -83,7 +91,7 @@ function StructureMap({ rows, selected, onSelect, locale }: { rows: StructureRes
     </Panel>
     <aside className="flex w-[400px] shrink-0 flex-col overflow-auto bg-panel">
       <div className="ph"><span className="pt">{locale === 'zh-TW' ? '狀態分布' : 'State Breakdown'}</span><span className="n text-[9.5px] text-ink-3">{rows.length}</span></div>
-      {(Object.keys(STRUCTURE_INK) as MarketStructureState[]).map((state) => <div className="mr border-b border-rule" key={state}><span className={`ms-${state.toLowerCase().replace('_', '-')}`}>{enumLabel(state, locale)}</span><span className="mv">{counts[state] ?? 0}</span></div>)}
+      {(Object.keys(STRUCTURE_INK) as MarketStructureState[]).map((state) => <div className="mr border-b border-rule" key={state}><Badge variant={STRUCTURE_BADGE[state]}>{enumLabel(state, locale)}</Badge><span className="mv">{counts[state] ?? 0}</span></div>)}
       {chosen ? <><div className="ph"><span className="pt">{locale === 'zh-TW' ? '已選取' : 'Selected'}</span></div><div className="p-3"><div className="n text-[18px] text-ink-hi">{chosen.symbol}</div><div className="mt-3 grid grid-cols-2 gap-2"><div><Label>{locale === 'zh-TW' ? '價格' : 'Price'}</Label><div className="n mt-1">{pct(chosen.price.changePct)}</div></div><div><Label>{locale === 'zh-TW' ? '未平倉量' : 'Open interest'}</Label><div className="n mt-1">{pct(chosen.openInterest.changePct)}</div></div></div><button type="button" className="btn pri mt-4 w-full" onClick={() => onSelect(chosen.symbol)}>{locale === 'zh-TW' ? '開啟結構證據' : 'Open structure evidence'}</button></div></> : null}
     </aside>
   </div>
@@ -309,6 +317,8 @@ export default function MarketMapPage() {
       ]}
     >
       <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-rule-2 bg-panel-2 px-[14px]"><Label>{locale === 'zh-TW' ? '地圖模式' : 'Map mode'}</Label><Chip active={mode === 'recovery'} onClick={() => patch({ mode: null })}>{locale === 'zh-TW' ? '事件恢復' : 'Event Recovery'}</Chip><Chip active={mode === 'market-structure'} onClick={() => patch({ mode: 'market-structure', event: null })}>{locale === 'zh-TW' ? '市場結構' : 'Market Structure'}</Chip></div>
+      <SectionBand title={mode === 'market-structure' ? (locale === 'zh-TW' ? '模式 · 市場結構' : 'Mode · Market Structure') : (locale === 'zh-TW' ? '模式 · 事件恢復' : 'Mode · Recovery')} rail={mode === 'market-structure' ? '#A98BE8' : '#C99A3A'} note={mode === 'market-structure' ? (locale === 'zh-TW' ? '價格 × 未平倉量；不需要事件' : 'price × open interest; no event required') : (locale === 'zh-TW' ? '恢復百分位 × 去槓桿 Alpha' : 'recovery percentile × deleveraging alpha')} />
+      <SectionRegion rail={mode === 'market-structure' ? '#A98BE8' : '#C99A3A'} className="flex min-h-0 flex-1 flex-col">
       {mode === 'market-structure' ? <>{structure.error ? <ErrorBanner title="Market structure map unavailable" detail={structure.error.message} /> : null}<StructureMap rows={structure.data?.rows ?? []} selected={selected} locale={locale} onSelect={(symbol) => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)} /></> : !event ? <InactiveMarketMap /> : <>
       {error ? <ErrorBanner title="Market map could not be computed" detail={error.message} /> : null}
 
@@ -395,6 +405,7 @@ export default function MarketMapPage() {
         </div>
       </div>
       </>}
+      </SectionRegion>
     </AppShell>
   )
 }

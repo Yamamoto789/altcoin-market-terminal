@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { deriveAppDataState } from '../src/data/app-state'
 import {
   DEFAULT_LOCALE,
@@ -79,5 +80,32 @@ const backendEnum: EmaState = 'EMA200_REJECTED'
 writeLocale('en', storage)
 writeLocale('zh-TW', storage)
 assert.equal(backendEnum, 'EMA200_REJECTED')
+
+// Frozen v0.4 visual-contract regressions are source-verifiable before browser QA.
+const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const css = source('src/index.css')
+const overview = source('src/pages/OverviewPage.tsx')
+const arbitrage = source('src/pages/ArbitragePage.tsx')
+const structure = source('src/pages/MarketStructurePage.tsx')
+const rotation = source('src/pages/RotationPage.tsx')
+const operations = source('src/pages/OperationsPage.tsx')
+const venues = source('src/pages/VenueHealthPage.tsx')
+const display = source('src/i18n/display.ts')
+
+assert.match(css, /\.q-fresh\s*\{\s*color:#3eb88c/)
+assert.match(css, /\.sec-region\s*\{\s*border-left:3px/)
+assert.match(arbitrage, /variant=\{row\.classification === 'ACTIONABLE' \? 'cls-act' : 'cls-theo'\}/)
+assert.match(arbitrage, /class-row-theo hatch/)
+assert.doesNotMatch(arbitrage, /cls-actionable|cls-theoretical/)
+assert.match(overview, /w-\[456px\]/)
+assert.match(overview, /w-\[352px\]/)
+assert.match(overview, /header=\{<EventHeader/)
+assert.match(structure, /\[112,74,74,84,76,80,92,92,74,82,130,118,96\]/)
+assert.match(structure, /only-1280.*LIQUIDATIONS/)
+assert.match(rotation, /w-\[396px\].*shadow-\[-14px_0_24px/s)
+assert.doesNotMatch(operations, /<pre|JSON\.stringify/)
+assert.doesNotMatch(venues, /<pre|JSON\.stringify/)
+assert.equal(zhTW['shell.arbitrage'], '套利機會')
+assert.match(display, /FRESH: '資料即時'/)
 
 console.log('frontend state and locale contract verified')

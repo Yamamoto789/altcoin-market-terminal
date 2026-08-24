@@ -263,3 +263,72 @@ Primary OOS and Sensitivity are never run as part of this work.
 ## Blockers
 
 - None.
+
+## CLAUDE DESIGN QA REMEDIATION
+
+### Issues received and verified
+
+- Received and checked all 22 findings from the final read-only design QA against
+  `design/v0.4/`, `handoff/UI_V0.4_IMPLEMENTATION.md`, and the running frontend.
+- Verified 2 BLOCKER, 6 HIGH, 9 MEDIUM, and 5 LOW findings. No finding was treated
+  as a generic redesign request, and no backend or research-semantic change was made.
+- Fixed both BLOCKER findings, all 6 HIGH findings, all 9 MEDIUM findings, and 4
+  low-risk LOW findings.
+- Rejected findings: none. LOW finding 22 was intentionally deferred: the no-event
+  PRICE / RECOVERY region contains an honest current-market summary, while adding
+  or implying an event-relative chart without an event would raise semantic and
+  regression risk beyond this conformance pass.
+
+### Conformance fixes
+
+- Restored `.cls-act` / `.cls-theo`, the 3px classification rails, theoretical
+  hatch treatment, and the explicit no-profit-guarantee language.
+- Restored the Overview 456px / flex / 352px CURRENT MARKET row, made CURRENT
+  MARKET permanent in both event states, and appended EVENT RECOVERY in stable order.
+- Restored frozen table widths and 1280 column reduction / merged-field behavior for
+  Market Structure, Rotation, Basis, Funding, Arbitrage, Opportunity Detail, Watchlist,
+  and Venue Health.
+- Added the frozen 30px section bands and 3px region rails on Overview, Market Map,
+  and Symbol Detail; restored the 396px absolute Rotation inspector overlay.
+- Replaced Venue Health and Operations raw-primary JSON with structured diagnostic
+  and metric anatomy. Unpublished fields remain `UNKNOWN` or `UNAVAILABLE`.
+- Restored the frozen Basis LEG A / LEG B bid/ask anatomy, Opportunity Detail's six
+  execution-quality checks and honest book-snapshot unavailability, terminal Watchlist
+  empty state, Symbol Detail not-found state, Market Map quadrant labels, frozen zh-TW
+  display values, and `套利機會` navigation label.
+- Restored `.q-fresh` to `#3EB88C` and separated `.q-missing` from `.q-unsup`; also
+  added the Noto Sans TC fallback, single-line Rotation headers, and frozen Alerts
+  Last Trigger / Events semantics.
+
+### Browser QA results
+
+- Live backend (`NO_ACTIVE_EVENT`, real null-data behavior): Overview, Market
+  Structure, Rotation, Market Map, Basis, Funding, Arbitrage, Opportunity Detail,
+  Watchlist, Alerts, Venue Health, Operations, valid Symbol Detail, and not-found
+  Symbol Detail — PASS.
+- Deterministic mock (`ACTIVE_EVENT`): CURRENT MARKET followed by EVENT RECOVERY,
+  full Rotation table plus inspector interaction, and Market Structure map quadrant
+  semantics — PASS.
+- Classification QA backend with explicit zero-fee environment overrides: 2
+  ACTIONABLE and 4 THEORETICAL rows were simultaneously present in the actual DOM;
+  badge colours, hatch, and both 3px rails were visibly distinct — PASS. This was
+  test configuration only and did not modify product or research data.
+- 1440px English sweep and 1280px Traditional Chinese sweep: no page-level horizontal
+  overflow, no clipped visible table header, no indefinite skeleton, and no current
+  browser console error — PASS.
+- Overview geometry measured in the 1280 DOM: 456px / 284px flexible remainder /
+  352px, with every EMA Structure label reachable — PASS.
+- Null versus zero, unknown fees, net-edge nulls, measured zero, unsupported
+  capabilities, and no-fabricated-depth behavior remained intact — PASS.
+
+### Verification and design hashes
+
+- `npm run verify` — PASS. The release gate completed all deterministic frontend,
+  backend, data-quality, network, security, completion, and production-build checks.
+  Primary OOS and Sensitivity were not run.
+- v0.4 verifier — `v0.4 design freeze intact`; spec hash
+  `d4a2b2b857e69bc92981132fa6d776f642b85e127c7ec5dbbd44f9e68469dd00`.
+- v0.1.1 verifier — `design freeze intact`; spec hash
+  `89f338e8b01cc205c489f3f50b6ffcf428081139f8a42b897bbb3c81a894e3fc`.
+- Protected-path audit: no diff under `design/v0.4/`, `design/v0.1.1/`, `research/`,
+  `server/research/`, or `research/specs/frozen-v1.json`.
