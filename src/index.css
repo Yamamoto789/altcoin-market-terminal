@@ -701,6 +701,7 @@ table[class*="min-w-[1420px]"] {
 }
 .arb-table { min-width:1260px; }
 .ms-table { min-width:1184px; }
+.ms-detail-table { min-width:730px; }
 .rotation-table { min-width:1262px; }
 .basis-table { min-width:1262px; }
 .funding-table { min-width:810px; }

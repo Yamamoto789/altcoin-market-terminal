@@ -492,3 +492,21 @@ Primary OOS and Sensitivity are never run as part of this work.
 - No diff exists under `design/v0.4/`, `design/v0.1.1/`, `research/`,
   `server/research/`, or `research/specs/frozen-v1.json`. Frozen V1 changed: NO.
   Primary OOS rerun: NO. Sensitivity rerun: NO. Release preparation performed: NO.
+
+## MARKET STRUCTURE DETAIL-MODE RELEASE-GATE FIX
+
+- Prior behavior reused the normal Market Structure table while the evidence panel was
+  open: 13 visible columns at 1440 and 10 at 1280, producing approximately 421px and
+  373px of internal horizontal scrolling respectively.
+- Restored the frozen detail contract as a separate table composition: 9 columns at 1440
+  using the authoritative 730px widths, and 7 columns at 1280 by dropping only `Fund Δ`
+  and `Taker Imb`. Normal mode remains unchanged at 13 columns / 10 columns, including
+  the compact 1280 `Liquidations` column.
+- Browser DOM QA passed for normal and detail modes at 1440 EN, 1280 EN, 1440 zh-TW,
+  and 1280 zh-TW. Detail internal scrolling and page overflow were both 0; required
+  values were not clipped; State, Completeness, and Freshness remained visible; zh-TW
+  retained its 9.5px header typography; and the evidence panel opened and closed normally.
+- `npm run verify` — PASS. v0.4 verifier — `v0.4 design freeze intact`. v0.1.1
+  verifier — `design freeze intact`.
+- No protected design or research path changed. Frozen V1 changed: NO. Primary OOS
+  rerun: NO. Sensitivity rerun: NO. Release preparation performed: NO.

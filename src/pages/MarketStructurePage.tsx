@@ -15,6 +15,9 @@ const badgeClass: Record<MarketStructureState, string> = {
   FAILED_RECOVERY: 'ms-failed', NEUTRAL: 'ms-neutral', INCOMPLETE: 'ms-incomplete',
 }
 
+const DETAIL_COLUMN_WIDTHS = [96, 62, 62, 72, 66, 68, 124, 100, 80] as const
+const DETAIL_DROP_1280 = new Set([4, 5])
+
 function Evidence({ row, onClose }: { row: StructureResult; onClose: () => void }) {
   const { locale } = useI18n()
   return <aside className="flex w-[492px] shrink-0 flex-col border-l border-rule-2 bg-panel">
@@ -57,6 +60,7 @@ export default function MarketStructurePage() {
   const headers = locale === 'zh-TW'
     ? ['標的','價格 Δ','OI Δ','資金費率','資金 Δ','主動成交不平衡','多單清算','空單清算','清算不平衡','清算覆蓋','狀態','資料完整度','新鮮度']
     : ['SYMBOL','PRICE Δ','OI Δ','FUNDING','FUND Δ','TAKER IMB','LONG LIQ','SHORT LIQ','LIQ IMB','LIQ COV','STATE','COMPLETENESS','FRESHNESS']
+  const detailHeaders = [headers[0], headers[1], headers[2], headers[3], headers[4], locale === 'zh-TW' ? '主動失衡' : headers[5], headers[10], headers[11], headers[12]]
   const update = (key: string, value: string | null) => {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
@@ -81,6 +85,12 @@ export default function MarketStructurePage() {
     <div className="flex min-h-0 flex-1">
       <div className="min-w-0 flex-1 overflow-auto">
         {result.loading ? <div className="p-3">{Array.from({ length: 12 }, (_, index) => <SkeletonRow key={index} widths={[92, 58, 58, 70, 70, 74, 90, 90, 70, 74, 120]} />)}</div> :
+        selected ? <table className="rt ms-table ms-detail-table w-full"><colgroup>{DETAIL_COLUMN_WIDTHS.map((width, index) => <col key={`${width}-${index}`} className={DETAIL_DROP_1280.has(index) ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup><thead><tr>{detailHeaders.map((head, index) => <th key={head} title={index === 5 && locale === 'zh-TW' ? headers[5] : undefined} className={`${index === 0 || index === 6 ? 'l' : ''} ${index === 6 ? 'fence' : ''} ${DETAIL_DROP_1280.has(index) ? 'drop-1280' : ''}`}>{head}</th>)}</tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.symbol} className={selectedSymbol === row.symbol ? 'sel' : ''} onClick={() => update('symbol', row.symbol)}>
+          <td className="l text-ink-hi">{row.symbol}</td><td>{signedPct(row.price.changePct,2)}</td><td>{signedPct(row.openInterest.changePct,2)}</td>
+          <td>{row.funding.rate === null ? <span className="dash">—</span> : pct(row.funding.rate * 100,4)}</td><td className="drop-1280">{row.funding.change === null ? <span className="dash">—</span> : pct(row.funding.change * 100,4)}</td><td className="drop-1280">{ratio(row.takerFlow.imbalance, 3)}</td>
+          <td className="l fence"><Badge variant={badgeClass[row.state]}>{enumLabel(row.state, locale)}</Badge></td><td>{pct(row.dataQuality.completeness*100,0)}</td><td><Badge variant={row.dataQuality.stale ? 'q-stale' : row.dataQuality.criticalInputsComplete ? 'q-fresh' : 'q-partial'}>{enumLabel(row.dataQuality.stale ? 'STALE' : row.dataQuality.criticalInputsComplete ? 'FRESH' : 'PARTIAL', locale)}</Badge></td>
+        </tr>)}</tbody></table> :
         <table className="rt ms-table w-full"><colgroup>{[112,74,74,84,76,80].map((width, index) => <col key={`base-${index}`} style={{ width }} />)}<col className="only-1280" style={{ width: 132 }} />{[92,92,74,82].map((width, index) => <col key={`liq-${index}`} className="drop-1280" style={{ width }} />)}{[130,118,96].map((width, index) => <col key={`tail-${index}`} style={{ width }} />)}</colgroup><thead><tr>{headers.slice(0, 6).map((head, index) => <th key={head} className={index === 0 ? 'l' : ''}>{head}</th>)}<th className="only-1280">{locale === 'zh-TW' ? '清算' : 'LIQUIDATIONS'}</th>{headers.slice(6, 10).map((head) => <th key={head} className="drop-1280">{head}</th>)}{headers.slice(10).map((head, index) => <th key={head} className={`${index === 0 ? 'l fence' : ''}`}>{head}</th>)}</tr></thead>
         <tbody>{rows.map((row) => <tr key={row.symbol} className={selectedSymbol === row.symbol ? 'sel' : ''} onClick={() => update('symbol', row.symbol)}>
           <td className="l text-ink-hi">{row.symbol}</td><td>{signedPct(row.price.changePct,2)}</td><td>{signedPct(row.openInterest.changePct,2)}</td>
