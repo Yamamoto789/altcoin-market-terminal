@@ -4,13 +4,15 @@
  * takes whatever is left.
  */
 
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useCallback, type KeyboardEvent, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { BrandMark } from '@/components/primitives/Icon'
 import { Label } from '@/components/primitives'
 import { Badge } from '@/components/primitives'
 import { useClock, useFeedStatus } from '@/data/repository'
+import { useRepository } from '@/data/repository'
+import { usePollingSnapshot } from '@/data/hooks'
 import { useAppData } from '@/data/app-state'
 import { useI18n, type Locale } from '@/i18n'
 import { regimeClass, regimeLabel, INK } from '@/design/state'
@@ -19,35 +21,41 @@ import { duration, utcClock } from '@/design/format'
 /* ── nav rail ──────────────────────────────────────────────────────── */
 
 interface NavItem {
-  label: 'shell.overview' | 'shell.rotation' | 'shell.marketMap' | 'shell.relativeValue' | 'shell.arbitrage' | 'shell.watchlist' | 'shell.alerts'
+  label: 'shell.overview' | 'shell.marketStructure' | 'shell.rotation' | 'shell.marketMap' | 'shell.basis' | 'shell.funding' | 'shell.arbitrage' | 'shell.watchlist' | 'shell.alerts' | 'shell.venueHealth' | 'shell.operations'
   to: string
   hint?: string
   soon?: boolean
 }
 
-const NAV_GROUPS: { group: 'shell.eventAnalytics' | 'shell.alphaEngines' | 'shell.workspace'; items: NavItem[] }[] = [
+const NAV_GROUPS: { group: 'shell.market' | 'shell.relativeValue' | 'shell.workspace' | 'shell.system'; items: NavItem[] }[] = [
   {
-    group: 'shell.eventAnalytics',
+    group: 'shell.market',
     items: [
       { label: 'shell.overview', to: '/overview' },
+      { label: 'shell.marketStructure', to: '/market-structure' },
       { label: 'shell.rotation', to: '/rotation' },
       { label: 'shell.marketMap', to: '/map' },
     ],
   },
   {
-    group: 'shell.alphaEngines',
+    group: 'shell.relativeValue',
     items: [
-      { label: 'shell.relativeValue', to: '/relative-value', hint: 'Q4', soon: true },
-      { label: 'shell.arbitrage', to: '/arbitrage', hint: 'Q4', soon: true },
+      { label: 'shell.basis', to: '/basis' },
+      { label: 'shell.funding', to: '/funding' },
+      { label: 'shell.arbitrage', to: '/arbitrage' },
     ],
   },
   {
     group: 'shell.workspace',
     items: [
       { label: 'shell.watchlist', to: '/watchlist' },
-      { label: 'shell.alerts', to: '/alerts', hint: 'Q4', soon: true },
+      { label: 'shell.alerts', to: '/alerts' },
     ],
   },
+  { group: 'shell.system', items: [
+    { label: 'shell.venueHealth', to: '/venues' },
+    { label: 'shell.operations', to: '/operations' },
+  ] },
 ]
 
 function NavRail({
@@ -156,8 +164,13 @@ function LanguageSelector() {
 
 function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
   const { state, event, eventSnapshot, health, lastPolledAt } = useAppData()
-  const { t } = useI18n()
+  const { t, tr } = useI18n()
   const feed = useFeedStatus()
+  const repository = useRepository()
+  const venueRun = useCallback(() => repository.getVenueStatus!(), [repository])
+  const venues = usePollingSnapshot(venueRun, 'shell:venues', 30_000, Boolean(repository.getVenueStatus))
+  const venueRows = venues.data ?? []
+  const healthyVenues = venueRows.filter((row) => row.health.state === 'CONNECTED').length
   // The clock advances from the repository's own compute time, not from wall
   // clock — otherwise the header drifts away from the data it labels.
   const anchor = eventSnapshot?.computedAt ?? health?.computedAt ?? lastPolledAt
@@ -213,11 +226,18 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
       </div>
       <div className="h-4 w-px bg-rule-2" />
       <div className="flex items-center gap-2 px-[14px]">
+        <Label>{t('shell.venues')}</Label>
+        <Badge variant={healthyVenues === venueRows.length && venueRows.length ? 'b-monitor' : 'b-mild'}>
+          {venueRows.length ? `${healthyVenues} / ${venueRows.length}` : '—'}
+        </Badge>
+      </div>
+      <div className="h-4 w-px bg-rule-2" />
+      <div className="flex items-center gap-2 px-[14px]">
         <Label>{t('shell.recoveryModel')}</Label>
         {state === 'ACTIVE_EVENT' && event ? (
           <>
             <Badge variant={regimeClass(event.regime)} style={{ fontSize: 9 }}>
-              {regimeLabel(event.regime)}
+              {tr(regimeLabel(event.regime))}
             </Badge>
             <span className="n text-[10px] text-ink-3">
               {now === null ? '—' : duration(now - event.regimeSince)}
@@ -302,7 +322,7 @@ export function AppShell({
           watchCount={watchCount}
           footer={navFooter}
         />
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">{children}</main>
       </div>
       <StatusBar fields={status} keys={keys} />
     </div>

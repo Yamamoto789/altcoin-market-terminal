@@ -1,0 +1,377 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
+  <style>
+    /* ═══ v0.4 tokens — lifted verbatim from src/index.css / design/v0.1.1.
+       --op is the operational blue already present in the badge system
+       (#74ADDA, b-monitor / b-reclaim / b-load). v0.4 promotes it to a named
+       token; it is not a new colour. ═══ */
+    :root{
+      --bg:#080A0D; --panel:#0B0E12; --panel-2:#10141A; --panel-3:#151A21;
+      --rule:#181D24; --rule-2:#232B35;
+      --ink:#CDD5DF; --ink-hi:#F1F4F8; --ink-2:#848D9B; --ink-3:#565E6A; --ink-off:#454D58;
+      --up:#2E9E77; --up-hi:#43C892; --down:#B84F49; --down-hi:#DB6660;
+      --amber:#C99A3A; --orange:#CE7A45; --blue:#5B93C4; --purple:#9B7BE0;
+      --op:#74ADDA; --op-2:#5B93C4;
+      --ema20:#9B7BE0; --ema200:#E4EAF2;
+      --accent:#C99A3A;
+      --f-sans:'IBM Plex Sans','Noto Sans TC',ui-sans-serif,system-ui,sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{color:var(--ink-hi)}
+
+    /* numerics */
+    .n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .up{color:var(--up-hi)} .dn{color:var(--down-hi)} .fl{color:var(--ink-2)}
+    /* null is not zero. Em-dash is the only null glyph in a numeric cell. */
+    .dash{font-family:var(--f-mono);color:#3A424D}
+
+    /* badges — v0.1.1 set, unchanged */
+    .b{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.06em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .b-leader,.b-newhigh{color:#5FE2B0;border-color:#227A5C;background:#0A2620}
+    .b-trend,.b-strong,.b-rot{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .b-reclaim,.b-monitor,.b-load,.b-op{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .b-testing,.b-recovering,.b-crash,.b-warn,.b-broad{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .b-rejected,.b-weak,.b-severe,.b-early{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .b-bounce,.b-mild,.b-none,.b-empty{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .b-broken,.b-cap,.b-extreme,.b-err,.b-risk{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .b-fomo{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .b-plan{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+    /* v0.1.1 INACTIVE variant */
+    .b-inact{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — data-quality vocabulary. One treatment per condition,
+       used identically on every screen. ═══ */
+    .q{display:inline-block;font:500 8.5px/1.15 var(--f-mono);letter-spacing:.07em;padding:2px 4px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .q-fresh{color:#3EB88C;border-color:#1B4938;background:#0A1C17}
+    .q-stale{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .q-missing{color:#7C8593;border-color:#272E38;background:#0E1217}
+    .q-partial{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .q-future{color:#D2665F;border-color:#4C2724;background:#1D0E0D}
+    .q-unsup{color:#4A525E;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — market-structure states. Deliberately NOT the up/down ramp:
+       these are descriptive positioning labels, never buy/sell. ═══ */
+    .ms{display:inline-block;font:500 9px/1.15 var(--f-mono);letter-spacing:.05em;padding:3px 5px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .ms-risk{color:#74ADDA;border-color:#254662;background:#0A1620}
+    .ms-short{color:#A98BE8;border-color:#3B2E5C;background:#120E1D}
+    .ms-chase{color:#D2AB4E;border-color:#4C3E1D;background:#1A1508}
+    .ms-failed{color:#DC8A55;border-color:#563520;background:#1E130B}
+    .ms-neutral{color:#939DAB;border-color:#2A323C;background:#11151A}
+    .ms-incomplete{color:#565E6A;border-color:#20262E;background:#0D1116}
+
+    /* ═══ v0.4 — opportunity classification. Operational blue = quality gates
+       satisfied. Green is reserved for measured positive return and never
+       marks a classification. ═══ */
+    .cls{display:inline-block;font:600 9px/1.15 var(--f-mono);letter-spacing:.09em;padding:3.5px 6px;border:1px solid;border-radius:1px;white-space:nowrap}
+    .cls-act{color:#0A1620;background:#74ADDA;border-color:#74ADDA}
+    .cls-theo{color:#8A94A2;border-color:#2F3946;background:#0F1318}
+
+    /* chrome */
+    .nav{display:flex;align-items:center;gap:8px;height:29px;padding:0 12px;border-left:2px solid transparent;color:var(--ink-2);font:500 11.5px/1 var(--f-sans);cursor:pointer}
+    .nav:hover{color:var(--ink);background:#0E1217}
+    .nav.on{color:var(--ink-hi);background:#11161C;border-left-color:var(--accent)}
+    .nav.soon{color:var(--ink-3)}
+    .grp{font:600 8.5px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:13px 14px 5px}
+    .ph{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--rule);background:var(--panel-2);flex-shrink:0}
+    .pt{font:600 9.5px/1 var(--f-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2)}
+    .lbl{font:500 8.5px/1 var(--f-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+    .p{background:var(--panel);border:1px solid var(--rule-2);display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .hatch{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(138,148,162,.045) 7px 8px)}
+
+    /* ═══ v0.4 — section band. The device that keeps CURRENT MARKET and
+       EVENT RECOVERY from ever reading as one surface. ═══ */
+    .sec{height:30px;flex-shrink:0;display:flex;align-items:center;gap:11px;padding:0 14px;background:#0C1015;border-top:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2)}
+    .sec-k{font:600 10.5px/1 var(--f-sans);letter-spacing:.19em;text-transform:uppercase;color:var(--ink-hi)}
+    .sec-d{font:400 9.5px/1 var(--f-sans);color:var(--ink-3)}
+    .sec-bar{width:3px;height:14px;display:block;flex-shrink:0}
+
+    /* controls */
+    .f{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:5px 8px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px;white-space:nowrap}
+    .f:hover{color:var(--ink-hi);border-color:#34404E}
+    .f.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .f.qon{color:var(--ink-hi);background:#1B2530;border-color:#3C4C5E}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--rule-2);background:#10151B;color:var(--ink);font:500 10.5px/1 var(--f-sans);letter-spacing:.04em;cursor:pointer;border-radius:1px}
+    .btn:hover{border-color:#3C4C5E;color:var(--ink-hi)}
+    .btn.pri{background:var(--accent);border-color:var(--accent);color:#080A0D;font-weight:600}
+    .tab{font:500 10.5px/1 var(--f-mono);letter-spacing:.06em;padding:6px 10px;border:1px solid var(--rule-2);background:#0D1116;color:var(--ink-2);cursor:pointer;border-radius:1px}
+    .tab:hover{color:var(--ink-hi);border-color:#34404E}
+    .tab.on{color:#080A0D;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .kbd{font:400 9px/1 var(--f-mono);color:var(--ink-2);border:1px solid var(--rule-2);padding:2px 4px;background:#141920;border-radius:1px}
+    .sel-ctl{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border:1px solid var(--rule-2);background:#0D1116;cursor:pointer;border-radius:1px}
+    .sel-ctl:hover{border-color:#34404E}
+    input.q-in{background:#0D1116;border:1px solid var(--rule-2);color:var(--ink-hi);font:400 11px/1 var(--f-mono);padding:0 8px;height:26px;width:150px;border-radius:1px;outline:none}
+    input.q-in::placeholder{color:var(--ink-3)}
+
+    /* language selector — v0.1.1, unchanged */
+    .lang{font:500 10px/1 var(--f-mono);letter-spacing:.04em;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink-3);cursor:pointer;border-radius:1px}
+    .lang:hover{color:var(--ink)}
+    .lang.on{color:var(--ink-hi);background:#161D25;border-color:var(--rule-2)}
+    .lang:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+
+    /* dense table */
+    table.rt{table-layout:fixed;border-collapse:collapse;width:100%}
+    table.rt th{position:sticky;top:0;z-index:2;background:#10141A;font:500 8.5px/1 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);padding:0 7px;height:28px;border-bottom:1px solid var(--rule-2);text-align:right;white-space:nowrap;cursor:pointer;user-select:none}
+    table.rt th:hover{color:var(--ink-hi);background:#151B22}
+    table.rt th.l{text-align:left}
+    table.rt th.act{color:var(--accent)}
+    table.rt td{font:400 11px/1 var(--f-mono);font-variant-numeric:tabular-nums;padding:0 7px;height:26px;border-bottom:1px solid #0F1318;text-align:right;white-space:nowrap;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+    table.rt td.l{text-align:left}
+    table.rt tr{cursor:pointer}
+    table.rt tbody tr:hover td{background:#11161C}
+    table.rt tr.sel td{background:#141C25;border-bottom-color:#22303C}
+    table.rt tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+    /* a fenced column group: used where a value must not read as part of the
+       ranking it sits beside */
+    table.rt th.fence,table.rt td.fence{border-left:1px solid var(--rule-2)}
+    /* a cell holding prose rather than a value: wraps and sets its own height.
+       Value cells never wrap — column alignment is load-bearing in a scanner. */
+    table.rt td.wrap{white-space:normal;line-height:1.45;padding-top:7px;padding-bottom:7px;height:auto;text-overflow:clip}
+    table.rt tr.tall td{height:auto;vertical-align:top;padding-top:7px;padding-bottom:7px}
+
+    /* metric rows */
+    .mg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+    .mr{display:flex;align-items:baseline;justify-content:space-between;padding:5px 12px}
+    .mk{font:400 10px/1 var(--f-sans);color:var(--ink-2)}
+    .mv{font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink-hi)}
+
+    /* inactive vocabulary — static by definition. No pulse outside INITIALIZING. */
+    .inact{font:400 10.5px/1.6 var(--f-sans);color:var(--ink-3)}
+    .inact-hd{font:500 10.5px/1 var(--f-mono);letter-spacing:.09em;color:var(--ink-2)}
+    .note{font:400 10px/1.5 var(--f-sans);color:var(--ink-3)}
+    .sk{background:#161B22;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite}
+    .sk2{background:#12171D;border-radius:1px;animation:ari-pulse 1.6s ease-in-out infinite;animation-delay:.35s}
+    @keyframes ari-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+    @media (prefers-reduced-motion: reduce){.sk,.sk2{animation:none;opacity:.7}}
+
+    /* zh-TW type metric — v0.1.1 rule, unchanged */
+    [data-locale='zh-TW'] .lbl,[data-locale='zh-TW'] .pt,[data-locale='zh-TW'] .grp,[data-locale='zh-TW'] .sec-k{text-transform:none;letter-spacing:0}
+    [data-locale='zh-TW'] .lbl{font-size:9.5px}
+    [data-locale='zh-TW'] .inact,[data-locale='zh-TW'] .note{line-height:1.75}
+    [data-locale='zh-TW'] table.rt th{text-transform:none;letter-spacing:.02em;font-size:9.5px}
+  </style>
+</helmet>
+
+<div style="width:1440px;height:1512px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;font-size:12px">
+
+  <div style="height:64px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:var(--panel-2);display:flex;align-items:center;padding:0 24px;gap:14px">
+    <div>
+      <div style="font:600 13px/1 var(--f-sans);letter-spacing:.16em;color:var(--ink-hi)">LOCALE CONTRACT — v0.4</div>
+      <div class="note" style="margin-top:5px">Extends the v0.1.1 contract to the v0.4 surface. Locale IDs
+        <span class="n" style="color:var(--ink-2)">en</span> (default) and
+        <span class="n" style="color:var(--ink-2)">zh-TW</span>. Display text only: backend enums, ticker symbols,
+        venue names, interval codes and threshold identifiers cross the boundary unchanged.</div>
+    </div>
+    <div style="flex-grow:1"></div>
+    <div style="display:flex;align-items:center;gap:2px;padding:4px 8px;border-left:1px solid var(--rule)">
+      <button type="button" class="lang on">EN</button>
+      <span style="color:#2F3742;font:400 10px/1 var(--f-mono)">|</span>
+      <button type="button" class="lang">繁中</button>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;padding:16px 24px 24px;display:flex;gap:16px;min-height:0">
+
+    <div class="p" style="flex:1 1 0;min-width:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">01</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Terminology</span>
+        <span class="note">Every new v0.4 string. Terms carried over from v0.1.1 keep their shipped translation and are not restated here.</span>
+      </div>
+      <div style="flex-grow:1;overflow:hidden">
+        <table class="rt">
+          <thead><tr>
+            <th class="l" style="width:44px">#</th>
+            <th class="l" style="width:220px">English</th>
+            <th class="l" style="width:170px">繁體中文</th>
+            <th class="l" style="width:132px">Surface</th>
+            <th class="l" style="width:300px">Note</th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{terms}}" as="t" hint-placeholder-count="34">
+              <tr class="tall">
+                <td class="l" style="color:var(--ink-off)">{{t.i}}</td>
+                <td class="l" style="color:var(--ink-hi);font-size:10.5px">{{t.en}}</td>
+                <td class="l" style="color:var(--accent);font-size:11px">{{t.zh}}</td>
+                <td class="l" style="color:var(--ink-2);font-size:9.5px">{{t.where}}</td>
+                <td class="l wrap" style="color:var(--ink-3);font-size:9.5px">{{t.note}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="width:470px;flex-shrink:0;display:flex;flex-direction:column;gap:16px;min-height:0">
+
+      <div class="p" style="flex-shrink:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">02</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Never translated</span>
+        <span class="note">Canonical identifiers. Same bytes in both locales, on the wire and on screen.</span>
+      </div>
+        <div style="padding:12px 14px">
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            <sc-for list="{{canon}}" as="c" hint-placeholder-count="30">
+              <span class="n" style="font-size:10px;color:var(--ink-2);border:1px solid var(--rule-2);background:#0D1116;padding:3px 6px;border-radius:1px">{{c}}</span>
+            </sc-for>
+          </div>
+          <div class="note" style="margin-top:11px;line-height:1.55">Also never translated: every ticker symbol,
+            interval code, contract type, environment-variable name, risk-flag identifier and reason code.</div>
+        </div>
+      </div>
+
+      <div class="p" style="flex-shrink:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">03</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Enum vs display</span>
+        <span class="note">The load-bearing separation. The wire value is the identity; the locale only decides how it is spelled.</span>
+      </div>
+        <div style="padding:6px 0">
+          <div style="height:24px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--rule)">
+            <span class="lbl" style="width:172px">On the wire</span>
+            <span class="lbl" style="width:118px">en display</span>
+            <span class="lbl" style="flex-grow:1">zh-TW display</span>
+          </div>
+          <sc-for list="{{enums}}" as="e" hint-placeholder-count="8">
+            <div style="height:27px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #10141A">
+              <span class="n" style="width:172px;font-size:9.5px;color:var(--ink-hi)">{{e.wire}}</span>
+              <span style="width:118px;font:400 10px/1 var(--f-sans);color:var(--ink-2)">{{e.en}}</span>
+              <span style="flex-grow:1;font:400 10.5px/1 var(--f-sans);color:var(--accent)">{{e.zh}}</span>
+            </div>
+          </sc-for>
+          <div style="padding:11px 14px">
+            <div class="note" style="line-height:1.55">Sorting, filtering, URL parameters, alert payloads and every
+              API request carry the wire value. Display maps live in the front end only, exactly as in v0.1.1.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p" style="flex-grow:1;min-height:0">
+
+      <div style="height:40px;flex-shrink:0;border-bottom:1px solid var(--rule-2);background:#0E1217;display:flex;align-items:center;gap:11px;padding:0 14px">
+        <span class="b b-mild">04</span>
+        <span style="font:600 10.5px/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hi)">Type metric</span>
+        <span class="note">The only rendering difference between locales. Carried over from v0.1.1 and extended to the section band.</span>
+      </div>
+        <div style="padding:6px 0">
+          <sc-for list="{{metric}}" as="m" hint-placeholder-count="6">
+            <div style="padding:9px 14px;border-bottom:1px solid #10141A">
+              <div style="display:flex;align-items:baseline;gap:12px">
+                <span class="n" style="width:96px;flex-shrink:0;font-size:9.5px;color:var(--ink-hi)">{{m.k}}</span>
+                <span class="n" style="width:118px;flex-shrink:0;font-size:9.5px;color:var(--ink-2)">{{m.en}}</span>
+                <span class="n" style="font-size:9.5px;color:var(--accent)">{{m.zh}}</span>
+              </div>
+              <div class="note" style="margin-top:4px;padding-left:108px">{{m.d}}</div>
+            </div>
+          </sc-for>
+          <div style="padding:11px 14px">
+            <div style="padding:9px 10px;border:1px solid var(--rule-2);background:#0D1116">
+              <div class="note" style="line-height:1.6">Numerals stay in IBM Plex Mono with
+                <span class="n" style="color:var(--ink-2)">tabular-nums</span> in both locales, so every column
+                aligns identically. No panel width, row height, border or padding changes between locales —
+                verified by producing the zh-TW artboards from the English ones by string substitution alone.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</x-dc>
+<script data-dc-script data-props='{}'>
+
+class Component extends DCLogic {
+  renderVals() {
+    const T = [
+      ['Market Structure', '市場結構', 'nav · page · column', 'Brief-specified. Used for the page, the nav item and the Rotation column.'],
+      ['Open Interest', '未平倉量', 'metric', 'Abbreviated OI stays OI in both locales.'],
+      ['Liquidations', '清算', 'metric · panel', ''],
+      ['Taker Flow', '主動成交流', 'metric · panel', 'Brief-specified.'],
+      ['Relative Value', '相對價值', 'nav group', 'Replaces the v0.1.1 group name Alpha Engines.'],
+      ['Basis', '基差', 'nav · page', ''],
+      ['Arbitrage', '套利機會', 'nav · page', 'Brief-specified. The Chinese carries "opportunity", which is the honest reading.'],
+      ['Venue Health', '交易所狀態', 'nav · page', 'Brief-specified.'],
+      ['Operations', '系統運行', 'nav · page', 'Brief-specified.'],
+      ['Watchlist', '自選清單', 'nav · page', 'Brief-specified. Supersedes the shipped v0.1.1 string 觀察清單.'],
+      ['Alerts', '警報', 'nav · page', 'Brief-specified. Supersedes the shipped v0.1.1 string 警示.'],
+      ['Theoretical', '理論機會', 'classification', 'Brief-specified. Wire value stays THEORETICAL.'],
+      ['Actionable', '可執行條件成立', 'classification', 'Brief-specified. Deliberately says conditions are met, not that a trade is good.'],
+      ['Current Market', '當前市場', 'section band', 'Must never read as event-relative.'],
+      ['Event Recovery', '事件恢復', 'section band', ''],
+      ['Positioning', '倉位結構', 'section band', 'Symbol Detail.'],
+      ['Event Context', '事件脈絡', 'section band', 'Symbol Detail.'],
+      ['Price / Recovery', '價格 / 恢復', 'section band', 'Symbol Detail.'],
+      ['Data Completeness', '資料完整度', 'market structure', 'Never 訊號信心 or any confidence wording.'],
+      ['Stress Breadth', '壓力廣度', 'overview panel', ''],
+      ['Stress Conditions', '壓力判定條件', 'overview panel', ''],
+      ['Latest Stress Candidate', '最新壓力候選', 'overview', 'Carried from v0.1.1.'],
+      ['Cross-Sectional Distribution', '橫斷面分布', 'overview panel', ''],
+      ['Funding Rate', '資金費率', 'metric', ''],
+      ['Funding Interval', '資金費率週期', 'metric', ''],
+      ['Funding Timing', '資金費率時點', 'column', ''],
+      ['Raw Basis', '原始基差', 'column', ''],
+      ['Executable Directional Basis', '可執行方向性基差', 'column', 'Abbreviated 可執行方向性 in a narrow column.'],
+      ['Gross Edge', '毛邊際', 'column', ''],
+      ['Net Edge', '淨邊際', 'column', ''],
+      ['Slippage', '滑價', 'column', ''],
+      ['Available Depth', '可用深度', 'column', ''],
+      ['Insufficient Liquidity', '流動性不足', 'depth ladder', ''],
+      ['Capacity', '可承載量', 'depth ladder', ''],
+      ['Quote Age', '報價年齡', 'column', ''],
+      ['Freshness', '新鮮度', 'column', ''],
+      ['Risk Flags', '風險標記', 'column', ''],
+      ['Data Quality', '資料品質', 'column · sheet', ''],
+      ['Decision Notional', '決策名目金額', 'arbitrage control', ''],
+      ['Quality gates', '品質門檻', 'arbitrage', ''],
+      ['Circuit state', '斷路器狀態', 'venue health', ''],
+      ['Process uptime', '程序運行時間', 'operations', ''],
+      ['Snapshot cycles', '快照週期', 'operations', ''],
+      ['Retention', '資料保留', 'operations', ''],
+      ['Acknowledge', '確認', 'alerts', ''],
+      ['Triggered', '已觸發', 'alerts', ''],
+      ['Rule', '規則', 'alerts', '']
+    ]
+    return {
+      terms: T.map((r, i) => ({ i: String(i + 1), en: r[0], zh: r[1], where: r[2], note: r[3] })),
+      canon: ['BTC','ETH','USDT','USDC','Binance','OKX','Bybit','Hyperliquid','EMA20','EMA200','OI','T25','T50','T80','T100','UTC',
+        'USDT-M PERP','SPOT','PERPETUAL','FUTURE','15m','1h','4h','8h','P25','P10','FRESH','STALE','MISSING','PARTIAL_COVERAGE',
+        'FUTURE_TIMESTAMP','UNSUPPORTED','FEE_UNKNOWN','DATA_COMPLETENESS_ONLY','ENV_OVERRIDE'],
+      enums: [
+        { wire: 'EMA200_REJECTED', en: 'EMA200 Rejected', zh: 'EMA200 受阻回落' },
+        { wire: 'SHORT_COVERING', en: 'Short Covering', zh: '空頭回補' },
+        { wire: 'RISK_REBUILD', en: 'Risk Rebuild', zh: '風險重建' },
+        { wire: 'LEVERAGED_CHASE', en: 'Leveraged Chase', zh: '槓桿追價' },
+        { wire: 'FAILED_RECOVERY', en: 'Failed Recovery', zh: '恢復失敗' },
+        { wire: 'INCOMPLETE', en: 'Incomplete', zh: '資料不完整' },
+        { wire: 'THEORETICAL', en: 'Theoretical', zh: '理論機會' },
+        { wire: 'ACTIONABLE', en: 'Actionable', zh: '可執行條件成立' }
+      ],
+      metric: [
+        { k: 'micro-label', en: '8.5px · upper · .12em', zh: '9.5px · none · 0', d: 'Uppercase and letter-spacing are latin devices. .lbl, .pt, .grp and .sec-k drop both.' },
+        { k: 'table header', en: '8.5px · upper · .09em', zh: '9.5px · none · .02em', d: 'Column headers stay on one line at both widths in both locales.' },
+        { k: 'body copy', en: '1.6 line-height', zh: '1.75 line-height', d: 'Applies to .inact and .note.' },
+        { k: 'numerals', en: 'IBM Plex Mono', zh: 'IBM Plex Mono', d: 'Unchanged. Tabular figures in both locales.' },
+        { k: 'font stack', en: 'IBM Plex Sans', zh: 'IBM Plex Sans, Noto Sans TC', d: 'One stack, declared once in the helmet. No per-locale stylesheet.' },
+        { k: 'selector', en: 'EN highlighted', zh: '繁中 highlighted', d: 'Two buttons with aria-pressed. Tab reaches each, ← → moves, ↵ / Space selects. Persists to local storage.' }
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>

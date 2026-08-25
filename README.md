@@ -6,21 +6,62 @@ A Binance USDT-M Futures research terminal for detecting broad altcoin deleverag
 
 The application may still use the original product name, **Altcoin Rotation Intelligence**, in parts of the interface. This repository is a research and monitoring system, not a validated trading strategy and not an execution engine.
 
+**v0.4.0 is the completed Full Research & Market Structure Terminal release.**
+
 ## What it does
 
 - Detects market-wide stress from cross-sectional drawdown and crash breadth.
+- Exposes an always-on closed-15m market status, breadth, symbol, EMA, volume,
+  taker-flow, and stress layer even when no deleveraging event is active.
 - Measures FOMO high, wick low, confirmed structural low, recovery, milestones, and recovery speed.
 - Tracks EMA20/EMA200 structure, including tests, reclaims, holds, and rejections.
 - Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.
-- Presents Overview, Rotation, Symbol Detail, and Market Map views.
+- Presents the complete v0.4 monitoring terminal across current market, event
+  recovery, market structure, relative value, alerts, and operations workspaces.
 - Supports historical event replay, point-in-time universe construction, event-equal factor validation, and frozen out-of-sample research.
+- Persists instruments, closed candles, events, snapshots, diagnostics, watchlists,
+  market-structure observations, venue health, alerts, and opportunity states in
+  local SQLite.
+- Serves durable event archives and the latest overview, rotation, map, and symbol
+  snapshots after backend restart.
+- Persists watchlists plus deterministic alert rules/events with acknowledgement.
+- Collects official Binance OI, funding, live liquidation snapshots, and closed-kline
+  taker flow with explicit point-in-time and coverage semantics.
+- Classifies cached market structure as risk rebuild, short covering, leveraged
+  chase, failed recovery, neutral, or incomplete using transparent deterministic
+  rules; completeness confidence is not a trading forecast.
+- Provides a separate Research V2 point-in-time feature and coverage pipeline for
+  OI, funding, liquidations, taker flow, and M6 states without outcome mining.
+- Normalizes public Binance, OKX, Bybit, and Hyperliquid instruments and market-data
+  capabilities for spot, perpetual, and supported dated-future markets.
+- Maintains isolated public WebSocket/REST venue feeds, same-unit relative value,
+  bounded book walking, and fee/slippage/depth-aware opportunity scans.
+- Distinguishes theoretical rows from actionable-quality inputs; unknown fees,
+  stale/misaligned data, unit mismatch, or insufficient depth cannot be actionable.
+  `ACTIONABLE` means the required inputs and modeled costs are available; it does
+  not mean guaranteed profit or a trading recommendation.
 
 ## Screens / interface
 
-- **Overview** — event state, breadth, distributions, sector structure, and extremes.
-- **Rotation** — sortable cross-sectional recovery and relative-strength scanner.
-- **Symbol Detail** — 15-minute candles, anchors, milestones, EMA structure, and relative paths.
-- **Market Map** — recovery percentile versus relative performance across the universe.
+- **Monitor** — Overview (`/overview`), Market Structure
+  (`/market-structure`), Rotation (`/rotation`), and Market Map (`/map`).
+- **Relative Value** — Basis (`/basis`), Funding (`/funding`), and the
+  Cross-Exchange, Funding, and Basis scanner tabs under `/arbitrage/*`.
+- **My Workspace** — joined Watchlist (`/watchlist`) and deterministic alert
+  rules/events (`/alerts`).
+- **System** — Venue Health (`/venues`), Operations (`/operations`), and the
+  durable Event Archive (`/events`).
+- **Context detail** — Unified Symbol Detail (`/symbol/:symbol`) gates current
+  price/recovery, market structure, positioning, event context, and relative
+  value independently; Opportunity Detail is available at
+  `/arbitrage/:kind/:id`.
+
+Every frontend read goes through the repository seam to completed cached backend
+snapshots. A GET does not initiate an exchange request. Missing, stale, partial,
+empty, error, and unsupported states remain distinct, and unavailable fields are
+not converted to zero. English and Traditional Chinese are available on every
+route. See [docs/FRONTEND_COMPLETION_STATUS.md](docs/FRONTEND_COMPLETION_STATUS.md)
+for the milestone and verification ledger.
 
 The original interface references are retained as `*.dc.html`, `canvas.json`, and the documents under `handoff/`. No screenshots are fabricated or embedded in this release.
 
@@ -29,7 +70,7 @@ The original interface references are retained as `*.dc.html`, `canvas.json`, an
 ```text
 Binance Futures
       ↓
-Market Data Cache
+Market Data Cache + SQLite History
       ↓
 Analysis Engine
       ↓
@@ -37,7 +78,7 @@ Atomic Snapshot
       ↓
 Fastify API
       ↓
-RotationRepository
+TerminalRepository
       ↓
 React Terminal
 ```
@@ -57,6 +98,8 @@ Frozen OOS
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the live/research boundary.
+SQLite configuration, migrations, and continuity semantics are documented in [docs/STORAGE.md](docs/STORAGE.md).
+Binance explanatory feeds are documented in [docs/MARKET_STRUCTURE.md](docs/MARKET_STRUCTURE.md).
 
 ## Core concepts
 
@@ -85,6 +128,8 @@ Primary result:            FAILED_TO_REPLICATE
 The secondary retention/EMA-hold hypothesis also failed. These negative results do not invalidate the terminal's descriptive use for monitoring market state, recovery geometry, and cross-sectional structure; they do mean that the tested predictive Alpha claim is unsupported.
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) and the immutable artifacts under `research/output/oos/frozen-v1/`.
+Market-structure coverage methodology is documented separately in
+[docs/RESEARCH_V2.md](docs/RESEARCH_V2.md).
 
 ## Installation
 
@@ -104,6 +149,12 @@ Run the API and web application together:
 npm run dev
 ```
 
+To connect the terminal to the live cached backend explicitly:
+
+```bash
+VITE_DATA_SOURCE=live npm run dev
+```
+
 Or separately:
 
 ```bash
@@ -112,6 +163,11 @@ npm run dev:api
 ```
 
 Copy `.env.example` to `.env` only when local overrides are needed. `.env` files are ignored.
+
+For a direct production process or a non-root Docker deployment with persistent
+SQLite storage and health checks, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The public-data credential and no-execution boundary is documented in
+[docs/SECURITY.md](docs/SECURITY.md).
 
 ## Verification
 
@@ -137,8 +193,10 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 
 - Sector taxonomy is static, and many symbols remain in `Other`.
 - Historical delisted-contract eligibility is reconstructed from archive-month availability rather than exact intramonth listing timestamps.
-- The system does not execute trades and does not model slippage or execution costs.
-- Open interest, funding, liquidation data, and arbitrage are not implemented in v0.1.0.
+- The system does not execute trades. Scanner fee inputs are operator-configured,
+  and book-walk slippage is a bounded snapshot estimate rather than a fill guarantee.
+- Stablecoin/quote conversion, authenticated fee tiers, private account state,
+  hedge execution, exit modeling, and historical multi-venue books are unavailable.
 - Recovery-derived factors are descriptive unless independently validated; Frozen V1 did not validate Recovery Slope 2h as Alpha.
 - Research results do not include execution costs unless an artifact explicitly states otherwise.
 
@@ -147,5 +205,7 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - **v0.1** — Research MVP.
 - **v0.2** — Market-structure explanatory data.
 - **v0.3** — Multi-exchange research.
+- **v0.4 — COMPLETE** — Full monitoring terminal across market structure, relative
+  value, workspaces, venue health, and operations.
 
 No profitability claim is implied by this roadmap.

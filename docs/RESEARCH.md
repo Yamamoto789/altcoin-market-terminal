@@ -81,3 +81,9 @@ npm run verify
 ```
 
 Offline development reports can be regenerated with the explicit `research:*` scripts. Reproducing the complete Frozen OOS run requires public historical Binance data and is intentionally a separate, long-running operation; it is never triggered by installation, build, tests, or repository finalization.
+
+## Separate Research V2 namespace
+
+Market-structure coverage and point-in-time explanatory features live separately in
+[RESEARCH_V2.md](RESEARCH_V2.md). Research V2 does not amend Frozen V1, and its
+initial report evaluates coverage only—no future outcome or Alpha mining.

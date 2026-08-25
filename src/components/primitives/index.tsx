@@ -59,6 +59,37 @@ export function Panel({
   )
 }
 
+export function SectionBand({
+  title,
+  rail,
+  note,
+}: {
+  title: string
+  rail: string
+  note?: ReactNode
+}) {
+  const { tr } = useI18n()
+  return (
+    <div className="sec">
+      <span className="sec-bar" style={{ background: rail }} />
+      <span className="sec-k">{tr(title)}</span>
+      {note ? <span className="n ml-auto text-[9.5px] text-ink-3">{translated(note, tr)}</span> : null}
+    </div>
+  )
+}
+
+export function SectionRegion({
+  rail,
+  children,
+  className,
+}: {
+  rail: string
+  children: ReactNode
+  className?: string
+}) {
+  return <div className={cn('sec-region', className)} style={{ '--section-rail': rail } as CSSProperties}>{children}</div>
+}
+
 /** Micro label — the uppercase 8.5px key used above every value. */
 export function Label({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
   const { tr } = useI18n()

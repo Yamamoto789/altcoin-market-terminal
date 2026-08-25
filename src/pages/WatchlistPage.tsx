@@ -1,164 +1,64 @@
-/**
- * Watchlist. The empty state seeds itself from what the event already knows
- * rather than explaining the feature.
- */
-
-import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
-import { Badge, EmptyState, Label, Panel } from '@/components/primitives'
-import { useActiveEvent, useOverview, useRotation, useWatchlist } from '@/data/hooks'
-import {
-  INK,
-  crashClass,
-  emaClass,
-  emaShort,
-  recoveryClass,
-  recoveryColor,
-  recoveryLabel,
-  tone,
-} from '@/design/state'
-import { DASH, hours, pct, price as fmtPrice, signedPct } from '@/design/format'
+import { Badge, Panel } from '@/components/primitives'
+import { useActiveEvent, usePollingSnapshot, useRotation, useWatchlist } from '@/data/hooks'
+import { useRepository } from '@/data/repository'
+import { useI18n } from '@/i18n'
+import { DASH, pct, price, signedPct } from '@/design/format'
+import { enumLabel } from '@/i18n/display'
+
+const structureBadge = { RISK_REBUILD: 'ms-risk', SHORT_COVERING: 'ms-short', LEVERAGED_CHASE: 'ms-chase', FAILED_RECOVERY: 'ms-failed', NEUTRAL: 'ms-neutral', INCOMPLETE: 'ms-incomplete' } as const
 
 export default function WatchlistPage() {
   const navigate = useNavigate()
+  const repo = useRepository()
+  const { locale } = useI18n()
   const { data: event } = useActiveEvent()
   const { symbols, toggle } = useWatchlist()
-  const { data: overview } = useOverview(event?.id)
-  const { data: rotation } = useRotation(
-    event ? { eventId: event.id, sortKey: 'rotationRank', sortDir: 'asc' } : null,
-  )
+  const market = usePollingSnapshot(repo.getMarketSymbols ? () => repo.getMarketSymbols!() : undefined, 'watchlist-market', 60_000)
+  const structure = usePollingSnapshot(repo.getMarketStructure ? () => repo.getMarketStructure!() : undefined, 'watchlist-structure', 60_000)
+  const { data: rotation } = useRotation(event ? { eventId: event.id, sortKey: 'rotationRank', sortDir: 'asc' } : null)
+  const rows = symbols.map((symbol) => ({
+    symbol,
+    market: market.data?.rows.find((row) => row.symbol === symbol) ?? null,
+    structure: structure.data?.rows.find((row) => row.symbol === symbol) ?? null,
+    recovery: rotation?.rows.find((row) => row.symbol === symbol) ?? null,
+  }))
+  const zh = locale === 'zh-TW'
+  const headers = zh
+    ? ['移除','標的','價格','24H','事件恢復','百分位','市場結構','資金費率','OI Δ 4h','交易所','新鮮度','EMA 狀態']
+    : ['Remove','Symbol','Price','24H','Event Recovery','Percentile','Market Structure','Funding','OI Δ 4h','Venue','Freshness','EMA State']
 
-  const rows = useMemo(
-    () => (rotation?.rows ?? []).filter((r) => symbols.includes(r.symbol)),
-    [rotation, symbols],
-  )
-
-  const suggestions = useMemo(() => {
-    const top = overview?.topAlpha.slice(0, 3) ?? []
-    const worst = overview?.bottomAlpha.slice(0, 1) ?? []
-    return [...top, ...worst]
-  }, [overview])
-
-  return (
-    <AppShell
-      module="Watchlist"
-      watchCount={symbols.length}
-      status={[
-        { key: 'Event', value: event?.id ?? DASH },
-        { key: 'Watched', value: String(symbols.length) },
-      ]}
-      keys={[
-        { key: '↵', action: 'Detail' },
-        { key: 'W', action: 'Remove' },
-      ]}
-    >
-      <Panel title="Watchlist" note={`${symbols.length} symbols`} className="min-h-0 flex-1">
-        {symbols.length === 0 ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <EmptyState
-              icon="watch"
-              title="Nothing on the watchlist"
-              body={
-                <>
-                  Press <span className="kbd">W</span> on any row in Rotation, or start from the
-                  current event leaders.
-                </>
-              }
-            />
-            <div className="px-[14px] pb-4">
-              <Label className="mb-2 block">Suggested from {event?.id ?? 'this event'}</Label>
-              {suggestions.map((a) => (
-                <div
-                  key={a.symbol}
-                  className="flex h-8 items-center gap-[10px] border-b border-[#0F1318]"
-                >
-                  <span className="n w-20 text-[11.5px] font-medium text-ink-hi">{a.symbol}</span>
-                  <Badge variant={emaClass(a.trend.state)}>{emaShort(a.trend.state)}</Badge>
-                  <span
-                    className="n text-[10.5px]"
-                    style={{ color: a.relative.deleveragingAlphaPct > 0 ? INK.up : INK.down }}
-                  >
-                    {signedPct(a.relative.deleveragingAlphaPct)} alpha
-                  </span>
-                  <div className="flex-1" />
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{ height: 22, padding: '0 9px', fontSize: 10 }}
-                    onClick={() => toggle(a.symbol)}
-                  >
-                    + Add
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="min-h-0 flex-1 overflow-auto">
-            <table className="rt w-full">
-              <thead>
-                <tr>
-                  <th className="l" style={{ width: 110, cursor: 'default' }}>Symbol</th>
-                  <th style={{ width: 90, cursor: 'default' }}>Price</th>
-                  <th style={{ width: 70, cursor: 'default' }}>24H</th>
-                  <th style={{ width: 80, cursor: 'default' }}>Drawdown</th>
-                  <th style={{ width: 76, cursor: 'default' }}>Recovery</th>
-                  <th style={{ width: 60, cursor: 'default' }}>T80</th>
-                  <th style={{ width: 72, cursor: 'default' }}>Alpha</th>
-                  <th style={{ width: 76, cursor: 'default' }}>Crash</th>
-                  <th style={{ width: 92, cursor: 'default' }}>Recovery</th>
-                  <th style={{ width: 108, cursor: 'default' }}>EMA State</th>
-                  <th style={{ width: 60, cursor: 'default' }} />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((a) => (
-                  <tr key={a.symbol} onClick={() => navigate(`/symbol/${a.symbol}`)}>
-                    <td className="l text-[11.5px] font-medium" style={{ color: INK.hi }}>
-                      {a.symbol}
-                    </td>
-                    <td style={{ color: INK.hi }}>{fmtPrice(a.lastPrice)}</td>
-                    <td className={tone(a.change24hPct)}>{signedPct(a.change24hPct)}</td>
-                    <td className="dn">{signedPct(a.crash.drawdownPct)}</td>
-                    <td style={{ color: recoveryColor(a.recovery.recoveryPct), fontWeight: 500 }}>
-                      {pct(a.recovery.recoveryPct)}
-                    </td>
-                    <td>{hours(a.recovery.t80Hours)}</td>
-                    <td className={tone(a.relative.deleveragingAlphaPct)}>
-                      {signedPct(a.relative.deleveragingAlphaPct)}
-                    </td>
-                    <td>
-                      <Badge variant={crashClass(a.crash.severity)}>{a.crash.severity}</Badge>
-                    </td>
-                    <td>
-                      <Badge variant={recoveryClass(a.recovery.state)}>
-                        {recoveryLabel(a.recovery.state)}
-                      </Badge>
-                    </td>
-                    <td>
-                      <Badge variant={emaClass(a.trend.state)}>{emaShort(a.trend.state)}</Badge>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn"
-                        style={{ height: 20, padding: '0 7px', fontSize: 9.5 }}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          toggle(a.symbol)
-                        }}
-                      >
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-    </AppShell>
-  )
+  return <AppShell
+    module={zh ? '自選清單' : 'Watchlist'}
+    watchCount={symbols.length}
+    keys={[{ key: '↵', action: zh ? '詳情' : 'Detail' }, { key: 'W', action: zh ? '移除' : 'Remove' }]}
+    status={[
+      { key: zh ? '當前市場' : 'Current market', value: market.data ? 'AVAILABLE' : 'LOADING' },
+      { key: zh ? '事件' : 'Event', value: event?.id ?? 'NONE' },
+      { key: zh ? '自選標的' : 'Watched', value: String(symbols.length) },
+      { key: zh ? '結構覆蓋' : 'Structure coverage', value: `${rows.filter((row) => row.structure).length}/${rows.length}` },
+    ]}
+  >
+    <Panel title={zh ? '統一自選清單' : 'Unified Watchlist'} note={zh ? '當前市場永遠顯示；事件欄位只在事件存在時顯示數值' : 'Current market remains available; event fields populate only when an event exists'}>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="rt watchlist-table w-full">
+          <colgroup>{[28,102,82,56,62,50,126,72,66,74,66,126].map((width, index) => <col key={index} className={index === 5 || index === 11 ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup>
+          <thead><tr>{headers.map((label, index) => <th className={`${index === 5 || index === 11 ? 'drop-1280' : ''} ${[0,1,6].includes(index) ? 'l' : ''}`} key={label}>{label}</th>)}</tr></thead>
+          <tbody>{rows.map((row) => {
+            const emaState = row.market?.ema20AboveEma200 == null ? DASH : row.market.ema20AboveEma200 ? 'EMA20 > EMA200' : 'EMA20 ≤ EMA200'
+            return <tr className="cursor-pointer" key={row.symbol} onClick={() => navigate(`/symbol/${row.symbol}?from=watchlist`)}>
+              <td><button type="button" className="btn" onClick={(event) => { event.stopPropagation(); toggle(row.symbol) }}>×</button></td>
+              <td className="n text-ink-hi">{row.symbol}</td><td className="n">{price(row.market?.lastClose)}</td><td className="n">{signedPct(row.market?.returnsPct.h24)}</td>
+              <td className="n fence">{pct(row.recovery?.recovery.recoveryPct)}</td><td className="drop-1280 n">{row.recovery?.recovery.recoveryPercentile?.toFixed(1) ?? DASH}</td>
+              <td>{row.structure ? <Badge variant={structureBadge[row.structure.state]}>{enumLabel(row.structure.state, locale)}</Badge> : DASH}</td>
+              <td className="n">{row.structure?.funding.rate == null ? DASH : pct(row.structure.funding.rate * 100, 4)}</td><td className="n">{signedPct(row.structure?.openInterest.changePct)}</td>
+              <td>BINANCE</td><td><Badge variant={row.structure?.dataQuality.stale || row.market?.dataQuality.missing.length ? 'q-stale' : row.market ? 'q-fresh' : 'q-missing'}>{enumLabel(row.structure?.dataQuality.stale ? 'STALE' : row.market ? 'FRESH' : 'MISSING', locale)}</Badge></td><td className="drop-1280">{emaState}</td>
+            </tr>
+          })}{symbols.length === 0 ? <tr className="tall"><td colSpan={12} className="wrap !py-8 text-center"><div className="inact-hd">{zh ? '自選清單為空' : 'WATCHLIST EMPTY'}</div><div className="inact mt-2">{zh ? '從當前市場候選加入，或在任何標的頁加入自選。' : 'Add a current-market candidate, or watch a symbol from any symbol surface.'}</div></td></tr> : null}</tbody>
+        </table>
+        {symbols.length === 0 ? <div className="border-t border-rule-2 px-4 pb-4"><div className="inact-hd py-3">{zh ? '當前市場候選' : 'CURRENT MARKET CANDIDATES'}</div>{(market.data?.rows ?? []).slice(0, 5).map((row) => <div className="flex h-8 items-center border-b border-rule" key={row.symbol}><span className="n w-28 text-ink-hi">{row.symbol}</span><span className="n text-ink-3">{price(row.lastClose)}</span><button className="btn ml-auto" type="button" onClick={() => toggle(row.symbol)}>+ {zh ? '加入' : 'Add'}</button></div>)}</div> : null}
+      </div>
+    </Panel>
+  </AppShell>
 }

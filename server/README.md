@@ -1,6 +1,26 @@
 # Recovery backend notes
 
-The analytical snapshot uses only closed 15-minute Binance USD-M Futures candles. HTTP requests read the current atomic in-memory snapshot and never contact Binance.
+The analytical snapshot uses only closed 15-minute Binance USD-M Futures candles.
+HTTP requests read completed in-memory snapshots and never contact an exchange.
+
+Durable state uses built-in `node:sqlite` with startup migrations and WAL. The default database path is `.data/deleveraging-monitor.sqlite`; override it with `DATABASE_PATH`. Collection persists instruments and closed candles, snapshot publication persists events and current snapshot families, and the watchlist is transactional and restart-safe. A storage failure is reported separately in `/api/health` and does not discard the last in-memory snapshot. See `docs/STORAGE.md`.
+
+The always-on market snapshot is built from the same closed-candle cache before event-relative recovery analysis. `/api/market/status`, `/api/market/breadth`, `/api/market/symbols`, `/api/market/symbols/:symbol`, and `/api/market/stress` remain populated under `Event = NONE`. They expose descriptive cross-sectional market state and detector conditions, not predictive Alpha.
+
+Event lifecycle records and the latest overview, rotation, map, and symbol-detail snapshots are durable. `/api/events` remains available with no current event and after restart. Historical route reads use SQLite, while a matching current event continues to use the atomic in-memory snapshot. Persisted onset and detection timestamps retain their original distinct semantics.
+
+Watchlists and alert rules/events are durable. Snapshot publication evaluates
+stress, new-event, EMA200-crossing, recovery-threshold, funding, and OI rules;
+watchlist writes evaluate entry/exit rules transactionally. Opportunity rules
+evaluate actionable net-edge threshold crossings from the cached scanner and do
+not repeat on every refresh. No notification provider
+or execution credential is required. See `docs/ALERTS.md`.
+
+Market-structure states are deterministic descriptive labels calculated from a
+point-in-time aligned 4h price/OI/funding/liquidation/taker window. Critical
+missing or stale data returns `INCOMPLETE`; partial liquidation capture lowers
+completeness and is never treated as full-window zero. State `confidence` means
+data completeness only. State GET routes read the completed service cache.
 
 Sector metadata is a maintained static map in `config/sectors.ts`; unknown bases are `Other`. Sector relative strength requires at least two aligned computed peers. When fewer exist, `vsSectorPct` is neutral (`0`) and the chart's sector curve is flat at `100`, rather than inventing precision.
 
@@ -33,7 +53,37 @@ npm run validate:factors -- --event-start 2026-07-15T00:00:00Z --evaluation-hour
 npm run research:download -- --from=2026-02-24 --to=2026-08-23
 npm run research:events -- --from=2026-02-24 --to=2026-08-23 --universe=100
 npm run research:validate -- --from=2026-02-24 --to=2026-08-23 --universe=100
+npm run research:v2:coverage -- --sample=DEVELOPMENT
 ```
+
+Research V2 is coverage-first and point-in-time. It exposes OI/funding deltas,
+liquidation/taker imbalance, Price × OI, Price × Funding, and M6 state fields only
+when their source `knownAt` is no later than evaluation. It never mixes Development
+and OOS events or creates future-outcome fields. Liquidation WebSocket sessions are
+persisted as explicit coverage intervals so restarts cannot fabricate zero events.
+
+`server/venues/` provides normalized public-data adapters for Binance, OKX, Bybit,
+and Hyperliquid. Instrument identity retains market/contract type, multiplier,
+tick/step, funding interval, and quantity/OI units. Capability calls return explicit
+`SUPPORTED` or `UNSUPPORTED`; spot funding/OI is never synthesized.
+
+Independent public WebSocket connections provide top-of-book data with reconnect,
+heartbeat, subscription restore, staleness, and failure isolation. Slower funding,
+OI, mark/index, and bounded depth use centralized REST refreshes. The relative-value
+and opportunity services calculate from that cache. Unknown account fees keep rows
+theoretical; the backend never fabricates fee tiers or order-book capacity. See
+`docs/STREAMING.md`, `docs/RELATIVE_VALUE.md`, `docs/ARBITRAGE.md`, and
+`docs/API.md`.
+
+`/api/system/operations` exposes bounded process-local collection, request,
+snapshot, opportunity, storage, and retention counters. Structured logs redact
+credential-shaped values. Live SQLite retention uses independent windows and never
+touches research cache/output. See `docs/OBSERVABILITY.md` and
+`docs/PERFORMANCE.md`.
+
+Production can run directly with `npm start` or through the non-root backend
+Dockerfile with `/app/data` persisted. SIGINT/SIGTERM drain startup and collection
+work before SQLite closes. See `docs/DEPLOYMENT.md` and `docs/SECURITY.md`.
 
 Paginated 15-minute history is incrementally stored in `.cache/research/binance/15m`; reproducible reports are written to `research/output`. Validation slices on `candle.closeTime <= evaluationAt`, so future lows, milestones, EMA interactions, ranks, and recovery maxima cannot leak into an earlier snapshot.
 

@@ -14,7 +14,7 @@
  * top of the effect — no synchronous setState, no cascading render.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   MarketEvent,
   OverviewSnapshot,
@@ -38,6 +38,19 @@ export interface AsyncResult<T> {
   reload: () => void
 }
 
+export type PresentationState = 'INITIALIZING' | 'HEALTHY' | 'PARTIAL_DATA' | 'STALE' | 'EMPTY' | 'ERROR' | 'UNSUPPORTED'
+
+/** One display-state vocabulary for every cached v0.4 resource. */
+export function presentationState<T>(result: AsyncResult<T>, empty = false): PresentationState {
+  if (result.error?.message.startsWith('UNSUPPORTED:')) return 'UNSUPPORTED'
+  if (result.error && !result.snapshot) return 'ERROR'
+  if (result.loading && !result.snapshot) return 'INITIALIZING'
+  if (result.snapshot?.stale) return 'STALE'
+  if (result.error && result.snapshot) return 'PARTIAL_DATA'
+  if (empty) return 'EMPTY'
+  return 'HEALTHY'
+}
+
 interface Settled<T> {
   key: string
   snapshot: Snapshot<T> | null
@@ -46,11 +59,10 @@ interface Settled<T> {
 
 function useAsync<T>(
   /**
-   * MUST be stable per `key` — wrap it in useCallback keyed on the same
-   * inputs. An unstable closure here caused a one-request render lag: the
-   * effect re-ran on the new key but invoked the previous render's closure,
-   * so the table showed the result of the previous sort. Taking `run` as a
-   * dependency makes that impossible to reintroduce.
+   * `key` is the semantic request identity. `run` may be an inline callback:
+   * renders update the latest callback without restarting the request. When
+   * real request parameters change, callers must encode them in `key`; the
+   * effect then restarts and invokes the callback from that same render.
    */
   run: () => Promise<Snapshot<T>>,
   key: string,
@@ -59,11 +71,15 @@ function useAsync<T>(
   const [nonce, setNonce] = useState(0)
   const requestKey = `${key}#${nonce}`
   const [settled, setSettled] = useState<Settled<T>>({ key: '', snapshot: null, error: null })
+  const latestRun = useRef(run)
+  useEffect(() => {
+    latestRun.current = run
+  }, [run])
 
   useEffect(() => {
     if (!enabled) return
     let live = true
-    run()
+    latestRun.current()
       .then((next) => {
         if (live) setSettled({ key: requestKey, snapshot: next, error: null })
       })
@@ -76,7 +92,7 @@ function useAsync<T>(
     return () => {
       live = false
     }
-  }, [run, requestKey, enabled])
+  }, [requestKey, enabled])
 
   const done = settled.key === requestKey
   const hasData = settled.snapshot !== null
@@ -90,6 +106,37 @@ function useAsync<T>(
     error: done ? settled.error : null,
     reload,
   }
+}
+
+/**
+ * Shared bounded polling for v0.4 cached backend resources.
+ *
+ * The previous completed snapshot remains visible during refreshes and failures.
+ * A missing repository capability fails once with an explicit UNSUPPORTED message;
+ * page components never fall back to a raw fetch.
+ */
+export function usePollingSnapshot<T>(
+  run: (() => Promise<Snapshot<T>>) | undefined,
+  key: string,
+  intervalMs: number,
+  enabled = true,
+): AsyncResult<T> {
+  const [nonce, setNonce] = useState(0)
+  const [tick, setTick] = useState(0)
+  const requestKey = `${key}:${tick}:${nonce}`
+  const execute = async () => {
+    if (!run) throw new Error('UNSUPPORTED: repository capability is unavailable')
+    return run()
+  }
+  const result = useAsync(execute, requestKey, enabled)
+
+  useEffect(() => {
+    if (!enabled || intervalMs <= 0) return
+    const timer = window.setInterval(() => setTick((value) => value + 1), intervalMs)
+    return () => window.clearInterval(timer)
+  }, [enabled, intervalMs])
+
+  return { ...result, reload: () => setNonce((value) => value + 1) }
 }
 
 export function useActiveEvent(): AsyncResult<MarketEvent | null> {

@@ -35,6 +35,7 @@ import type {
 } from '@contracts/types'
 import { INK, quadrantMeta, recoveryColor, sectorColor } from '@/design/state'
 import { utcTime } from '@/design/format'
+import { useI18n } from '@/i18n'
 
 const AXIS_TICK = { fill: INK.faint, fontSize: 9, fontFamily: 'IBM Plex Mono, monospace' } as const
 const AXIS_LINE = { stroke: INK.rule2 } as const
@@ -57,6 +58,7 @@ export function DistributionHistogram({
   medianLabel: string
   height?: number
 }) {
+  const { tr } = useI18n()
   const ramp = kind === 'recovery' ? RECOVERY_RAMP : CRASH_RAMP
   const buckets = distribution.buckets
 
@@ -117,7 +119,7 @@ export function DistributionHistogram({
                   fontSize={9}
                   fontFamily="IBM Plex Mono, monospace"
                 >
-                  {kind === 'crash' ? d.severity : `${d.pct.toFixed(1)}%`}
+                  {kind === 'crash' ? tr(d.severity ?? '') : `${d.pct.toFixed(1)}%`}
                 </text>
               </g>
             )
@@ -192,6 +194,7 @@ export function BreadthTimeline({
   phases: { regime: string; startedAt: number; endedAt: number | null }[]
   height?: number
 }) {
+  const { tr, locale } = useI18n()
   const t0 = points[0]?.t ?? 0
   const t1 = points[points.length - 1]?.t ?? 1
 
@@ -218,7 +221,7 @@ export function BreadthTimeline({
             fill={PHASE_TINT[p.regime] ?? 'transparent'}
             stroke="none"
             label={{
-              value: PHASE_SHORT[p.regime] ?? p.regime,
+              value: tr(PHASE_SHORT[p.regime] ?? p.regime),
               position: 'insideTopLeft',
               fill: INK.faint,
               fontSize: 8.5,
@@ -240,7 +243,7 @@ export function BreadthTimeline({
           tick={AXIS_TICK}
           tickFormatter={(t: number) =>
             new Date(t).getUTCHours() === 0
-              ? `${new Date(t).getUTCDate()} Aug`
+              ? locale === 'zh-TW' ? `8月${new Date(t).getUTCDate()}日` : `${new Date(t).getUTCDate()} Aug`
               : utcTime(t)
           }
           height={22}
@@ -282,7 +285,7 @@ export function BreadthTimeline({
           x={t1}
           stroke={INK.amber}
           label={{
-            value: 'NOW',
+            value: tr('NOW'),
             position: 'insideTopRight',
             fill: INK.amber,
             fontSize: 9,

@@ -1,0 +1,128 @@
+{
+  "pages": [
+    { "id": "shell", "name": "Shell & Contracts" },
+    { "id": "market", "name": "Market" },
+    { "id": "rv", "name": "Relative Value" },
+    { "id": "workspace", "name": "Workspace & System" },
+    { "id": "zh", "name": "繁體中文" }
+  ],
+  "artboards": [
+    { "file": "Main.dc.html",              "title": "Global Shell — v0.4",                  "page": "shell",     "x": 0,    "y": 0,    "w": 1440, "h": 1516 },
+    { "file": "AppStates.dc.html",         "title": "Application States",                   "page": "shell",     "x": 1520, "y": 0,    "w": 1440, "h": 1252 },
+    { "file": "DataQuality.dc.html",       "title": "Data Quality",                         "page": "shell",     "x": 3040, "y": 0,    "w": 1440, "h": 1300 },
+    { "file": "Density.dc.html",           "title": "Density — 1440 / 1280",                "page": "shell",     "x": 4560, "y": 0,    "w": 1440, "h": 1364 },
+
+    { "file": "Overview.dc.html",          "title": "Overview — NO_ACTIVE_EVENT",           "page": "market",    "x": 0,    "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "OverviewEvent.dc.html",     "title": "Overview — ACTIVE_EVENT",              "page": "market",    "x": 1520, "y": 0,    "w": 1440, "h": 1348 },
+    { "file": "MarketStructure.dc.html",   "title": "Market Structure",                     "page": "market",    "x": 3040, "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "StructureDetail.dc.html",   "title": "Market Structure — Evidence",          "page": "market",    "x": 4560, "y": 0,    "w": 1440, "h": 1248 },
+    { "file": "Rotation.dc.html",          "title": "Rotation",                             "page": "market",    "x": 0,    "y": 1480, "w": 1440, "h": 1024 },
+    { "file": "MarketMap.dc.html",         "title": "Market Map — both modes",              "page": "market",    "x": 1520, "y": 1480, "w": 1440, "h": 1424 },
+
+    { "file": "Basis.dc.html",             "title": "Basis",                                "page": "rv",        "x": 0,    "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "Funding.dc.html",           "title": "Funding",                              "page": "rv",        "x": 1520, "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "Arbitrage.dc.html",         "title": "Arbitrage — theoretical / actionable", "page": "rv",        "x": 3040, "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "OpportunityDetail.dc.html", "title": "Opportunity Detail — depth & slippage","page": "rv",        "x": 4560, "y": 0,    "w": 1440, "h": 1088 },
+
+    { "file": "SymbolDetail.dc.html",      "title": "Symbol Detail — unified",              "page": "workspace", "x": 0,    "y": 0,    "w": 1440, "h": 1652 },
+    { "file": "Watchlist.dc.html",         "title": "Watchlist",                            "page": "workspace", "x": 1520, "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "Alerts.dc.html",            "title": "Alerts",                               "page": "workspace", "x": 3040, "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "VenueHealth.dc.html",       "title": "Venue Health",                         "page": "workspace", "x": 4560, "y": 0,    "w": 1440, "h": 1096 },
+    { "file": "Operations.dc.html",        "title": "Operations",                           "page": "workspace", "x": 1520, "y": 1180, "w": 1440, "h": 1024 },
+
+    { "file": "OverviewZh.dc.html",        "title": "總覽 — 目前沒有活躍的去槓桿事件",        "page": "zh",        "x": 0,    "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "ArbitrageZh.dc.html",       "title": "套利機會 — 理論 / 可執行條件成立",        "page": "zh",        "x": 1520, "y": 0,    "w": 1440, "h": 1024 },
+    { "file": "Locale.dc.html",            "title": "Locale Contract — en / zh-TW",         "page": "zh",        "x": 3040, "y": 0,    "w": 1440, "h": 1512 }
+  ],
+  "annotations": [
+    {
+      "id": "note-shell",
+      "page": "shell",
+      "x": 0,
+      "y": -232,
+      "w": 520,
+      "text": "SHELL & CONTRACTS. Read this page first — every screen on the other pages is an application of what is decided here.\n\nGeometry is unchanged from v0.1.1: 40px top bar, 176px nav rail, 24px status bar, 108px header band, 62px strip. The tokens are lifted verbatim from src/index.css.\n\nv0.4 adds four things: the four-group nav, a Venues cell in the top bar, the .sec section band, and three chip families — .q-* for data quality, .ms-* for market-structure states, .cls-* for opportunity classification.\n\nThe operational blue --op is #74ADDA. It is not a new colour: it is the badge blue already used by b-monitor, b-reclaim and b-load, promoted to a named token."
+    },
+    {
+      "id": "note-states",
+      "page": "shell",
+      "x": 1520,
+      "y": -232,
+      "w": 500,
+      "text": "APPLICATION STATES. Nine states, first match wins.\n\nMotion is the tell. Only INITIALIZING carries .sk / .sk2, and it is bounded — a determinate count and a progress bar. Every other state is fully static.\n\nThe v0.1.1 rule still governs and is the reason this page exists: modelReady === false is never, on its own, a reason to show loading.\n\nERROR reports EVENT UNKNOWN, never EVENT NONE. A feed failure is not evidence about market stress."
+    },
+    {
+      "id": "note-quality",
+      "page": "shell",
+      "x": 3040,
+      "y": -232,
+      "w": 500,
+      "text": "DATA QUALITY. The rule the whole terminal rests on: 0 is a measured zero and null is unavailable, and they never render the same way.\n\nSix conditions, six chips, one treatment each. Nothing else may be invented at implementation time.\n\nAn unknown taker fee renders UNKNOWN and leaves net edge as an em-dash. It is never 0.0000% — a free trade and an unpriced one are not the same claim.\n\nThe confidence vocabulary is Data Completeness. Signal Confidence is forbidden."
+    },
+    {
+      "id": "note-density",
+      "page": "shell",
+      "x": 4560,
+      "y": -232,
+      "w": 500,
+      "text": "DENSITY. Two targets, 1440 and 1280, and the 1280 specimen is drawn at true scale — not a mock of one.\n\nBelow 1440 the response is to drop named columns in a published order and turn the split panel into a drawer. Type size, row height, rail width and bar heights never change.\n\nA dropped column is still reachable from the column picker and from Symbol Detail. It is never removed from the model.\n\nBelow 1280 is out of scope: the terminal must not break there, but no layout is designed for it."
+    },
+    {
+      "id": "note-overview",
+      "page": "market",
+      "x": 0,
+      "y": -252,
+      "w": 520,
+      "text": "OVERVIEW, in both states, side by side. This pair is the answer to \"the Overview must be useful when EVENT = NONE\".\n\nCURRENT MARKET is always on. It is the whole always-on set: cross-sectional return and drawdown distributions with median / P25 / P10, stress breadth, EMA structure, volume, taker flow, the stress-condition count and the latest stress candidate. None of it needs an event.\n\nEVENT RECOVERY is appended when an episode exists. Section order never changes between the two states — CURRENT MARKET is first in both, so nothing moves under the reader when an event opens.\n\nThe two are separated by a section band and a 3px vertical rail in the band's colour: operational blue for current market, accent amber for event recovery. With no event the band greys out and states the detection rule. It is never a skeleton."
+    },
+    {
+      "id": "note-structure",
+      "page": "market",
+      "x": 3040,
+      "y": -252,
+      "w": 520,
+      "text": "MARKET STRUCTURE. Descriptive states, and the design works hard to keep them that way.\n\nThe six states deliberately avoid the up/down ramp. RISK_REBUILD is blue, SHORT_COVERING purple, LEVERAGED_CHASE amber, FAILED_RECOVERY orange, NEUTRAL grey, INCOMPLETE dim grey. Green and red stay reserved for measured directional change — which is why Price Δ and OI Δ still use them and the state badge never does.\n\nThere is no composite score, no ranking by state, and no ordering that implies one state is better than another.\n\nThe evidence panel names the classification, the five inputs that produced it, the rule trace in evaluation order, and the raw values. Its confidence figure is Data Completeness — never signal confidence, direction probability or expected return."
+    },
+    {
+      "id": "note-rotation-map",
+      "page": "market",
+      "x": 0,
+      "y": 2560,
+      "w": 520,
+      "text": "ROTATION keeps the v0.1.0 scanner intact — same 16 columns, same quick filters, same footer aggregates over the filtered set. Two things are added: an event selector, so the event the ranks are relative to is explicit and historical events can be replayed; and an optional Market Structure column, fenced by a left border to mark it as a different kind of fact.\n\nMarket Structure is a column, never a rank input. Recovery is where price got back to; market structure is what carried it. Folding one into the other would make both unreadable.\n\nMARKET MAP shows both modes on one artboard for comparison — the product renders one at a time. Recovery mode is the preserved v0.1.0 scatter. Market Structure mode plots OI change against price change, where the four quadrants have a real meaning. The two are never merged: they have different time bases and different denominators, and a bubble's position would stop having a single meaning."
+    },
+    {
+      "id": "note-rv",
+      "page": "rv",
+      "x": 0,
+      "y": -252,
+      "w": 520,
+      "text": "RELATIVE VALUE, in escalating order of claim.\n\nBASIS reports quotes. Leg A and leg B are visually grouped, and an unsupported pair type gets its own explicit ledger — venue, capability, reason, count — rather than a hidden or blank row.\n\nFUNDING compares rates across venues. The warning sits above the numbers, not below them: a differential is not an arbitrage, because exit and convergence cost are not modelled anywhere in this backend.\n\nARBITRAGE is where the claim is made, and the page's whole argument is the THEORETICAL / ACTIONABLE split. ACTIONABLE carries the operational blue, filled — quality gates satisfied. Green is never used, because green would read as profit. THEORETICAL rows are hatched, keep every number they could compute, and name their blocking gate.\n\nACTIONABLE means execution-quality inputs were satisfied. It does not mean profit."
+    },
+    {
+      "id": "note-depth",
+      "page": "rv",
+      "x": 4560,
+      "y": -252,
+      "w": 500,
+      "text": "OPPORTUNITY DETAIL. Six notionals, and the ladder stops being honest exactly where the book stops.\n\nPast available depth the tier renders INSUFFICIENT with its real capacity percentage — never a zero slippage, never an extrapolated VWAP.\n\nThe edge composition reads down to net edge and then stops at an em-dash, because one leg fee is unknown. That is the entire reason this row is theoretical, and the gate checklist says so in one line.\n\nAn unknown fee is never 0.0000%."
+    },
+    {
+      "id": "note-workspace",
+      "page": "workspace",
+      "x": 0,
+      "y": -252,
+      "w": 520,
+      "text": "SYMBOL DETAIL is the unified page: five sections in fixed order — PRICE / RECOVERY, MARKET STRUCTURE, POSITIONING, EVENT CONTEXT, RELATIVE VALUE — each introduced by the same section band used on Overview.\n\nOnly sections backed by real data render, and the header carries a strip naming which five are present, so an absent section is a stated fact rather than a gap.\n\nChart semantics are preserved exactly: EMA20 purple #9B7BE0, EMA200 white #E4EAF2. The wick low is drawn and labelled but is never the recovery anchor — the structural low is.\n\nWATCHLIST, ALERTS, VENUE HEALTH and OPERATIONS follow. Alerts offers the seven backend rule types and nothing else. Operations is deliberately undecorated: counters, states and timings, with an explicit note that they are process-local and reset at restart."
+    },
+    {
+      "id": "note-zh",
+      "page": "zh",
+      "x": 0,
+      "y": -252,
+      "w": 520,
+      "text": "繁體中文 — the same screens, not a re-layout.\n\nThese two artboards were produced from the English ones by string substitution alone. No panel width, row height, border or padding differs, and that is checkable rather than asserted.\n\nTwo type adjustments carry the locale, both inherited from v0.1.1: micro-labels drop uppercase and .12em tracking (latin devices) and grow 8.5px → 9.5px; body copy goes 1.6 → 1.75 line-height. The section band label follows the same rule.\n\nNumerals stay in IBM Plex Mono with tabular figures, so every column aligns identically in both locales.\n\nThe locale contract on the right carries every new v0.4 string, the canonical identifiers that never cross the boundary, and the wire-value / display-string separation that keeps EMA200_REJECTED and SHORT_COVERING stable in every sort, filter and payload."
+    }
+  ],
+  "launch": { "view": "canvas", "page": "shell" }
+}

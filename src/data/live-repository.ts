@@ -3,6 +3,12 @@ import type {
   OverviewSnapshot, QuadrantAggregate, RecoveryAsset, RotationPage, RotationQuery,
   RotationRepository, Sector, Snapshot, SymbolDetail,
 } from '@contracts/types'
+import type {
+  AlertEvent, AlertRule, AlwaysOnMarketStatus, AlwaysOnSymbol, DataQualitySnapshot,
+  MarketBreadthSnapshot, MarketStressSnapshot, OperationsSnapshot, Opportunity,
+  OpportunityKind, OpportunityStatus, RelativeValueSnapshot, StructureDetail,
+  StructureMarket, TerminalSnapshot, VenueStatus,
+} from './terminal-types'
 
 interface ApiErrorBody { error?: { code?: string; message?: string } }
 
@@ -88,6 +94,52 @@ export class LiveRotationRepository implements RotationRepository {
     const suffix = eventId ? `?eventId=${encodeURIComponent(eventId)}` : ''
     return this.request<Snapshot<ArbitrageOpportunity[]>>(`/arbitrage/${encodeURIComponent(kind)}${suffix}`)
   }
+
+  getMarketStatus() { return this.request<TerminalSnapshot<AlwaysOnMarketStatus>>('/market/status') }
+  getMarketBreadth() { return this.request<TerminalSnapshot<MarketBreadthSnapshot>>('/market/breadth') }
+  getMarketSymbols(search = '') {
+    return this.request<TerminalSnapshot<{ rows: AlwaysOnSymbol[]; matched: number; offset: number; limit: number }>>(`/market/symbols?search=${encodeURIComponent(search)}&limit=1000`)
+  }
+  getMarketSymbol(symbol: string) { return this.request<TerminalSnapshot<AlwaysOnSymbol>>(`/market/symbols/${encodeURIComponent(symbol)}`) }
+  getMarketStress() { return this.request<TerminalSnapshot<MarketStressSnapshot>>('/market/stress') }
+  getMarketStructure() { return this.request<TerminalSnapshot<StructureMarket>>('/market-structure') }
+  getMarketStructureSymbol(symbol: string) { return this.request<TerminalSnapshot<StructureDetail>>(`/market-structure/${encodeURIComponent(symbol)}`) }
+  async getRelativeValue() {
+    const data = await this.request<RelativeValueSnapshot>('/relative-value')
+    return { data, computedAt: data.computedAt, stale: data.stale }
+  }
+  async getRelativeValueAsset(asset: string) {
+    const data = await this.request<RelativeValueSnapshot>(`/relative-value/${encodeURIComponent(asset)}`)
+    return { data, computedAt: data.computedAt, stale: data.stale }
+  }
+  async getOpportunityStatus() {
+    const data = await this.request<OpportunityStatus>('/opportunities/status')
+    return { data, computedAt: data.computedAt ?? Date.now(), stale: data.stale }
+  }
+  getOpportunities(kind: OpportunityKind) { return this.request<TerminalSnapshot<Opportunity[]>>(`/arbitrage/${encodeURIComponent(kind)}`) }
+  getAlertRules() { return this.request<TerminalSnapshot<AlertRule[]>>('/alerts/rules') }
+  createAlertRule(rule: Omit<AlertRule, 'id' | 'createdAt' | 'updatedAt'>) {
+    return this.request<TerminalSnapshot<AlertRule>>('/alerts/rules', { method: 'POST', body: JSON.stringify(rule) })
+  }
+  updateAlertRule(id: string, patch: Partial<AlertRule>) {
+    return this.request<TerminalSnapshot<AlertRule>>(`/alerts/rules/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(patch) })
+  }
+  deleteAlertRule(id: string) { return this.request<void>(`/alerts/rules/${encodeURIComponent(id)}`, { method: 'DELETE' }) }
+  getAlertEvents(status?: AlertEvent['status']) {
+    const query = status ? `?status=${encodeURIComponent(status)}&limit=1000` : '?limit=1000'
+    return this.request<TerminalSnapshot<AlertEvent[]>>(`/alerts/events${query}`)
+  }
+  acknowledgeAlert(id: string) { return this.request<TerminalSnapshot<AlertEvent>>(`/alerts/events/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }) }
+  getVenueStatus() { return this.request<TerminalSnapshot<VenueStatus[]>>('/venues/status') }
+  async getDataQuality() {
+    const data = await this.request<DataQualitySnapshot>('/data-quality')
+    return { data, computedAt: data.computedAt, stale: data.status === 'UNAVAILABLE' }
+  }
+  async getOperations() {
+    const data = await this.request<OperationsSnapshot>('/system/operations')
+    return { data, computedAt: data.computedAt, stale: false }
+  }
+  listEventArchive(limit = 100) { return this.listEvents(limit) }
 
   subscribeFeedStatus(cb: (status: FeedStatus) => void): () => void {
     this.feedListeners.add(cb)

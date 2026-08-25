@@ -1,0 +1,49 @@
+import { useSearchParams } from 'react-router-dom'
+import { AppShell } from '@/components/shell/AppShell'
+import { Badge, ErrorBanner, Label, Panel, StaleRibbon } from '@/components/primitives'
+import { usePollingSnapshot, useWatchlist } from '@/data/hooks'
+import { useRepository } from '@/data/repository'
+import { useI18n } from '@/i18n'
+import { compactFundingTimes, DASH, pct, utcTime } from '@/design/format'
+import type { RelativeComparison, VenueId } from '@/data/terminal-types'
+
+const VENUES: VenueId[] = ['BINANCE', 'OKX', 'BYBIT', 'HYPERLIQUID']
+const venuePairName = (venue: VenueId) => venue === 'HYPERLIQUID' ? 'HL' : venue === 'BINANCE' ? 'BIN' : venue
+function rate(value: number | null) { return value === null ? DASH : pct(value * 100, 4) }
+function fundingTime(value: number | null) { return value === null ? DASH : `${utcTime(value)} UTC` }
+function venueRate(row: RelativeComparison, venue: VenueId) {
+  if (row.venueA === venue) return rate(row.funding.rateA)
+  if (row.venueB === venue) return rate(row.funding.rateB)
+  return DASH
+}
+
+export default function FundingPage() {
+  const repo = useRepository()
+  const { locale } = useI18n()
+  const [params, setParams] = useSearchParams()
+  const { symbols: watchlist } = useWatchlist()
+  const result = usePollingSnapshot(repo.getRelativeValue ? () => repo.getRelativeValue!() : undefined, 'funding-comparison', 30_000)
+  const rows = result.data?.comparisons ?? []
+  const selectedAsset = params.get('asset')?.toUpperCase() ?? rows[0]?.asset ?? null
+  const selectedRows = rows.filter((row) => row.asset === selectedAsset)
+  const zh = locale === 'zh-TW'
+
+  return <AppShell module={zh ? '資金費率' : 'Funding'} watchCount={watchlist.length} keys={[]} status={[
+    { key: zh ? '資產' : 'Assets', value: String(result.data?.coverage.assets ?? 0) },
+    { key: zh ? '配對' : 'Pairs', value: String(rows.length) },
+    { key: zh ? '可執行輸入' : 'Executable inputs', value: String(result.data?.coverage.executablePairs ?? 0) },
+    { key: zh ? '最近計算' : 'Last calc', value: result.snapshot ? `${utcTime(result.snapshot.computedAt)} UTC` : DASH },
+  ]}>
+    {result.snapshot?.stale ? <StaleRibbon since={`${utcTime(result.snapshot.computedAt)} UTC`} /> : null}
+    {result.error ? <ErrorBanner title={zh ? '資金費率比較無法使用' : 'Funding comparison unavailable'} detail={result.error.message} /> : null}
+    <div className="flex h-[46px] shrink-0 items-center gap-3 border-b border-rule-2 bg-panel-2 px-[14px]"><Label>{zh ? '檢視' : 'View'}</Label><Badge variant="b-up">{zh ? '矩陣' : 'MATRIX'}</Badge><span className="text-[10px] text-ink-3">{zh ? '每列保留後端原始交易所配對；未以缺失交易所數值補零。' : 'Each row preserves one backend venue pair; missing venue observations remain blank.'}</span></div>
+    <div className="border-b border-amber-900/50 bg-amber-950/20 px-[14px] py-3 text-[10px] leading-relaxed text-amber-300">{zh ? '不同交易所的資金費率週期可能不同。B − A 與年化差均直接使用後端欄位；年化只供同週期尺度比較，不代表實現收益。' : 'Funding windows may differ by venue. B − A and annualised differential are backend fields; annualisation is a comparison scale, not realised return.'}</div>
+    <div className="flex min-h-0 flex-1">
+      <Panel title={zh ? '資金費率配對矩陣' : 'Funding Pair Matrix'} note={`${rows.length} ${zh ? '筆後端配對' : 'backend pairs'}`} className="min-w-0 flex-1 border-r border-rule-2"><div className="min-h-0 flex-1 overflow-auto"><table className="rt funding-table w-full"><colgroup>{[58,74,74,74,74,76,80,80,84,58,78].map((width, index) => <col key={index} className={index === 7 || index === 9 ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup><thead><tr>{[zh ? '資產' : 'Asset', ...VENUES, 'B − A', zh ? '年化差' : 'Annualised Δ', zh ? '配對順序' : 'Long / Short', zh ? '下次費率' : 'Next funding', zh ? '週期' : 'Interval', zh ? '品質' : 'Quality'].map((label, index) => <th className={`${index === 7 || index === 9 ? 'drop-1280' : ''} ${index === 0 ? 'l' : ''}`} key={label}>{label}</th>)}</tr></thead><tbody>{rows.map((row) => { const fullTimes = `${fundingTime(row.funding.nextFundingAtA)} / ${fundingTime(row.funding.nextFundingAtB)}`; return <tr key={`${row.asset}-${row.venueA}-${row.venueB}`} className={selectedAsset === row.asset ? 'sel' : ''} onClick={() => setParams((prev) => { const next = new URLSearchParams(prev); next.set('asset', row.asset); return next }, { replace: true })}><td className="l n text-ink-hi">{row.asset}</td>{VENUES.map((venue) => <td className="n" key={venue}>{venueRate(row, venue)}</td>)}<td className="n fence">{rate(row.funding.differential)}</td><td className="n">{pct(row.funding.annualizedDifferentialPct, 2)}</td><td className="drop-1280 l n" title={`${row.venueA} → ${row.venueB}`}>{venuePairName(row.venueA)}/{venuePairName(row.venueB)}</td><td className="n" title={fullTimes} aria-label={fullTimes}>{compactFundingTimes(row.funding.nextFundingAtA, row.funding.nextFundingAtB)}<span className="only-1280 block text-[8px] leading-[8px] text-ink-3">{row.funding.intervalHoursA == null ? DASH : `${row.funding.intervalHoursA}h`}/{row.funding.intervalHoursB == null ? DASH : `${row.funding.intervalHoursB}h`}</span></td><td className="drop-1280 n">{row.funding.intervalHoursA ?? DASH}h / {row.funding.intervalHoursB ?? DASH}h</td><td><Badge variant={row.quality.status === 'GOOD' ? 'q-fresh' : row.quality.status === 'UNUSABLE' ? 'q-missing' : 'q-partial'}>{row.quality.status}</Badge></td></tr>})}{!result.loading && rows.length === 0 ? <tr><td colSpan={11} className="p-8 text-center text-ink-3">{zh ? '目前沒有資金費率配對。' : 'No funding pairs are currently available.'}</td></tr> : null}</tbody></table></div></Panel>
+      <aside className="flex w-[452px] shrink-0 flex-col overflow-auto bg-panel"><div className="ph"><span className="pt">{zh ? '每交易所明細' : 'Per-Venue Detail'}</span><span className="n text-[9.5px] text-ink-3">{selectedAsset ?? DASH}</span></div>{selectedRows.flatMap((row) => ([
+        { venue: row.venueA, market: row.instrumentA, rate: row.funding.rateA, annualized: row.funding.annualizedPctA, interval: row.funding.intervalHoursA, next: row.funding.nextFundingAtA, age: row.quoteAgeMs.venueA },
+        { venue: row.venueB, market: row.instrumentB, rate: row.funding.rateB, annualized: row.funding.annualizedPctB, interval: row.funding.intervalHoursB, next: row.funding.nextFundingAtB, age: row.quoteAgeMs.venueB },
+      ])).map((item, index) => <div className="border-b border-rule p-3" key={`${item.venue}-${item.market}-${index}`}><div className="flex items-center justify-between"><span className="n text-[12px] text-ink-hi">{item.venue}</span><Badge variant={item.age !== null && item.age <= 10_000 ? 'q-fresh' : item.age === null ? 'q-missing' : 'q-stale'}>{zh ? item.age === null ? '缺失' : item.age <= 10_000 ? '資料即時' : '資料過時' : item.age === null ? 'MISSING' : item.age <= 10_000 ? 'FRESH' : 'STALE'}</Badge></div><div className="mt-2 text-[10px] text-ink-3">{item.market}</div><div className="mt-3 grid grid-cols-2 gap-y-3"><div><Label>{zh ? '費率' : 'Rate'}</Label><div className="n mt-1">{rate(item.rate)}</div></div><div><Label>{zh ? '年化' : 'Annualised'}</Label><div className="n mt-1">{pct(item.annualized, 2)}</div></div><div><Label>{zh ? '週期' : 'Interval'}</Label><div className="n mt-1">{item.interval ?? DASH}h</div></div><div><Label>{zh ? '下次時間' : 'Next time'}</Label><div className="n mt-1">{fundingTime(item.next)}</div></div></div></div>)}{selectedRows.length === 0 ? <div className="p-6 text-center text-[10.5px] text-ink-3">{zh ? '選取資產以檢視交易所費率。' : 'Select an asset to inspect venue rates.'}</div> : null}</aside>
+    </div>
+  </AppShell>
+}

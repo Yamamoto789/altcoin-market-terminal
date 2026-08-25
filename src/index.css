@@ -33,7 +33,7 @@
   --color-ema200: #e4eaf2;
   --color-accent: #c99a3a;
 
-  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'Noto Sans TC', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
@@ -236,6 +236,40 @@
     border-color: #2a323c;
     background: #0d1116;
   }
+  .ms-risk { color:#74adda; border-color:#254662; background:#0a1620; }
+  .q-fresh { color:#3eb88c; border-color:#1b4938; background:#0a1c17; }
+  .ms-short { color:#a98be8; border-color:#3b2e5c; background:#120e1d; }
+  .ms-chase, .q-stale { color:#d2ab4e; border-color:#4c3e1d; background:#1a1508; }
+  .ms-failed, .q-partial { color:#dc8a55; border-color:#563520; background:#1e130b; }
+  .ms-neutral { color:#939dab; border-color:#2a323c; background:#11151a; }
+  .ms-incomplete, .q-missing { color:#565e6a; border-color:#20262e; background:#0d1116; }
+  .q-unsup { color:#848d9b; border-color:#34404e; background:#10151b; border-style:dashed; }
+  .q-future { color:#d2665f; border-color:#4c2724; background:#1d0e0d; }
+  .cls-act { color:#0a1620; background:#74adda; border-color:#74adda; }
+  .cls-theo { color:#8a94a2; border-color:#2f3946; background:#0f1318; }
+
+  /* v0.4 section language: a 30px band names the analytical region and
+     the following region keeps the same 3px rail for its full height. */
+  .sec {
+    display:flex;
+    align-items:center;
+    gap:9px;
+    height:30px;
+    min-height:30px;
+    padding:0 14px;
+    border-bottom:1px solid var(--rule-2);
+    background:#0d1116;
+  }
+  .sec-bar { width:3px; height:14px; display:block; flex-shrink:0; }
+  .sec-k {
+    font:600 10.5px/1 var(--f-sans);
+    letter-spacing:.19em;
+    text-transform:uppercase;
+    color:var(--ink-hi);
+  }
+  .sec-region { border-left:3px solid var(--section-rail, var(--rule-2)); }
+  .class-row-act > td:first-child { box-shadow:inset 3px 0 0 #74adda; }
+  .class-row-theo > td:first-child { box-shadow:inset 3px 0 0 #20262e; }
 
   /* v0.1.1 locale selector and static inactive vocabulary. */
   .lang {
@@ -275,12 +309,18 @@
   }
   [data-locale='zh-TW'] .lbl,
   [data-locale='zh-TW'] .pt,
-  [data-locale='zh-TW'] .grp {
+  [data-locale='zh-TW'] .grp,
+  [data-locale='zh-TW'] .sec-k {
     text-transform: none;
     letter-spacing: 0;
   }
   [data-locale='zh-TW'] .lbl {
     font-size: 9.5px;
+  }
+  [data-locale='zh-TW'] table.rt th {
+    font-size: 9.5px;
+    letter-spacing: 0.02em;
+    text-transform: none;
   }
   [data-locale='zh-TW'] .inact {
     line-height: 1.75;
@@ -417,7 +457,7 @@
     text-transform: uppercase;
     color: var(--ink-2);
     padding: 0 7px;
-    height: 30px;
+    height: 28px;
     border-bottom: 1px solid var(--rule-2);
     text-align: right;
     white-space: nowrap;
@@ -446,6 +486,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  table.rt th.fence,
+  table.rt td.fence { border-left:1px solid var(--rule-2); }
+  table.rt td.wrap { white-space:normal; overflow:visible; text-overflow:clip; }
+  table.rt tr.tall td { height:auto; min-height:26px; padding-top:6px; padding-bottom:6px; }
   table.rt td.l {
     text-align: left;
   }
@@ -647,4 +691,50 @@
     animation: none;
     opacity: 0.7;
   }
+}
+
+/* Frozen desktop widths: the widest v0.4 tables fit the 1264px content area
+   at 1440 and remain internally scrollable inside the 1104px area at 1280. */
+table[class*="min-w-[1500px]"],
+table[class*="min-w-[1420px]"] {
+  min-width: 1262px;
+}
+.arb-table { min-width:1260px; }
+.ms-table { min-width:1184px; }
+.ms-detail-table { min-width:730px; }
+.rotation-table { min-width:1262px; }
+.basis-table { min-width:1262px; }
+.funding-table { min-width:810px; }
+.watchlist-table { min-width:910px; }
+.opportunity-table { min-width:808px; }
+.operations-grid > * { min-width:340px; }
+
+@media (max-width: 1280px) {
+  .arb-table { min-width:0; }
+  .ms-table { min-width:0; }
+  .rotation-table { min-width:0; }
+  .basis-table { min-width:0; }
+  .funding-table { min-width:0; }
+  .funding-table col:nth-child(1) { width:8.63% !important; }
+  .funding-table col:nth-child(n+2):nth-child(-n+5) { width:11.01% !important; }
+  .funding-table col:nth-child(6) { width:11.31% !important; }
+  .funding-table col:nth-child(7) { width:11.90% !important; }
+  .funding-table col:nth-child(9) { width:12.50% !important; }
+  .funding-table col:nth-child(11) { width:11.62% !important; }
+  .funding-table th,
+  .funding-table td { padding-left:4px; padding-right:4px; }
+  .funding-table td .only-1280 { display:block !important; }
+  .watchlist-table { min-width:0; }
+  .opportunity-table { min-width:0; }
+  .overview-extremes-table th,
+  .overview-extremes-table td { padding-left:4px; padding-right:4px; }
+  .basis-groups { grid-template-columns:72px 236px 236px 1fr; }
+  .drop-1280 { display:none !important; }
+  .only-1280 { display:inline !important; }
+  th.only-1280, td.only-1280 { display:table-cell !important; }
+  col.only-1280 { display:table-column !important; }
+}
+
+@media (min-width: 1281px) {
+  .only-1280 { display:none !important; }
 }

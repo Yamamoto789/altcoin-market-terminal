@@ -6,21 +6,60 @@
 
 部分介面仍可能使用原始產品名稱 **Altcoin Rotation Intelligence**。本 repository 是研究與監控系統，不是已驗證的交易策略，也不是交易執行引擎。
 
+**v0.4.0 是已完成的 Full Research & Market Structure Terminal 發佈版本。**
+
 ## 功能
 
 - 從橫截面回撤與崩跌廣度偵測全市場壓力。
+- 即使目前沒有 deleveraging event，也提供以已收盤 15m K 線計算的 always-on
+  市場狀態、breadth、symbol、EMA、volume、taker-flow 與 stress 資料。
 - 測量 FOMO High、Wick Low、已確認的 Structural Low、恢復幅度、里程碑與恢復速度。
 - 追蹤 EMA20／EMA200 結構，包括測試、收復、守穩與跌回。
 - 比較相對 BTC、ETH 與維護中 sector taxonomy 的恢復強度。
-- 提供 Overview、Rotation、Symbol Detail 與 Market Map 介面。
+- 提供完整 v0.4 監控終端，涵蓋 current market、event recovery、market
+  structure、relative value、alerts 與 operations 工作區。
 - 支援歷史事件重播、point-in-time universe、event-equal factor validation 與 frozen out-of-sample research。
+- 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、
+  watchlists、market-structure observations、venue health、alerts 與 opportunity states。
+- Backend restart 後仍可讀取 durable event archive，以及各 event 最新的 overview、
+  rotation、map 與 symbol snapshots。
+- 保存 watchlists 與 deterministic alert rules/events，並支援 acknowledgement。
+- 收集 Binance 官方 OI、Funding、live liquidation snapshots 與 closed-kline
+  taker flow，並提供明確的 point-in-time／coverage semantics。
+- 以透明且 deterministic 的規則，將 cached market structure 分為 risk rebuild、
+  short covering、leveraged chase、failed recovery、neutral 或 incomplete；
+  completeness confidence 並不是交易預測。
+- 提供獨立的 Research V2 point-in-time feature／coverage pipeline，檢查 OI、
+  Funding、Liquidation、Taker 與 M6 states，但不進行 outcome mining。
+- 統一 Binance、OKX、Bybit 與 Hyperliquid 的公開 instruments／market-data
+  capabilities，涵蓋 spot、perpetual 與官方支援的 dated futures。
+- 維護彼此隔離的公開 WebSocket／REST venue feeds、同單位 relative value、
+  bounded order-book walking，以及包含 fee／slippage／depth 的 opportunity scanner。
+- 清楚區分 theoretical 與 actionable-quality；未知費率、stale／misaligned
+  data、單位不符或 depth 不足時不得標為 actionable。
+  `ACTIONABLE` 只表示所需 inputs 與 modeled costs 已具備；不代表保證獲利，
+  也不是交易建議。
 
 ## 畫面與介面
 
-- **Overview** — 事件狀態、市場廣度、分布、sector 結構與極端值。
-- **Rotation** — 可排序的橫截面恢復與相對強度掃描器。
-- **Symbol Detail** — 15 分鐘 K 線、關鍵錨點、恢復里程碑、EMA 結構與相對路徑。
-- **Market Map** — 全 universe 的恢復百分位與相對表現分布。
+- **市場監控** — Overview（`/overview`）、Market Structure
+  （`/market-structure`）、Rotation（`/rotation`）與 Market Map（`/map`）。
+- **相對價值** — Basis（`/basis`）、Funding（`/funding`），以及
+  `/arbitrage/*` 下的 Cross-Exchange、Funding、Basis scanner 分頁。
+- **我的工作區** — 整合式 Watchlist（`/watchlist`）與 deterministic alert
+  rules／events（`/alerts`）。
+- **系統** — Venue Health（`/venues`）、Operations（`/operations`）與
+  durable Event Archive（`/events`）。
+- **情境詳情** — Unified Symbol Detail（`/symbol/:symbol`）會分別判斷
+  current price／recovery、market structure、positioning、event context 與
+  relative value 是否有資料；Opportunity Detail 位於
+  `/arbitrage/:kind/:id`。
+
+所有 frontend read 都透過 repository seam 讀取 backend 已完成的 cached
+snapshot；GET 不會觸發 exchange request。Missing、stale、partial、empty、error
+與 unsupported 狀態彼此獨立，缺少的欄位不會被改成零。所有路由均提供英文與
+繁體中文。里程碑與驗證紀錄請參閱
+[docs/FRONTEND_COMPLETION_STATUS.md](docs/FRONTEND_COMPLETION_STATUS.md)。
 
 原始介面參考資料保留為 `*.dc.html`、`canvas.json` 與 `handoff/` 內的文件。本版本沒有捏造或嵌入不存在的產品截圖。
 
@@ -29,7 +68,7 @@
 ```text
 Binance Futures
       ↓
-Market Data Cache
+Market Data Cache + SQLite History
       ↓
 Analysis Engine
       ↓
@@ -37,7 +76,7 @@ Atomic Snapshot
       ↓
 Fastify API
       ↓
-RotationRepository
+TerminalRepository
       ↓
 React Terminal
 ```
@@ -57,6 +96,8 @@ Frozen OOS
 ```
 
 Live terminal 與 research pipeline 的邊界請參閱 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+SQLite 設定、migrations 與 restart continuity 請參閱 [docs/STORAGE.md](docs/STORAGE.md)。
+Binance explanatory feeds 請參閱 [docs/MARKET_STRUCTURE.md](docs/MARKET_STRUCTURE.md)。
 
 ## 核心概念
 
@@ -85,6 +126,7 @@ Primary result:            FAILED_TO_REPLICATE
 Secondary retention／EMA-hold hypothesis 同樣失敗。這些負面結果不會否定終端在監控市場狀態、恢復幾何與橫截面結構方面的描述性用途；但它們表示目前沒有證據支持被測試的 predictive Alpha claim。
 
 詳細方法請參閱 [docs/RESEARCH.md](docs/RESEARCH.md)，不可變更的研究 artifacts 位於 `research/output/oos/frozen-v1/`。
+Market-structure coverage 方法另見 [docs/RESEARCH_V2.md](docs/RESEARCH_V2.md)。
 
 ## 安裝
 
@@ -104,6 +146,12 @@ npm ci
 npm run dev
 ```
 
+若要明確將終端連接至 live cached backend：
+
+```bash
+VITE_DATA_SOURCE=live npm run dev
+```
+
 或分開啟動：
 
 ```bash
@@ -112,6 +160,11 @@ npm run dev:api
 ```
 
 只有需要本機 override 時才將 `.env.example` 複製為 `.env`。所有 `.env` 檔案均已被忽略。
+
+需要直接 production process，或使用 non-root Docker、persistent SQLite 與
+healthcheck 部署時，請參閱 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+Public-data credential 與禁止 execution 的邊界請參閱
+[docs/SECURITY.md](docs/SECURITY.md)。
 
 ## 驗證
 
@@ -137,8 +190,10 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 
 - Sector taxonomy 是靜態維護，許多 symbols 仍分類為 `Other`。
 - 歷史下架合約的 eligibility 是從 archive month availability 重建，並非精確到月內 listing timestamp。
-- 系統不執行交易，也不模擬 slippage 或 execution cost。
-- v0.1.0 尚未實作 Open Interest、Funding、Liquidation data 與 Arbitrage。
+- 系統不執行交易。Scanner fee 由 operator 明確設定，而 book-walk slippage
+  只是有界 snapshot estimate，不是成交保證。
+- Stablecoin／quote conversion、authenticated fee tier、private account state、
+  hedge execution、exit modeling 與 historical multi-venue books 目前不可用。
 - Recovery-derived factors 在獨立驗證前都屬描述性指標；Frozen V1 並未將 Recovery Slope 2h 驗證為 Alpha。
 - 除非 artifact 明確說明，研究結果不包含 execution cost。
 
@@ -147,6 +202,8 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - **v0.1** — Research MVP。
 - **v0.2** — Market-structure explanatory data。
 - **v0.3** — Multi-exchange research。
+- **v0.4 — 已完成** — 涵蓋 market structure、relative value、個人工作區、
+  venue health 與 operations 的完整監控終端。
 
 此 roadmap 不代表任何獲利承諾。
 

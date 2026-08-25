@@ -9,7 +9,8 @@ Public Binance USD-M Futures REST data
                   ↓
          Binance adapter/client
                   ↓
-       MarketDataCache (15m candles,
+       MarketDataCache + SQLite storage
+       (15m candles, instruments,
         tickers, universe, failures)
                   ↓
        Domain analysis and anchors
@@ -33,11 +34,18 @@ The contracts in `handoff/types.ts` define the data shapes consumed by Overview,
 
 ### Fastify API
 
-`server/api/` exposes snapshots, event views, symbol detail, maps, health state, and the reserved unimplemented modules. API handlers read the latest completed snapshot; they do not contact Binance or recompute the full universe per request.
+`server/api/` exposes typed snapshot envelopes, event views, symbol detail, maps,
+health, normalized venues/instruments, market-structure resources, relative value,
+and opportunity scans. API handlers read completed snapshots; they do not contact
+exchanges or recompute the full universe per request. See [API.md](API.md).
 
 ### Snapshot service
 
 `server/services/snapshotService.ts` coordinates the model cadence. A completed rebuild replaces the previous state atomically. Partial symbol failures remain coverage metadata rather than blanking the terminal.
+
+### Durable storage
+
+`server/storage/` provides checksum-validated SQLite migrations and repositories for instruments, candles, snapshots, diagnostics, events, watchlists, market structure, venue health, and opportunities. WAL-backed persistence supports restart continuity and history, while current API reads continue to use the atomic in-memory snapshot. See [STORAGE.md](STORAGE.md).
 
 ### Binance adapter
 
@@ -46,6 +54,83 @@ The contracts in `handoff/types.ts` define the data shapes consumed by Overview,
 ### Domain analysis
 
 `server/domain/` contains the event detector, FOMO/wick/structural anchors, recovery geometry, EMA structure, relative metrics, robust statistics, and aggregate builders. Domain calculations operate on closed 15-minute candles.
+
+`server/domain/marketState.ts` builds a separate always-on snapshot before event-relative analysis. It reports current cross-sectional returns, drawdowns, threshold breadth, EMA structure, volume, taker flow, and detector diagnostics whether or not an event exists. Event-relative Recovery remains absent when the detector returns no event.
+
+### Always-on market API
+
+The following cached GET routes never trigger an exchange request:
+
+- `GET /api/market/status`
+- `GET /api/market/breadth`
+- `GET /api/market/symbols`
+- `GET /api/market/symbols/:symbol`
+- `GET /api/market/stress`
+
+Every response carries `computedAt`, `stale`, and universe coverage. Missing EMA,
+ticker, or interval history is serialized as `null` with per-symbol quality metadata,
+not as zero.
+
+### Event history
+
+Every completed event-relative snapshot upserts the event lifecycle record and saves
+the latest overview, rotation, market-map, and per-symbol detail payload. The archive
+survives restart and is available through `GET /api/events`, `GET /api/events/:id`,
+and the existing event-relative route family. Both GET and backward-compatible POST
+rotation reads are supported. Current-event reads still prefer the atomic in-memory
+snapshot; historical reads use the durable repository.
+
+`eventOnsetAt` remains retrospective geometry. The persisted `eventDetectedAt` is
+the first closed-bar `knownAt` and is never replaced by onset when an event is read
+from history.
+
+### Watchlist and alerts
+
+Watchlist replacement and ordered items are one SQLite transaction. Alert rules and
+events are durable audit records. A pure deterministic evaluator handles market
+stress/event transitions, EMA200 crossings, recovery thresholds, watchlist changes,
+and later funding/OI/opportunity thresholds. Re-evaluating the same closed bar is
+idempotent. See [ALERTS.md](ALERTS.md).
+
+### Binance market structure
+
+`BinanceMarketStructureService` centrally collects a bounded liquidity-ranked subset
+of official OI and funding REST data, captures the official all-market liquidation
+stream from startup onward, and persists closed-candle taker flow. It owns refresh
+timers, WebSocket reconnect, coverage, and cached API state. See
+[MARKET_STRUCTURE.md](MARKET_STRUCTURE.md).
+
+The deterministic market-structure state builder aligns price, OI, funding,
+liquidations, and taker flow at an explicit evaluation timestamp. The service
+caches and persists completed state observations. `GET /api/market-structure` and
+`GET /api/market-structure/:symbol` read this cache and never trigger exchange
+requests or universe-wide recomputation.
+
+### Normalized venue adapters
+
+`server/venues/` defines one public-data adapter contract and normalized instrument,
+ticker, top-of-book, funding, OI, mark/index, depth, and health types. Binance, OKX,
+Bybit, and Hyperliquid use the same injectable HTTP transport while retaining their
+source-specific symbol, contract, multiplier, funding-interval, and unit semantics.
+See [VENUES.md](VENUES.md).
+
+### Multi-venue feeds and opportunities
+
+`MultiVenueFeedManager` owns isolated REST/stream runtimes and publishes one cached
+venue snapshot. `relativeValue.ts` performs same-unit fair-value and bid/ask pair
+math. `depthModel.ts` walks bounded normalized books using explicit contract units.
+`OpportunityService` recomputes scanner rows from memory, persists changed states,
+and feeds threshold-crossing alerts. Unknown fees or missing/stale inputs remain
+theoretical. No module contains order placement or private account operations. See
+[STREAMING.md](STREAMING.md), [RELATIVE_VALUE.md](RELATIVE_VALUE.md), and
+[ARBITRAGE.md](ARBITRAGE.md).
+
+`dataQuality.ts` consolidates per-field freshness, missing/zero semantics, source
+capabilities, request failures, time alignment, and historical coverage without
+mutating the underlying snapshots. See [DATA_QUALITY.md](DATA_QUALITY.md).
+
+All adapters share a per-origin bounded HTTP transport with pacing, retry budget,
+Retry-After, jitter, and circuit state. See [NETWORK.md](NETWORK.md).
 
 ## Research pipeline
 
@@ -72,6 +157,11 @@ Frozen specification and OOS artifacts
 
 `server/research/` and `scripts/research*.ts` are offline-only. They reconstruct historical contract availability, enforce closed-bar information boundaries, select event-time universes, validate factors at frozen evaluation/forward horizons, and emit reproducible reports.
 
+`server/research/v2/` is a separate market-structure namespace. Its coverage
+pipeline reuses point-in-time historical universes, selects only market-structure
+observations known by evaluation time, enforces Development/OOS separation, and
+does not build outcome fields. See [RESEARCH_V2.md](RESEARCH_V2.md).
+
 ### Historical feature matrix
 
 `HistoricalFeatureMatrix` precomputes reusable symbol-local rolling drawdown and historical liquidity values once. At each timestamp, the expensive eligible cross-section is sorted once and exact prefix slices produce Top50, Top100, Top200, and all-eligible diagnostics. The old implementation remains a deterministic regression oracle. Universe-dependent stress statistics and factor validation are still recomputed from the correct selected slice.
@@ -86,4 +176,10 @@ Frozen specification and OOS artifacts
 - `npm run verify` does not download market history or run OOS/sensitivity suites.
 - Historical caches and raw feature/observation tables are local and ignored.
 - Frozen V1 outputs remain independent of later performance refactors.
-- No execution, order placement, or account credential path exists in v0.1.0.
+- No execution, order placement, private-account, or exchange-credential path exists
+  in the current backend.
+- Live retention operates only on configured SQLite time-series families; it never
+  traverses research cache/output or Frozen V1 artifacts.
+- Operations, deployment, and security boundaries are documented in
+  [OBSERVABILITY.md](OBSERVABILITY.md), [DEPLOYMENT.md](DEPLOYMENT.md), and
+  [SECURITY.md](SECURITY.md).

@@ -25,7 +25,7 @@ import {
 import { Icon } from '@/components/primitives/Icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { RS_COLORS, RelativeStrengthChart } from '@/components/charts/Statistical'
-import { useActiveEvent, useRotation, useSymbolDetail, useWatchlist } from '@/data/hooks'
+import { useActiveEvent, usePollingSnapshot, useRotation, useSymbolDetail, useWatchlist } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useAppData } from '@/data/app-state'
 import { useI18n } from '@/i18n'
@@ -63,6 +63,8 @@ import type {
   Sector,
   SortKey,
 } from '@contracts/types'
+import type { MarketStructureState } from '@/data/terminal-types'
+import { enumLabel } from '@/i18n/display'
 
 /* ── column contract ───────────────────────────────────────────────── */
 
@@ -75,27 +77,33 @@ interface Column {
 }
 
 const COLUMNS: Column[] = [
-  { key: 'rotationRank', label: '#', width: 42, align: 'l', definition: 'Rotation rank within the event universe. Ordering only — it is not a quality score, and the detailed axes are always visible alongside it.' },
-  { key: 'symbol', label: 'Symbol', width: 96, align: 'l', definition: 'Binance USDT-M perpetual.' },
-  { key: 'lastPrice', label: 'Price', width: 80, align: 'r', definition: 'Last mark price. Decimals scale with magnitude.' },
-  { key: 'change24hPct', label: '24H', width: 66, align: 'r', definition: 'Rolling 24-hour change.' },
-  { key: 'drawdownPct', label: 'Drawdown', width: 72, align: 'r', definition: 'FOMO high to structural low. The wick low is tracked separately and never anchors this figure.' },
-  { key: 'recoveryPct', label: 'Recovery', width: 64, align: 'r', definition: 'Retrace of the crash range. Structural low = 0%, FOMO high = 100%.' },
-  { key: 'recoveryPercentile', label: 'Rec %ile', width: 60, align: 'r', definition: 'Rank of this recovery across the computed universe, 0–100.' },
-  { key: 't80Hours', label: 'T80', width: 56, align: 'r', definition: 'Hours from the structural low to 80% recovery. An em-dash means the level was never reached.' },
-  { key: 'deleveragingAlphaPct', label: 'Alpha', width: 64, align: 'r', definition: 'Deleveraging alpha: recovery versus the universe median path. Provisional excess-recovery measure, not yet beta-adjusted.' },
-  { key: 'alphaZ', label: 'Alpha Z', width: 58, align: 'r', definition: 'Cross-sectional z-score of deleveraging alpha.' },
-  { key: 'vsSectorPct', label: 'Sector RS', width: 62, align: 'r', definition: 'Relative strength versus the sector median since the crash low.' },
-  { key: 'volumeZ', label: 'Vol Z', width: 54, align: 'r', definition: 'Volume z-score against the 30-day baseline for the same interval.' },
-  { key: 'takerBuyRatio', label: 'Taker Buy', width: 78, align: 'r', definition: 'Cumulative taker buy ratio since the structural low. Centred on 50%, not zero.' },
+  { key: 'rotationRank', label: '#', width: 38, align: 'l', definition: 'Rotation rank within the event universe. Ordering only — it is not a quality score, and the detailed axes are always visible alongside it.' },
+  { key: 'symbol', label: 'Symbol', width: 104, align: 'l', definition: 'Binance USDT-M perpetual.' },
+  { key: 'lastPrice', label: 'Price', width: 82, align: 'r', definition: 'Last mark price. Decimals scale with magnitude.' },
+  { key: 'change24hPct', label: '24H', width: 62, align: 'r', definition: 'Rolling 24-hour change.' },
+  { key: 'drawdownPct', label: 'Drawdown', width: 66, align: 'r', definition: 'FOMO high to structural low. The wick low is tracked separately and never anchors this figure.' },
+  { key: 'recoveryPct', label: 'Recovery', width: 66, align: 'r', definition: 'Retrace of the crash range. Structural low = 0%, FOMO high = 100%.' },
+  { key: 'recoveryPercentile', label: 'Rec %ile', width: 58, align: 'r', definition: 'Rank of this recovery across the computed universe, 0–100.' },
+  { key: 't80Hours', label: 'T80', width: 52, align: 'r', definition: 'Hours from the structural low to 80% recovery. An em-dash means the level was never reached.' },
+  { key: 'deleveragingAlphaPct', label: 'Alpha', width: 60, align: 'r', definition: 'Deleveraging alpha: recovery versus the universe median path. Provisional excess-recovery measure, not yet beta-adjusted.' },
+  { key: 'alphaZ', label: 'Alpha Z', width: 56, align: 'r', definition: 'Cross-sectional z-score of deleveraging alpha.' },
+  { key: 'vsSectorPct', label: 'Sector RS', width: 60, align: 'r', definition: 'Relative strength versus the sector median since the crash low.' },
+  { key: 'volumeZ', label: 'Vol Z', width: 50, align: 'r', definition: 'Volume z-score against the 30-day baseline for the same interval.' },
+  { key: 'takerBuyRatio', label: 'Taker Buy', width: 82, align: 'r', definition: 'Cumulative taker buy ratio since the structural low. Centred on 50%, not zero.' },
 ]
 
 /** Non-sortable state columns. */
 const STATE_COLUMNS = [
-  { key: 'crash', label: 'Crash', width: 68 },
-  { key: 'recovery', label: 'Recovery', width: 84 },
-  { key: 'ema', label: 'EMA State', width: 100 },
+  { key: 'crash', label: 'Crash', width: 76 },
+  { key: 'recovery', label: 'Recovery', width: 94 },
+  { key: 'ema', label: 'EMA State', width: 126 },
 ] as const
+
+const STRUCTURE_BADGE: Record<MarketStructureState, string> = {
+  RISK_REBUILD: 'ms-risk', SHORT_COVERING: 'ms-short', LEVERAGED_CHASE: 'ms-chase',
+  FAILED_RECOVERY: 'ms-failed', NEUTRAL: 'ms-neutral', INCOMPLETE: 'ms-incomplete',
+}
+const ROTATION_DROP = new Set<SortKey>(['vsSectorPct', 'volumeZ', 'recoveryPercentile', 'alphaZ'])
 
 const ZH_ROTATION_LABELS: Record<string, string> = {
   Symbol: '標的', Price: '價格', Drawdown: '跌幅', Recovery: '恢復幅度',
@@ -247,6 +255,7 @@ function Inspector({
   onToggleWatch: () => void
   onOpen: () => void
 }) {
+  const { tr, locale } = useI18n()
   const groups = useMemo(() => metricGroups(asset, true), [asset])
   // Doubles as a prefetch: Enter then opens the detail page from cache.
   const { data: detail, loading: detailLoading } = useSymbolDetail(eventId, asset.symbol)
@@ -255,11 +264,11 @@ function Inspector({
   return (
     <Panel
       title="Symbol Inspector"
-      className="w-[400px] shrink-0 overflow-hidden"
+      className="absolute inset-y-0 right-0 z-10 w-[396px] overflow-hidden border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]"
       right={
         <div className="flex items-center gap-2">
           <span className="n text-[9px] text-ink-3">J / K</span>
-          <span className="n text-[9px] text-ink-3">↵ full detail</span>
+          <span className="n text-[9px] text-ink-3">↵ {locale === 'zh-TW' ? '完整詳情' : 'full detail'}</span>
         </div>
       }
     >
@@ -270,7 +279,7 @@ function Inspector({
               <span className="n text-[19px] font-semibold tracking-[0.01em] text-ink-hi">
                 {asset.symbol}
               </span>
-              <span className="n text-[10px] text-ink-3">{asset.sector} · PERP</span>
+              <span className="n text-[10px] text-ink-3">{tr(asset.sector)} · PERP</span>
             </div>
             <div className="mt-[7px] flex items-baseline gap-[9px]">
               <span className="n text-[16px] text-ink-hi">{fmtPrice(asset.lastPrice)}</span>
@@ -284,13 +293,13 @@ function Inspector({
             <Badge
               variant={emaClass(asset.trend.state)}
               style={{ fontSize: 10, padding: '4px 6px' }}
-              title={emaDefinition(asset.trend.state)}
+              title={tr(emaDefinition(asset.trend.state))}
             >
-              {emaShort(asset.trend.state)}
+              {tr(emaShort(asset.trend.state))}
             </Badge>
-            <span className="n text-[9.5px] text-ink-3">Rotation #{asset.rotationRank}</span>
+            <span className="n text-[9.5px] text-ink-3">{locale === 'zh-TW' ? '輪動' : 'Rotation'} #{asset.rotationRank}</span>
             <span className="n text-[9.5px] text-ink-3">
-              Sector #{asset.relative.sectorRank} / {asset.relative.sectorSize}
+              {locale === 'zh-TW' ? '板塊' : 'Sector'} #{asset.relative.sectorRank} / {asset.relative.sectorSize}
             </span>
           </div>
         </div>
@@ -367,7 +376,7 @@ function Inspector({
 
 function RotationNonActiveState() {
   const app = useAppData()
-  const { t, locale } = useI18n()
+  const { t, tr, locale } = useI18n()
   const health = app.health
   const candidate = signedPct(health?.noEventCandidate?.medianDrawdownPct, 2)
   const at = health?.noEventCandidate?.at ?? app.lastPolledAt
@@ -381,7 +390,7 @@ function RotationNonActiveState() {
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-panel">
       <div className="shrink-0 border-b border-rule-2 bg-panel-2">
-        <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]"><div className="relative flex items-center"><Icon name="search" size={11} color={INK.faint} /><div className="ml-2 flex h-[26px] w-[190px] items-center border border-rule-2 px-2"><span className="n text-[11px] text-[#3A424D]">{t('rotation.searchSymbol')}</span></div></div><div className="h-[18px] w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{sector}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('rotation.filtersUnavailable')}</Badge></div>
+        <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]"><div className="relative flex items-center"><Icon name="search" size={11} color={INK.faint} /><div className="ml-2 flex h-[26px] w-[190px] items-center border border-rule-2 px-2"><span className="n text-[11px] text-[#3A424D]">{t('rotation.searchSymbol')}</span></div></div><div className="h-[18px] w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{tr(sector)}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('rotation.filtersUnavailable')}</Badge></div>
         <div className="flex items-center gap-2 px-[14px] py-2"><Label>{t('rotation.quick')}</Label><span className="dash">—</span><div className="flex-1" /><Label>{t('rotation.sort')}</Label><span className="dash">—</span></div>
       </div>
       <div className="flex h-[27px] shrink-0 bg-panel-2">{COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}{STATE_COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}</div>
@@ -406,10 +415,16 @@ function RotationNonActiveState() {
 export default function RotationPage() {
   const navigate = useNavigate()
   const app = useAppData()
-  const { t, locale } = useI18n()
+  const { t, tr, locale } = useI18n()
   const [params, setParams] = useSearchParams()
-  const { data: event } = useActiveEvent()
+  const { data: activeEvent } = useActiveEvent()
+  const repo = useRepository()
+  const requestedEventId = params.get('event')
+  const archive = usePollingSnapshot(repo.listEventArchive ? () => repo.listEventArchive!(100) : undefined, 'rotation-events', 60_000, Boolean(requestedEventId))
+  const event = requestedEventId ? archive.data?.find((item) => item.id === requestedEventId) ?? null : activeEvent
   const { symbols: watchlist, toggle: toggleWatch } = useWatchlist()
+  const structure = usePollingSnapshot(repo.getMarketStructure ? () => repo.getMarketStructure!() : undefined, 'rotation-structure', 30_000, Boolean(event))
+  const structureBySymbol = useMemo(() => new Map((structure.data?.rows ?? []).map((row) => [row.symbol, row])), [structure.data])
 
   const sector = (params.get('sector') as Sector | 'All') ?? 'All'
   const quick = (params.get('quick') as QuickFilter | null) ?? undefined
@@ -570,11 +585,11 @@ export default function RotationPage() {
       watchCount={watchlist.length}
       navFooter={
         <div className="border-t border-rule px-3 py-[10px]">
-          <Label className="mb-2 block">{locale === 'zh-TW' ? '已儲存篩選' : 'Saved Screens'}</Label>
+          <Label className="mb-2 block">{t('rotation.savedScreens')}</Label>
           {[
-            { k: 'EMA200 reclaims', n: counts.EMA200_RECLAIM },
-            { k: 'Extreme crash', n: counts.EXTREME_CRASH },
-            { k: 'High alpha', n: counts.HIGH_ALPHA },
+            { k: t('rotation.ema200Reclaims'), n: counts.EMA200_RECLAIM },
+            { k: t('rotation.extremeCrash'), n: counts.EXTREME_CRASH },
+            { k: t('rotation.highAlpha'), n: counts.HIGH_ALPHA },
           ].map((s) => (
             <div key={s.k} className="flex items-center justify-between py-1">
               <span className="font-sans text-[10.5px] leading-none text-ink-2">{s.k}</span>
@@ -584,10 +599,10 @@ export default function RotationPage() {
         </div>
       }
       status={[
-        { key: t('shell.event'), value: app.state === 'NO_ACTIVE_EVENT' ? t('shell.none') : event?.id ?? DASH },
+        { key: t('shell.event'), value: event?.id ?? t('shell.none') },
         { key: t('common.interval'), value: event?.interval ?? '15m' },
-        { key: t('rotation.rows'), value: app.state === 'NO_ACTIVE_EVENT' ? DASH : `${data?.matched ?? 0} / ${data?.universeSize ?? 0}` },
-        { key: app.state === 'ACTIVE_EVENT' ? t('common.lastCalc') : t('common.lastPoll'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : app.lastPolledAt ? `${utcTime(app.lastPolledAt)} UTC` : DASH },
+        { key: t('rotation.rows'), value: event ? `${data?.matched ?? 0} / ${data?.universeSize ?? 0}` : DASH },
+        { key: event ? t('common.lastCalc') : t('common.lastPoll'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : app.lastPolledAt ? `${utcTime(app.lastPolledAt)} UTC` : DASH },
       ]}
       keys={[
         { key: 'J K', action: locale === 'zh-TW' ? '移動' : 'Move' },
@@ -596,7 +611,7 @@ export default function RotationPage() {
         { key: '/', action: t('common.search') },
       ]}
     >
-      {app.state !== 'ACTIVE_EVENT' ? <RotationNonActiveState /> : <>
+      {!event ? <RotationNonActiveState /> : <>
       {/* ── filter bar ───────────────────────────────────────────── */}
       <div className="shrink-0 border-b border-rule-2 bg-panel-2">
         <div className="flex items-center gap-[10px] border-b border-rule px-[14px] py-[9px]">
@@ -622,7 +637,7 @@ export default function RotationPage() {
                 active={sector === s}
                 onClick={() => patch({ sector: s === 'All' ? null : s })}
               >
-                {s}
+                {tr(s)}
               </Chip>
             ))}
           </div>
@@ -650,10 +665,10 @@ export default function RotationPage() {
           </div>
           <div className="flex-1" />
           <span className="n text-[10.5px] text-ink-2">
-            {data ? `${data.matched} of ${data.universeSize} symbols match` : DASH}
+            {data ? (locale === 'zh-TW' ? `${data.matched} / ${data.universeSize} 筆標的符合` : `${data.matched} of ${data.universeSize} symbols match`) : DASH}
           </span>
           <div className="h-4 w-px bg-rule-2" />
-          <span className="n text-[10.5px] text-ink-3">sorted by</span>
+          <span className="n text-[10.5px] text-ink-3">{locale === 'zh-TW' ? '排序依據' : 'sorted by'}</span>
           <span className="n text-[10.5px]" style={{ color: INK.amber }}>
             {sortLabel} {sortDir}
           </span>
@@ -661,21 +676,21 @@ export default function RotationPage() {
       </div>
 
       {error && !data ? (
-        <ErrorBanner title="Rotation query failed" detail={error.message} />
+        <ErrorBanner title={locale === 'zh-TW' ? '輪動查詢失敗' : 'Rotation query failed'} detail={error.message} />
       ) : null}
       {snapshot?.stale ? <StaleRibbon since={`${utcTime(snapshot.computedAt)} UTC`} /> : null}
 
       {/* ── split view ───────────────────────────────────────────── */}
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-rule-2 bg-panel">
+      <div className="relative flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-            <table className="rt w-full min-w-[1104px]">
+            <table className="rt rotation-table w-full">
               <thead>
                 <tr>
                   {COLUMNS.map((c) => (
                     <th
                       key={c.key}
-                      className={`${c.align === 'l' ? 'l' : ''} ${sortKey === c.key ? 'act' : ''}`}
+                      className={`${c.align === 'l' ? 'l' : ''} ${sortKey === c.key ? 'act' : ''} ${ROTATION_DROP.has(c.key) ? 'drop-1280' : ''}`}
                       style={{ width: c.width }}
                       onClick={() => onSort(c.key)}
                     >
@@ -695,13 +710,14 @@ export default function RotationPage() {
                       {rotationLabel(c.label, locale)}
                     </th>
                   ))}
+                  <th className="l fence" style={{ width: 130, cursor: 'default' }}>{locale === 'zh-TW' ? '市場結構' : 'Market Structure'}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading
                   ? Array.from({ length: 16 }, (_, i) => (
                       <tr key={i}>
-                        <td colSpan={COLUMNS.length + STATE_COLUMNS.length} className="!p-0">
+                        <td colSpan={COLUMNS.length + STATE_COLUMNS.length + 1} className="!p-0">
                           <SkeletonRow widths={[24, 58, 70, 44, 52, 44, 60]} alt={i % 2 === 1} />
                         </td>
                       </tr>
@@ -729,7 +745,7 @@ export default function RotationPage() {
                                 className="text-[8.5px] tracking-[0.05em]"
                                 style={{ color: INK.off }}
                               >
-                                {a.sector.toUpperCase()}
+                                {tr(a.sector)}
                               </span>
                             </div>
                           </td>
@@ -744,7 +760,7 @@ export default function RotationPage() {
                           >
                             {pct(a.recovery.recoveryPct)}
                           </td>
-                          <td style={{ color: INK.dim }}>
+                          <td className="drop-1280" style={{ color: INK.dim }}>
                             {percentile(a.recovery.recoveryPercentile)}
                           </td>
                           <td style={{ color: t80Color(a.recovery.t80Hours) }}>
@@ -756,13 +772,13 @@ export default function RotationPage() {
                           >
                             {signedPct(a.relative.deleveragingAlphaPct)}
                           </td>
-                          <td className={tone(a.relative.alphaZ)} style={{ opacity: 0.8 }}>
+                          <td className={`${tone(a.relative.alphaZ)} drop-1280`} style={{ opacity: 0.8 }}>
                             {sigma(a.relative.alphaZ).replace('σ', '')}
                           </td>
-                          <td className={tone(a.relative.vsSectorPct)}>
+                          <td className={`${tone(a.relative.vsSectorPct)} drop-1280`}>
                             {signedPct(a.relative.vsSectorPct)}
                           </td>
-                          <td className={volumeTone(a.flow.volumeZ)}>
+                          <td className={`${volumeTone(a.flow.volumeZ)} drop-1280`}>
                             {sigma(a.flow.volumeZ).replace('σ', '')}
                           </td>
                           <td>
@@ -792,11 +808,12 @@ export default function RotationPage() {
                           <td>
                             <Badge
                               variant={emaClass(a.trend.state)}
-                              title={emaDefinition(a.trend.state)}
+                              title={tr(emaDefinition(a.trend.state))}
                             >
-                              {emaShort(a.trend.state)}
+                              {tr(emaShort(a.trend.state))}
                             </Badge>
                           </td>
+                          <td className="l fence">{structureBySymbol.get(a.symbol) ? <Badge variant={STRUCTURE_BADGE[structureBySymbol.get(a.symbol)!.state]}>{enumLabel(structureBySymbol.get(a.symbol)!.state, locale)}</Badge> : <Badge variant="ms-incomplete">{enumLabel('INCOMPLETE', locale)}</Badge>}</td>
                         </tr>
                       )
                     })}
@@ -887,9 +904,9 @@ export default function RotationPage() {
             onOpen={() => navigate(`/symbol/${selectedAsset.symbol}?from=rotation`)}
           />
         ) : (
-          <Panel title="Symbol Inspector" className="w-[400px] shrink-0">
+          <Panel title="Symbol Inspector" className="absolute inset-y-0 right-0 z-10 w-[396px] border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]">
             <div className="flex flex-1 items-center justify-center">
-              <span className="n text-[10.5px] text-ink-3">Select a row to inspect</span>
+              <span className="n text-[10.5px] text-ink-3">{locale === 'zh-TW' ? '選擇一列以檢視' : 'Select a row to inspect'}</span>
             </div>
           </Panel>
         )}

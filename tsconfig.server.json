@@ -15,5 +15,5 @@
     "noFallthroughCasesInSwitch": true,
     "exactOptionalPropertyTypes": false
   },
-  "include": ["server", "scripts/verify-model.ts", "scripts/smoke-binance.ts", "scripts/diagnose-events.ts", "scripts/validate-factors.ts", "scripts/research.ts", "handoff/types.ts"]
+  "include": ["server", "scripts/verify-model.ts", "scripts/verify-market-state.ts", "scripts/verify-market-structure.ts", "scripts/verify-storage.ts", "scripts/verify-alerts.ts", "scripts/smoke-binance.ts", "scripts/smoke-market-structure.ts", "scripts/diagnose-events.ts", "scripts/validate-factors.ts", "scripts/research.ts", "handoff/types.ts"]
 }

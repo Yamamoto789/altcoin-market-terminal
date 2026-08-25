@@ -9,20 +9,23 @@
 
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { FeedStatus, RotationRepository } from '@contracts/types'
+import type { TerminalRepositoryMethods } from './terminal-types'
 
-const RepositoryContext = createContext<RotationRepository | null>(null)
+export type TerminalRepository = RotationRepository & Partial<TerminalRepositoryMethods>
+
+const RepositoryContext = createContext<TerminalRepository | null>(null)
 
 export function RepositoryProvider({
   repository,
   children,
 }: {
-  repository: RotationRepository
+  repository: TerminalRepository
   children: ReactNode
 }) {
   return <RepositoryContext value={repository}>{children}</RepositoryContext>
 }
 
-export function useRepository(): RotationRepository {
+export function useRepository(): TerminalRepository {
   const repo = use(RepositoryContext)
   if (!repo) {
     throw new Error('useRepository must be used inside <RepositoryProvider>')
