@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 const packageJson = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
 const verify = packageJson.scripts.verify
 const deterministic = [
-  'test:model', 'test:market-state', 'test:market-structure', 'test:market-structure-state',
+  'test:model', 'test:lifecycle', 'test:market-state', 'test:market-structure', 'test:market-structure-state',
   'test:storage', 'test:event-history', 'test:alerts', 'test:research-cache', 'test:research-v2',
   'test:venues', 'test:venue-feeds', 'test:relative-value', 'test:opportunities', 'test:api',
   'test:data-quality', 'test:network', 'test:retention', 'test:observability', 'test:deployment', 'test:security',

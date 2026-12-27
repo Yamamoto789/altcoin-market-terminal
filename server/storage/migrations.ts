@@ -241,6 +241,11 @@ export const migrations: readonly Migration[] = [
         ON data_coverage_intervals (venue, feed) WHERE ended_at IS NULL;
     `,
   },
+  {
+    version: 5,
+    name: 'candle_taker_quote',
+    sql: 'ALTER TABLE candles_15m ADD COLUMN taker_buy_quote REAL',
+  },
 ]
 
 const checksum = (migration: Migration) => createHash('sha256').update(`${migration.version}:${migration.name}:${migration.sql}`).digest('hex')

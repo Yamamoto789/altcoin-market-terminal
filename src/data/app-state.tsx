@@ -13,7 +13,9 @@ import type {
   MarketEvent,
   Snapshot,
 } from '@contracts/types'
-import { useRepository } from './repository'
+import { useDataSource, useFeedStatus, useNow, useRepository } from './repository'
+import { deriveEventVerdict, deriveFeedHealth, type EventVerdict, type FeedHealth } from './freshness'
+import { toError } from './errors'
 
 export const APP_POLL_INTERVAL_MS = 30_000
 
@@ -30,7 +32,10 @@ export interface AppStateInput {
 export function deriveAppDataState(input: AppStateInput): AppDataState {
   if (input.healthError || input.health?.lastError) return 'ERROR'
   if (input.healthPending || !input.health) return 'INITIALIZING'
-  if (!input.health.ready || input.health.building) return 'INITIALIZING'
+  // INITIALIZING means nothing has been computed yet. Later rebuilds, and data
+  // that has aged out (also reported as not ready), are freshness problems:
+  // they must not blank a screen that has a snapshot to show.
+  if (input.health.computedAt === null && (!input.health.ready || input.health.building)) return 'INITIALIZING'
   if (input.eventPending) return 'INITIALIZING'
   if (input.eventError) return 'ERROR'
   if (input.event !== null) return 'ACTIVE_EVENT'
@@ -137,6 +142,16 @@ export function useAppData(): AppDataContextValue {
   return value
 }
 
-function toError(value: unknown): Error {
-  return value instanceof Error ? value : new Error(String(value))
+/** One verdict on data freshness, shared by the header and the Overview monitor. */
+export function useFeedHealth(): FeedHealth {
+  const { health, eventSnapshot } = useAppData()
+  const source = useDataSource()
+  const feed = useFeedStatus()
+  const now = useNow(5_000)
+  return deriveFeedHealth({ source, feed, health, snapshotStale: eventSnapshot?.stale ?? false, now })
+}
+
+export function useEventVerdict(): EventVerdict {
+  const { state, health } = useAppData()
+  return deriveEventVerdict(state, health, useFeedHealth())
 }

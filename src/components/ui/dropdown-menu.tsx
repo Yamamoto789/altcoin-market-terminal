@@ -36,7 +36,7 @@ export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof
   return (
     <DropdownMenuPrimitive.Label
       className={cn(
-        'px-[10px] pt-[7px] pb-[5px] font-sans text-[8.5px] tracking-[0.12em] text-ink-3 uppercase',
+        'px-[10px] pt-[7px] pb-[5px] font-sans text-[10px] tracking-[0.01em] text-ink-3 uppercase',
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
       className={cn(
         'flex cursor-pointer items-center justify-between gap-3 px-[10px] py-[5px]',
         'font-mono text-[10.5px] text-ink-2 outline-none select-none',
-        'data-[highlighted]:bg-[#151B22] data-[highlighted]:text-ink-hi',
+        'data-[highlighted]:bg-[#151B22] data-[highlighted]:text-ink-hi data-[highlighted]:shadow-[inset_2px_0_0_var(--color-focus)]',
         className,
       )}
       {...props}
@@ -68,7 +68,7 @@ export function DropdownMenuCheckboxItem({
       className={cn(
         'flex cursor-pointer items-center gap-[9px] px-[10px] py-[5px]',
         'font-mono text-[10.5px] text-ink-2 outline-none select-none',
-        'data-[highlighted]:bg-[#151B22] data-[highlighted]:text-ink-hi',
+        'data-[highlighted]:bg-[#151B22] data-[highlighted]:text-ink-hi data-[highlighted]:shadow-[inset_2px_0_0_var(--color-focus)]',
         className,
       )}
       {...props}

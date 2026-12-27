@@ -13,14 +13,38 @@ Each same-unit perpetual pair contains:
 - per-leg taker fees with configuration source;
 - bounded order-book VWAP and slippage at each configured notional;
 - available depth/capacity without extrapolation;
-- net edge after both fees and both modeled slippage legs;
+- entry edge and estimated round-trip edge at the target notional;
 - funding rates, next timestamps, differential, and window mismatch;
 - quote/depth freshness, quality, and risk flags.
 
 The default depth tiers are `$1k,$5k,$10k,$25k,$50k,$100k`; the default decision
 notional is `$10k`. Set `OPPORTUNITY_NOTIONALS_USD` and
 `OPPORTUNITY_TARGET_NOTIONAL_USD` to override them. Depth older than 90 seconds is
-blocking by default (`OPPORTUNITY_MAX_DEPTH_AGE_MS`).
+blocking by default (`OPPORTUNITY_MAX_DEPTH_AGE_MS`). Quote and book timestamps
+must agree within 5 seconds (`OPPORTUNITY_MAX_DEPTH_SKEW_MS`). The buy leg determines
+the base quantity for both fills. Each fee applies to its own fill value.
+A slower REST book may leave a current quote classified as theoretical between
+refreshes.
+
+## Cross-exchange round trip
+
+`entryNetEdgePct` uses the filled sell and buy VWAPs and both entry fees.
+`netEdgePct` now subtracts the modeled exit spread, exit impact, both exit fees
+and the signed funding cost. All values are percentage points of the initial
+long notional. The scanner, alert thresholds and persisted rows use that
+round-trip estimate. Older stored rows without `roundTrip` used entry costs only.
+
+`OPPORTUNITY_HOLDING_MINUTES` defaults to 60 and accepts 0–10080. For the exit,
+both midpoints converge to their mean. The reverse sides of today's books supply
+relative spreads and impact for the same base quantity. Each venue's funding
+schedule is evaluated separately at the convergence price. A negative cost is
+a credit. Zero minutes skips funding. A missing schedule, an unknown required
+payment, multiple payments on either venue or inadequate exit depth leaves the
+net estimate unknown. A separate stress estimate uses the larger loss of
+immediately reversing either unhedged leg. It has no assigned probability.
+
+Convergence and depth are assumptions. The model does not predict latency,
+future liquidity, collateral needs, liquidation, or actual fills.
 
 ## Fees and classification
 

@@ -11,6 +11,7 @@ export interface DepthExecutionEstimate {
   topPrice: number | null
   slippagePct: number | null
   capacityNotional: number
+  capacityBase: number
   sufficientLiquidity: boolean
   levelsConsumed: number
 }
@@ -19,7 +20,9 @@ function baseQuantity(level: NormalizedDepthLevel, instrument: NormalizedInstrum
   if (!Number.isFinite(level.price) || level.price <= 0 || !Number.isFinite(level.quantity) || level.quantity < 0) return null
   if (level.quantityUnit === 'BASE') return level.quantity
   if (level.quantityUnit === 'QUOTE') return level.quantity / level.price
-  if (instrument.contractMultiplier === null || instrument.contractMultiplier <= 0 || instrument.contractMultiplierUnit === null) return null
+  if (level.quantityUnit !== 'CONTRACTS' || instrument.contractMultiplier === null
+    || !Number.isFinite(instrument.contractMultiplier) || instrument.contractMultiplier <= 0
+    || instrument.contractMultiplierUnit === null) return null
   return instrument.contractMultiplierUnit === 'BASE'
     ? level.quantity * instrument.contractMultiplier
     : level.quantity * instrument.contractMultiplier / level.price
@@ -30,22 +33,28 @@ export function estimateDepthExecution(
   depth: NormalizedDepth | null,
   side: DepthSide,
   requestedNotional: number,
+  requestedBaseQuantity?: number,
 ): DepthExecutionEstimate {
   if (!Number.isFinite(requestedNotional) || requestedNotional <= 0) throw new Error('requestedNotional must be positive')
-  const levels = depth ? (side === 'BUY' ? depth.asks : depth.bids) : []
+  // The hedge must sell the purchased quantity, even when the two prices differ.
+  const target = requestedBaseQuantity ?? requestedNotional
+  if (!Number.isFinite(target) || target < 0) throw new Error('Invalid base quantity')
+  const levels = depth && depth.instrumentId === instrument.id && depth.venue === instrument.venue ? (side === 'BUY' ? depth.asks : depth.bids) : []
   const normalized = levels.flatMap((level) => {
     const quantity = baseQuantity(level, instrument)
-    return quantity === null || quantity === 0 ? [] : [{ price: level.price, baseQuantity: quantity }]
+    return quantity === null || quantity <= 0 || !Number.isFinite(quantity * level.price) ? [] : [{ price: level.price, baseQuantity: quantity }]
   }).sort((a, b) => side === 'BUY' ? a.price - b.price : b.price - a.price)
+  const capacityBase = normalized.reduce((sum, level) => sum + level.baseQuantity, 0)
   const capacityNotional = normalized.reduce((sum, level) => sum + level.price * level.baseQuantity, 0)
-  let remaining = requestedNotional, executedNotional = 0, executedBase = 0, levelsConsumed = 0
+  let remaining = target, executedNotional = 0, executedBase = 0, levelsConsumed = 0
   for (const level of normalized) {
-    if (remaining <= 1e-9) break
+    if (remaining <= target * 1e-12) break
     const levelNotional = level.price * level.baseQuantity
-    const takenNotional = Math.min(remaining, levelNotional)
+    const taken = Math.min(remaining, requestedBaseQuantity === undefined ? levelNotional : level.baseQuantity)
+    const takenNotional = requestedBaseQuantity === undefined ? taken : taken * level.price
     executedNotional += takenNotional
     executedBase += takenNotional / level.price
-    remaining -= takenNotional
+    remaining -= taken
     levelsConsumed += 1
   }
   const vwap = executedBase > 0 ? executedNotional / executedBase : null
@@ -54,8 +63,8 @@ export function estimateDepthExecution(
     : Math.max(0, side === 'BUY' ? (vwap - topPrice) / topPrice * 100 : (topPrice - vwap) / topPrice * 100)
   return {
     side, requestedNotional, executedNotional, baseQuantity: executedBase, vwap, topPrice,
-    slippagePct, capacityNotional,
-    sufficientLiquidity: remaining <= Math.max(1e-9, requestedNotional * 1e-12),
+    slippagePct, capacityNotional, capacityBase,
+    sufficientLiquidity: target > 0 && remaining <= target * 1e-12 && Number.isFinite(vwap) && Number.isFinite(capacityNotional) && Number.isFinite(capacityBase),
     levelsConsumed,
   }
 }

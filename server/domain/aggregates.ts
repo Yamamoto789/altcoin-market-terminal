@@ -33,14 +33,15 @@ function eventCloseAt(assets: RecoveryAsset[], details: Map<string, SymbolDetail
   let held = 0
   for (const timestamp of common) {
     const values = assets.flatMap((asset) => {
-      if (timestamp < asset.crash.crashLowAt) return []
-      const candle = details.get(asset.symbol)?.series.candles.find((candidate) => candidate.t === timestamp)
+      if (timestamp < asset.crash.crashLowAt + config.structuralLowConfirmBars * config.intervalMs) return []
+      const series = details.get(asset.symbol)!.series.candles
+      const candle = series[(timestamp - series[0].t) / config.intervalMs]
       if (!candle) return []
       return [((candle.c - asset.crash.structuralLow) / (asset.crash.fomoHigh - asset.crash.structuralLow)) * 100]
     })
-    if (values.length && median(values) >= config.eventCloseRecoveryPct) held += 1
+    if (values.length && values.length * 100 >= assets.length * config.eventMinCoveragePct && median(values) >= config.eventCloseRecoveryPct) held += 1
     else held = 0
-    if (held >= config.eventCloseHoldBars) return timestamp
+    if (held >= config.eventCloseHoldBars) return timestamp + config.intervalMs - 1
   }
   return null
 }
@@ -49,13 +50,14 @@ export function buildEvent(
   eventStart: number, stressPeakAt: number, assets: RecoveryAsset[], details: Map<string, SymbolDetail>, config: RecoveryModelConfig,
   eventDetectedAt = eventStart,
 ): MarketEvent {
+  if (!assets.length) throw new Error('An event requires a confirmed recovery sample')
   const recoveries = assets.map((asset) => asset.recovery.recoveryPct)
   const drawdowns = assets.map((asset) => asset.crash.drawdownPct)
   const medianRecoveryPct = median(recoveries)
   const regime = regimeFor(medianRecoveryPct)
   const closedAt = eventCloseAt(assets, details, config)
   return {
-    id: assets[0]?.eventId ?? `EVT-${eventStart}`,
+    id: assets[0].eventId,
     status: closedAt === null ? 'ACTIVE' : 'CLOSED', regime, regimeSince: eventStart,
     startedAt: eventStart, eventOnsetAt: eventStart, eventDetectedAt, stressPeakAt, closedAt, interval: config.interval, universeSize: assets.length,
     medianDrawdownPct: median(drawdowns), medianRecoveryPct,
@@ -75,7 +77,7 @@ function distribution(values: number[], definitions: { key: string; lower: numbe
 }
 
 function breadthMetric(key: BreadthMetric['key'], label: string, count: number, universeSize: number, inverted = false): BreadthMetric {
-  return { key, label, count, universeSize, pct: universeSize ? count / universeSize * 100 : 0, delta1hPp: 0, inverted }
+  return { key, label, count, universeSize, pct: universeSize ? count / universeSize * 100 : 0, delta1hPp: null, inverted }
 }
 
 function buildSectors(assets: RecoveryAsset[]): SectorAggregate[] {
@@ -94,7 +96,7 @@ function buildSectors(assets: RecoveryAsset[]): SectorAggregate[] {
 
 export function buildOverview(event: MarketEvent, assets: RecoveryAsset[], details: Map<string, SymbolDetail>): OverviewSnapshot {
   const n = assets.length
-  const metrics: MarketEvent extends never ? never : BreadthMetric[] = [
+  const metrics: BreadthMetric[] = [
     breadthMetric('ABOVE_EMA200', 'Above EMA200', assets.filter((asset) => asset.trend.aboveEma200).length, n),
     breadthMetric('ABOVE_EMA20', 'Above EMA20', assets.filter((asset) => asset.trend.aboveEma20).length, n),
     breadthMetric('RECOVERY_GT_50', 'Recovery > 50%', assets.filter((asset) => asset.recovery.recoveryPct > 50).length, n),
@@ -108,8 +110,8 @@ export function buildOverview(event: MarketEvent, assets: RecoveryAsset[], detai
     const recoveries: number[] = []
     for (const asset of assets) {
       const detail = details.get(asset.symbol)!
-      const index = detail.series.candles.findIndex((candle) => candle.t === t)
-      if (index < 0 || t < asset.crash.crashLowAt) continue
+      const index = (t - detail.series.candles[0].t) / 900_000
+      if (!detail.series.candles[index] || t < asset.crash.crashLowAt) continue
       eligible += 1
       const close = detail.series.candles[index].c
       const e20 = detail.series.ema20[index]
@@ -161,11 +163,11 @@ export function filterRotation(assets: RecoveryAsset[], query: RotationQuery): R
     if (query.sector && query.sector !== 'All' && asset.sector !== query.sector) return false
     if (query.quickFilter && !QUICK_FILTERS[query.quickFilter](asset)) return false
     if (query.search && !asset.symbol.toLowerCase().includes(query.search.trim().toLowerCase())) return false
-    if (query.minLiquidityUsd !== undefined && asset.quoteVolume24h < query.minLiquidityUsd) return false
+    if (query.minLiquidityUsd !== undefined && (asset.quoteVolume24h ?? -Infinity) < query.minLiquidityUsd) return false
     if (query.crashSeverity?.length && !query.crashSeverity.includes(asset.crash.severity)) return false
     if (query.recoveryState?.length && !query.recoveryState.includes(asset.recovery.state)) return false
     if (query.emaState?.length && !query.emaState.includes(asset.trend.state)) return false
-    if (query.minVolumeZ !== undefined && asset.flow.volumeZ < query.minVolumeZ) return false
+    if (query.minVolumeZ !== undefined && (asset.flow.volumeZ ?? -Infinity) < query.minVolumeZ) return false
     return true
   })
   const sortKey = query.sortKey ?? 'rotationRank'
@@ -195,7 +197,7 @@ const quadrantFor = (x: number, y: number): Quadrant => x >= 50 ? (y >= 0 ? 'LEA
 export function buildMarketMap(assets: RecoveryAsset[]) {
   const points: MarketMapPoint[] = assets.map((asset) => ({
     symbol: asset.symbol, base: asset.base, sector: asset.sector,
-    x: asset.recovery.recoveryPercentile, y: asset.relative.deleveragingAlphaPct, size: asset.quoteVolume24h,
+    x: asset.recovery.recoveryPercentile, y: asset.relative.deleveragingAlphaPct, size: asset.quoteVolume24h ?? 0,
     emaState: asset.trend.state, recoveryPct: asset.recovery.recoveryPct,
     quadrant: quadrantFor(asset.recovery.recoveryPercentile, asset.relative.deleveragingAlphaPct),
   }))

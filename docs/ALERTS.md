@@ -18,11 +18,12 @@ Market stress/new event, EMA crossings, event-relative recovery thresholds, curr
 funding extremes, and aligned OI changes are evaluated after each atomic market
 snapshot. Watchlist entry/exit rules are evaluated inside the transactional
 watchlist write. Cross-exchange rules consume cached scanner rows and trigger only
-when net edge crosses from below to at/above the threshold. By default a theoretical
+when net edge crosses the threshold or an eligible quote first becomes actionable above it. By default a theoretical
 row cannot alert. Unavailable values remain `null`.
 
-Event IDs are deterministic for `(rule, evaluation timestamp, trigger key)`, so a
-rebuild of the same closed bar cannot append a duplicate alert.
+Market stress alerts use the rule and the stable event ID, including the pending
+period. Other triggers use the rule, evaluation time and trigger key. Funding and
+OI thresholds fire on entry. A persistent extreme does not trigger on every bar.
 
 ## API
 
@@ -35,3 +36,7 @@ rebuild of the same closed bar cannot append a duplicate alert.
 
 Deleting a rule does not erase its audit events. Their `ruleId` becomes `null` while
 the event type, payload, trigger time, and acknowledgement remain durable.
+
+During a scanner session, missing quotes, stale books and unknown net edges
+preserve the last measurable crossing state. Restoring depth alone does not
+repeat an alert. A measured loss of eligibility can rearm the next crossing.

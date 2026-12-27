@@ -56,6 +56,14 @@ export function ratio(v: number | null | undefined, dp = 2): string {
   return v < 0 ? MINUS + Math.abs(v).toFixed(dp) : v.toFixed(dp)
 }
 
+/**
+ * Taker imbalance arrives as (buy − sell) / total, i.e. −1..+1. It is shown on
+ * that same scale everywhere: appending % to it would understate it 100-fold.
+ */
+export function imbalance(v: number | null | undefined, dp = 3): string {
+  return signed(v, dp)
+}
+
 /** Percentile is 0..100 with one decimal — never suffixed with %. */
 export function percentile(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return DASH
@@ -117,6 +125,24 @@ export function utcDate(ts: number): string {
 export function utcStamp(ts: number): string {
   const d = new Date(ts)
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`
+}
+
+/** Year included: archived events are not necessarily from this one. */
+export function utcFull(ts: number | null | undefined): string {
+  if (ts === null || ts === undefined || !Number.isFinite(ts)) return DASH
+  const d = new Date(ts)
+  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`
+}
+
+/** For columns too narrow for a full stamp: the time today, the date before that. */
+export function compactStamp(ts: number | null | undefined, now: number): string {
+  if (ts === null || ts === undefined || !Number.isFinite(ts)) return DASH
+  return Math.abs(now - ts) < 86_400_000 ? utcTime(ts) : utcDate(ts)
+}
+
+/** When a snapshot was computed. Carries the date: a frozen one may be days old. */
+export function snapshotStamp(ts: number | null | undefined): string {
+  return ts === null || ts === undefined || !Number.isFinite(ts) ? DASH : `${utcStamp(ts)} UTC`
 }
 
 /** Elapsed time as `25h 32m`, or `6h 52m`. */

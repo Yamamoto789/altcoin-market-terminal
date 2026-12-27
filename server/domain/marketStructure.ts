@@ -2,6 +2,7 @@ import type {
   BinanceFundingInfoRow, BinanceFundingRateRow, BinanceLiquidationMessage,
   BinanceOpenInterestRow, BinancePremiumIndexRow, MarketCandle,
 } from '../binance/types.ts'
+import { validateCandles } from './validation.ts'
 import { robustZ } from './statistics.ts'
 
 export interface NormalizedOpenInterest {
@@ -65,7 +66,7 @@ export interface LiquidationAggregate {
 }
 
 const numberOrNull = (value: string | undefined): number | null => {
-  if (value === undefined || value === '') return null
+  if (typeof value !== 'string' || !value.trim()) return null
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : null
 }
@@ -76,9 +77,11 @@ export function normalizeOpenInterest(rows: BinanceOpenInterestRow[], ingestedAt
   const historicalChanges: number[] = []
   for (let index = 0; index < ordered.length; index += 1) {
     const row = ordered[index]
-    const openInterest = Number(row.sumOpenInterest)
-    if (!Number.isFinite(openInterest)) continue
-    const previous = result.at(-1)
+    const openInterest = numberOrNull(row.sumOpenInterest)
+    if (!row.symbol || !Number.isSafeInteger(row.timestamp) || openInterest === null || openInterest < 0) continue
+    const last = result.at(-1)
+    if (last?.exchangeTimestamp === row.timestamp) continue
+    const previous = last?.exchangeTimestamp === row.timestamp - intervalMs ? last : undefined
     const change = previous ? openInterest - previous.openInterest : null
     const changePct = previous && previous.openInterest !== 0 ? change! / previous.openInterest * 100 : null
     if (changePct !== null) historicalChanges.push(changePct)
@@ -95,8 +98,8 @@ export function normalizeOpenInterest(rows: BinanceOpenInterestRow[], ingestedAt
 
 export function normalizeFundingHistory(rows: BinanceFundingRateRow[], ingestedAt: number): NormalizedFunding[] {
   return [...rows].sort((a, b) => a.fundingTime - b.fundingTime).flatMap((row) => {
-    const fundingRate = Number(row.fundingRate)
-    if (!Number.isFinite(fundingRate)) return []
+    const fundingRate = numberOrNull(row.fundingRate)
+    if (!row.symbol || !Number.isSafeInteger(row.fundingTime) || fundingRate === null) return []
     return [{
       symbol: row.symbol, exchangeTimestamp: row.fundingTime, knownAt: row.fundingTime,
       ingestedAt, fundingRate, markPrice: numberOrNull(row.markPrice), rateType: row.rateType ?? null,
@@ -109,13 +112,16 @@ export function normalizeCurrentFunding(
 ): CurrentFundingState[] {
   const info = new Map(fundingInfo.map((row) => [row.symbol, row]))
   return rows.flatMap((row) => {
-    const values = [row.time, row.nextFundingTime, Number(row.lastFundingRate), Number(row.markPrice), Number(row.indexPrice)]
-    if (!values.every(Number.isFinite)) return []
+    const lastFundingRate = numberOrNull(row.lastFundingRate)
+    const markPrice = numberOrNull(row.markPrice)
+    const indexPrice = numberOrNull(row.indexPrice)
+    if (!row.symbol || !Number.isSafeInteger(row.time) || !Number.isSafeInteger(row.nextFundingTime)
+      || lastFundingRate === null || markPrice === null || markPrice <= 0 || indexPrice === null || indexPrice <= 0) return []
     const adjustment = info.get(row.symbol)
     return [{
       symbol: row.symbol, exchangeTimestamp: row.time, knownAt: ingestedAt, ingestedAt,
-      lastFundingRate: Number(row.lastFundingRate), nextFundingTime: row.nextFundingTime,
-      markPrice: Number(row.markPrice), indexPrice: Number(row.indexPrice),
+      lastFundingRate, nextFundingTime: row.nextFundingTime,
+      markPrice, indexPrice,
       fundingIntervalHours: adjustment?.fundingIntervalHours ?? null,
       adjustedCap: numberOrNull(adjustment?.adjustedFundingRateCap),
       adjustedFloor: numberOrNull(adjustment?.adjustedFundingRateFloor),
@@ -128,10 +134,12 @@ export function fundingKnownAt(rows: NormalizedFunding[], evaluationAt: number):
 }
 
 export function normalizeLiquidation(message: BinanceLiquidationMessage, ingestedAt: number): NormalizedLiquidation | null {
-  if (message.st !== undefined && message.st !== 1) return null
+  if (message?.e !== 'forceOrder' || !message.o?.s || !['BUY', 'SELL'].includes(message.o.S)
+    || !Number.isSafeInteger(message.E) || !Number.isSafeInteger(message.o.T)
+    || (message.st !== undefined && message.st !== 1)) return null
   const quantity = Number(message.o.z || message.o.l || message.o.q)
   const price = Number(message.o.ap || message.o.p)
-  if (!Number.isFinite(quantity) || !Number.isFinite(price) || quantity < 0 || price < 0) return null
+  if (!Number.isFinite(quantity) || !Number.isFinite(price) || quantity <= 0 || price <= 0 || !Number.isFinite(quantity * price)) return null
   return {
     symbol: message.o.s, exchangeTimestamp: message.o.T, knownAt: message.E,
     ingestedAt, side: message.o.S === 'SELL' ? 'LONG' : 'SHORT', quantity, price,
@@ -143,7 +151,9 @@ export function aggregateLiquidations(rows: NormalizedLiquidation[], windowMs: n
   const groups = new Map<number, NormalizedLiquidation[]>()
   for (const row of rows) {
     const start = Math.floor(row.exchangeTimestamp / windowMs) * windowMs
-    groups.set(start, [...(groups.get(start) ?? []), row])
+    const events = groups.get(start)
+    if (events) events.push(row)
+    else groups.set(start, [row])
   }
   return [...groups].sort(([a], [b]) => a - b).map(([windowStart, events]) => {
     const long = events.filter((event) => event.side === 'LONG').reduce((sum, event) => sum + event.notional, 0)
@@ -158,8 +168,20 @@ export function aggregateLiquidations(rows: NormalizedLiquidation[], windowMs: n
   })
 }
 
+export function validClosedSeries(candles: MarketCandle[], intervalMs: number): boolean {
+  return !validateCandles(candles, intervalMs)
+    && candles.every((bar) => bar.closeTime === bar.t + intervalMs - 1 && bar.l > 0 && bar.quoteVolume >= 0
+      && bar.takerBuyBase >= 0 && bar.takerBuyBase <= bar.v)
+}
+
+export function completeCandleWindow(candles: MarketCandle[], windowMs: number): boolean {
+  const intervalMs = 15 * 60_000
+  return candles.length * intervalMs === windowMs && validClosedSeries(candles, intervalMs)
+}
+
 export function takerFlowFromCandles(candles: MarketCandle[]) {
-  if (!candles.length) return { takerBuyBase: null, takerSellBase: null, takerBuyRatio: null, takerImbalance: null }
+  if (!candles.length || candles.some((bar) => !Number.isFinite(bar.v) || !Number.isFinite(bar.takerBuyBase)
+    || bar.takerBuyBase < 0 || bar.takerBuyBase > bar.v)) return { takerBuyBase: null, takerSellBase: null, takerBuyRatio: null, takerImbalance: null }
   const total = candles.reduce((sum, candle) => sum + candle.v, 0)
   const buy = candles.reduce((sum, candle) => sum + candle.takerBuyBase, 0)
   const sell = Math.max(0, total - buy)

@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { BinanceSymbol, BinanceTicker } from '../binance/types.ts'
 import type { BinanceClient } from '../binance/client.ts'
@@ -50,12 +50,44 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   return `${keys.join(',')}\n${rows.map((row) => keys.map((key) => quote(row[key])).join(',')).join('\n')}\n`
 }
 
+async function ensureOutputDirectory(parts: string[]): Promise<string> {
+  let directory = process.cwd()
+  for (const part of ['research', 'output', ...parts]) {
+    directory = path.join(directory, part)
+    await mkdir(directory, { recursive: true })
+    if (!(await lstat(directory)).isDirectory()) throw new Error('Research output directories must not be symlinks')
+  }
+  return directory
+}
+
 export async function writeResearchOutput(name: string, content: string): Promise<string> {
   const directory = path.resolve('research/output')
-  const target = path.join(directory, name)
-  await mkdir(path.dirname(target), { recursive: true })
-  await writeFile(target, content)
+  const target = path.resolve(directory, name)
+  const relative = path.relative(directory, target).split(path.sep)
+  if (relative[0] === '..' || path.isAbsolute(name) || relative[0].toLowerCase() === 'oos') {
+    throw new Error('Cannot write outside research/output or into the immutable OOS archive')
+  }
+  await ensureOutputDirectory(relative.slice(0, -1))
+  const replay = relative[0].toLowerCase() === 'replays'
+  if (!replay) {
+    const existing = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return null
+    })
+    if (existing && (!existing.isFile() || existing.nlink !== 1)) throw new Error('Cannot replace a linked research output')
+  }
+  await writeFile(target, content, { flag: replay ? 'wx' : 'w' })
   return target
+}
+
+/** Reserve a fresh diagnostic output directory before fetching any history. */
+export async function reserveReplayOutput(runId: string | undefined): Promise<string> {
+  if (!runId || runId === 'true' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(runId)) {
+    throw new Error('Frozen OOS output is immutable. Supply a new --run-id using letters, digits, hyphens or underscores for a diagnostic replay.')
+  }
+  const base = await ensureOutputDirectory(['replays'])
+  await mkdir(path.join(base, runId))
+  return `replays/${runId}/`
 }
 
 export function instrumentsBySymbol(instruments: BinanceSymbol[]): Map<string, BinanceSymbol> {

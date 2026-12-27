@@ -15,6 +15,7 @@ const number = (value: unknown): number | null => {
   const parsed = Number(value)
   return value !== '' && value !== null && value !== undefined && Number.isFinite(parsed) ? parsed : null
 }
+const symbol = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 const text = (value: unknown) => typeof value === 'string' ? value.toUpperCase() : ''
 
 export class HyperliquidVenueAdapter implements VenueAdapter {
@@ -34,12 +35,12 @@ export class HyperliquidVenueAdapter implements VenueAdapter {
     const perpMeta = perps.data[0] && typeof perps.data[0] === 'object' ? perps.data[0] as Row : {}
     const universe = Array.isArray(perpMeta.universe) ? perpMeta.universe as Row[] : []
     const perpInstruments = universe.flatMap((row) => {
-      const venueSymbol = text(row.name)
+      const venueSymbol = symbol(row.name)
       if (!venueSymbol) return []
       return [{
         id: instrumentId('HYPERLIQUID', venueSymbol, 'PERPETUAL'),
-        canonicalId: canonicalId(venueSymbol, 'USDC', 'USDC', 'PERPETUAL', null),
-        venue: 'HYPERLIQUID' as const, venueSymbol, base: venueSymbol, quote: 'USDC', settle: 'USDC',
+        canonicalId: canonicalId(text(venueSymbol), 'USDC', 'USDC', 'PERPETUAL', null),
+        venue: 'HYPERLIQUID' as const, venueSymbol, base: text(venueSymbol), quote: 'USDC', settle: 'USDC',
         marketType: 'PERPETUAL' as const, contractType: 'LINEAR' as const,
         contractMultiplier: 1, contractMultiplierUnit: 'BASE' as const,
         tickSize: null, quantityStep: number(row.szDecimals) === null ? null : 10 ** -number(row.szDecimals)!,
@@ -56,7 +57,7 @@ export class HyperliquidVenueAdapter implements VenueAdapter {
     const spotInstruments = spotUniverse.flatMap((row) => {
       const indexes = Array.isArray(row.tokens) ? row.tokens.map(number) : []
       const baseToken = tokenByIndex.get(indexes[0] ?? null), quoteToken = tokenByIndex.get(indexes[1] ?? null)
-      const base = text(baseToken?.name), quote = text(quoteToken?.name), venueSymbol = text(row.name)
+      const base = text(baseToken?.name), quote = text(quoteToken?.name), venueSymbol = symbol(row.name)
       if (!base || !quote || !venueSymbol) return []
       return [{
         id: instrumentId('HYPERLIQUID', venueSymbol, 'SPOT'), canonicalId: canonicalId(base, quote, quote, 'SPOT', null),
@@ -79,7 +80,7 @@ export class HyperliquidVenueAdapter implements VenueAdapter {
     const meta = response.data[0] && typeof response.data[0] === 'object' ? response.data[0] as Row : {}
     const contexts = Array.isArray(response.data[1]) ? response.data[1] as Row[] : []
     const universe = Array.isArray(meta.universe) ? meta.universe as Row[] : []
-    const index = universe.findIndex((row) => text(row.name) === instrument.venueSymbol)
+    const index = universe.findIndex((row) => symbol(row.name) === instrument.venueSymbol)
     if (index < 0 || !contexts[index]) throw new Error(`Hyperliquid context missing for ${instrument.venueSymbol}`)
     return { row: contexts[index], receivedAt: response.receivedAt }
   }

@@ -23,7 +23,7 @@ const OperationsPage = lazy(() => import('@/pages/OperationsPage'))
 function RouteFallback() {
   const { t } = useI18n()
   return (
-    <div className="flex h-full items-center justify-center bg-bg">
+    <div role="status" className="flex h-full items-center justify-center bg-bg">
       <span className="n text-[10.5px] text-ink-3">{t('shell.loadingModule')}</span>
     </div>
   )

@@ -28,7 +28,7 @@ export function PanelHeader({
   const { tr } = useI18n()
   return (
     <div className={cn('ph', className)}>
-      <span className="pt">{tr(title)}</span>
+      <h2 className="pt">{tr(title)}</h2>
       {right ?? (note ? <span className="n text-[9.5px] text-ink-3">{translated(note, tr)}</span> : null)}
     </div>
   )
@@ -72,7 +72,7 @@ export function SectionBand({
   return (
     <div className="sec">
       <span className="sec-bar" style={{ background: rail }} />
-      <span className="sec-k">{tr(title)}</span>
+      <h2 className="sec-k">{tr(title)}</h2>
       {note ? <span className="n ml-auto text-[9.5px] text-ink-3">{translated(note, tr)}</span> : null}
     </div>
   )
@@ -91,12 +91,19 @@ export function SectionRegion({
 }
 
 /** Micro label — the uppercase 8.5px key used above every value. */
-export function Label({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+export function Label({ children, className, style, htmlFor }: {
+  children: ReactNode
+  className?: string
+  style?: CSSProperties
+  /** Names a form field; clicking the text then focuses it. */
+  htmlFor?: string
+}) {
   const { tr } = useI18n()
+  const Tag = htmlFor ? 'label' : 'span'
   return (
-    <span className={cn('lbl', className)} style={style}>
+    <Tag className={cn('lbl', className)} style={style} htmlFor={htmlFor}>
       {translated(children, tr)}
-    </span>
+    </Tag>
   )
 }
 
@@ -189,13 +196,13 @@ export function MetricGroup({
           <span className="block h-[10px] w-[2px]" style={{ background: accent }} />
           <Label style={{ color: accent }}>{tr(title)}</Label>
         </div>
-        {note ? <span className="n text-[9px] text-ink-3">{tr(note)}</span> : null}
+        {note ? <span className="n text-[9.5px] text-ink-3">{tr(note)}</span> : null}
       </div>
       {rows.map((r) => (
         <div className="mr" key={r.key} title={r.hint ? tr(r.hint) : undefined}>
           <span className="mk">{tr(r.key)}</span>
           <div className="flex items-baseline gap-2">
-            {r.sub ? <span className="n text-[9px] text-ink-3">{translated(r.sub, tr)}</span> : null}
+            {r.sub ? <span className="n text-[9.5px] text-ink-3">{translated(r.sub, tr)}</span> : null}
             <span className="mv" style={r.color ? { color: r.color } : undefined}>
               {translated(r.value, tr)}
             </span>
@@ -229,6 +236,7 @@ export function Chip({
     <button
       type="button"
       className={cn('f', active && (quiet ? 'qon' : 'on'))}
+      aria-pressed={active}
       onClick={onClick}
       title={title ? tr(title) : undefined}
     >
@@ -239,29 +247,6 @@ export function Chip({
         </span>
       ) : null}
     </button>
-  )
-}
-
-/** Read-only control face. Interactive variants use the shadcn dropdown. */
-export function SelectFace({
-  label,
-  value,
-  dashed,
-  icon,
-}: {
-  label: string
-  value?: ReactNode
-  dashed?: boolean
-  icon?: ReactNode
-}) {
-  const { tr } = useI18n()
-  return (
-    <div className="sel-ctl" style={dashed ? { borderStyle: 'dashed' } : undefined}>
-      {icon}
-      <Label>{tr(label)}</Label>
-      {value !== undefined ? <span className="n text-[10.5px] text-ink">{translated(value, tr)}</span> : null}
-      {!dashed ? <Icon name="chevronDown" size={8} color={INK.dim} width={1.4} /> : null}
-    </div>
   )
 }
 
@@ -291,7 +276,8 @@ export function MiniBar({
 }) {
   const w = Math.max(0, Math.min(1, value / max)) * width
   return (
-    <svg width={width} height={height} className="block shrink-0">
+    // The figure is always printed next to the bar.
+    <svg width={width} height={height} className="block shrink-0" aria-hidden="true">
       <rect x={0} y={0} width={width} height={height} fill={track} />
       <rect x={0} y={0} width={w} height={height} fill={color} />
       {midpoint ? <rect x={width / 2} y={0} width={1} height={height} fill="#2B333E" /> : null}
@@ -303,7 +289,7 @@ export function MiniBar({
 
 export function SkeletonRow({ widths, alt }: { widths: number[]; alt?: boolean }) {
   return (
-    <div className="flex h-[26px] items-center gap-2 border-b border-[#0F1318] px-2">
+    <div className="flex h-[26px] items-center gap-2 border-b border-[#0F1318] px-2" aria-hidden="true">
       {widths.map((w, i) => (
         <div
           key={i}
@@ -354,7 +340,7 @@ export function ErrorBanner({
 }) {
   const { tr } = useI18n()
   return (
-    <div className="flex items-center gap-[11px] border-b border-[#4C2724] bg-[#190C0B] px-3 py-[10px]">
+    <div role="alert" className="flex shrink-0 items-center gap-[11px] border-b border-[#4C2724] bg-[#190C0B] px-3 py-[10px]">
       <svg width="15" height="15" viewBox="0 0 15 15" className="shrink-0" aria-hidden="true">
         <circle cx="7.5" cy="7.5" r="6.6" stroke="#D2665F" fill="none" />
         <path d="M7.5 4 V8.4" stroke="#D2665F" strokeLinecap="round" />
@@ -372,12 +358,12 @@ export function ErrorBanner({
 export function StaleRibbon({ since }: { since: string }) {
   const { locale } = useI18n()
   return (
-    <div className="flex items-center gap-2 border-b border-rule bg-[#12100C] px-3 py-[6px]">
+    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-rule bg-[#12100C] px-3 py-[6px]">
       <Badge variant="b-warn">{locale === 'zh-TW' ? '資料過時' : 'STALE'}</Badge>
       <span className="n text-[10px] text-ink-2">
         {locale === 'zh-TW'
-          ? `顯示最後一份完整快照；恢復指標停留於 ${since}。`
-          : `Showing the last complete snapshot. Recovery metrics are frozen at ${since}.`}
+          ? `後端標記此快照已過時；以下數值計算於 ${since}。`
+          : `The backend marks this snapshot stale. Figures below were computed ${since}.`}
       </span>
     </div>
   )

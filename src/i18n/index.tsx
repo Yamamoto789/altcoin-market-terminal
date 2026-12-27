@@ -67,4 +67,4 @@ export function useI18n(): I18nValue {
   return value
 }
 
-export { en, zhTW }
+export { en, zhTW, type TranslationKey }

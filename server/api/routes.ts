@@ -3,7 +3,7 @@ import type {
   MarketEvent, OverviewSnapshot, RecoveryAsset, RotationQuery, Sector,
   SymbolDetail, UniverseCoverage,
 } from '../../handoff/types.ts'
-import { buildMarketMap, filterRotation } from '../domain/aggregates.ts'
+import { buildMarketMap, filterRotation, QUICK_FILTERS } from '../domain/aggregates.ts'
 import { ModelNotReadyError, type SnapshotService } from '../services/snapshotService.ts'
 import type { StorageRepositories } from '../storage/types.ts'
 import { randomUUID } from 'node:crypto'
@@ -24,7 +24,8 @@ const ALERT_RULE_TYPES = new Set<AlertRuleType>([
 ])
 
 function wrap<T, Coverage = UniverseCoverage>(data: T, computedAt: number, coverage?: Coverage): ApiSnapshot<T, Coverage> {
-  return { data, computedAt, stale: Date.now() - computedAt > staleAfterMs, ...(coverage ? { coverage } : {}) }
+  const age = Date.now() - computedAt
+  return { data, computedAt, stale: !(age >= 0 && age <= staleAfterMs), ...(coverage ? { coverage } : {}) }
 }
 
 const venueId = (value: string): VenueId | null => {
@@ -34,13 +35,41 @@ const venueId = (value: string): VenueId | null => {
 
 const boundedInteger = (value: string | undefined, fallback: number, maximum: number): number | null => {
   if (value === undefined) return fallback
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return null
   const parsed = Number(value)
   return Number.isSafeInteger(parsed) && parsed >= 0 ? Math.min(maximum, parsed) : null
 }
 
+const validSymbol = (symbol: unknown): symbol is string =>
+  typeof symbol === 'string' && /^[\p{L}\p{N}_.-]{1,64}$/u.test(symbol.trim())
+
+type RuleInput = Partial<Pick<AlertRule, 'type' | 'enabled' | 'symbol' | 'venue' | 'parameters'>>
+
+function validRule(input: RuleInput) {
+  if (!input.type || !ALERT_RULE_TYPES.has(input.type)) return false
+  if (input.enabled !== undefined && typeof input.enabled !== 'boolean') return false
+  if (input.symbol != null && !validSymbol(input.symbol)) return false
+  if (input.venue != null && !VENUE_IDS.includes(input.venue)) return false
+  const params = input.parameters === undefined ? {} : input.parameters
+  if (!params || typeof params !== 'object' || Array.isArray(params)) return false
+  switch (input.type) {
+    case 'SYMBOL_RECOVERY_THRESHOLD': return Number.isFinite(params.recoveryPctGte)
+    case 'FUNDING_EXTREME': return Number.isFinite(params.absoluteRateGte) && Number(params.absoluteRateGte) >= 0
+    case 'OI_REGIME_CHANGE': return Number.isFinite(params.absoluteChangePctGte) && Number(params.absoluteChangePctGte) >= 0
+    case 'CROSS_EXCHANGE_OPPORTUNITY': return Number.isFinite(params.netEdgePctGte) &&
+      (params.actionableOnly === undefined || typeof params.actionableOnly === 'boolean')
+    case 'SYMBOL_CROSSES_EMA200': return params.direction === undefined || params.direction === 'ABOVE' || params.direction === 'BELOW'
+    case 'WATCHLIST_CONDITION': return params.condition === undefined || params.condition === 'ENTER' || params.condition === 'LEAVE'
+    default: return true
+  }
+}
+
+const invalidRule = (reply: FastifyReply) =>
+  reply.code(400).send({ error: { code: 'INVALID_ALERT_RULE', message: 'Invalid alert fields or threshold.' } })
+
 function sendError(reply: FastifyReply, error: unknown) {
   if (error instanceof ModelNotReadyError) return reply.code(503).send({ error: { code: error.code, message: error.message } })
-  const message = error instanceof Error ? error.message : String(error)
+  const message = 'The request could not be completed.'
   return reply.code(500).send({ error: { code: 'INTERNAL_ERROR', message } })
 }
 
@@ -212,8 +241,9 @@ export async function registerRoutes(
       const snapshot = service.getMarketSnapshot()
       const search = request.query.search?.trim().toUpperCase() ?? ''
       const matched = search ? snapshot.symbols.filter((symbol) => symbol.symbol.includes(search) || symbol.base.includes(search)) : snapshot.symbols
-      const offset = Math.max(0, Number(request.query.offset ?? 0))
-      const limit = Math.max(0, Math.min(1_000, Number(request.query.limit ?? matched.length)))
+      const offset = boundedInteger(request.query.offset, 0, Number.MAX_SAFE_INTEGER)
+      const limit = boundedInteger(request.query.limit, matched.length, 1_000)
+      if (offset === null || limit === null) return reply.code(400).send({ error: { code: 'INVALID_PAGINATION', message: 'Invalid offset or limit.' } })
       return wrap({ rows: matched.slice(offset, offset + limit), matched: matched.length, universeSize: snapshot.status.universeSize }, snapshot.computedAt, snapshot.coverage)
     } catch (error) { return sendError(reply, error) }
   })
@@ -285,16 +315,18 @@ export async function registerRoutes(
     if (!service.isInitialized()) return reply.code(503).send({ error: { code: 'MODEL_NOT_READY', message: 'The model is starting.' } })
     const active = service.getActiveEvent()
     const status = service.status()
-    return wrap(active, status.computedAt ?? Date.now())
+    return { ...wrap(active, status.computedAt ?? Date.now()), pendingEventId: status.pendingEventId ?? null }
   })
   app.get<{ Querystring: { limit?: string } }>('/api/events', async (request, reply) => {
     try {
-      const limit = Math.max(0, Number(request.query.limit ?? 20))
+      const limit = boundedInteger(request.query.limit, 20, 1_000)
+      if (limit === null) return reply.code(400).send({ error: { code: 'INVALID_PAGINATION', message: 'Invalid limit.' } })
       const current = currentSnapshot()
-      const stored = storage?.events.list(limit).map((event) => event.payload as MarketEvent) ?? []
-      const events = [...new Map([...(current ? [current.event] : []), ...stored].map((event) => [event.id, event])).values()]
+      const history = storage?.events.list(limit) ?? []
+      const stored = history.map(event => event.payload as MarketEvent)
+      const events = [...new Map([...stored, ...(current ? [current.event] : [])].map((event) => [event.id, event])).values()]
         .sort((a, b) => b.eventDetectedAt - a.eventDetectedAt).slice(0, limit)
-      const computedAt = Math.max(current?.computedAt ?? 0, ...storage?.events.list(limit).map((event) => event.updatedAt) ?? [], service.status().computedAt ?? Date.now())
+      const computedAt = Math.max(current?.computedAt ?? 0, ...history.map(event => event.updatedAt), service.status().computedAt ?? Date.now())
       return wrap(events, computedAt || Date.now())
     } catch (error) { return sendError(reply, error) }
   })
@@ -318,7 +350,16 @@ export async function registerRoutes(
     try {
       const stored = eventAssets(request.params.id)
       if (!stored) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event or rotation snapshot.' } })
-      return wrap(filterRotation(stored.assets, { ...(request.body ?? {}), eventId: request.params.id }), stored.computedAt, stored.coverage)
+      const query = request.body ?? {}
+      if (typeof query !== 'object' || Array.isArray(query) ||
+          (query.quickFilter !== undefined && (typeof query.quickFilter !== 'string' || !Object.hasOwn(QUICK_FILTERS, query.quickFilter))) ||
+          (query.search !== undefined && typeof query.search !== 'string') ||
+          [query.limit, query.offset].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
+          [query.minLiquidityUsd, query.minVolumeZ].some(n => n !== undefined && !Number.isFinite(n)) ||
+          [query.crashSeverity, query.recoveryState, query.emaState].some(a => a !== undefined && (!Array.isArray(a) || !a.every(v => typeof v === 'string')))) {
+        return reply.code(400).send({ error: { code: 'INVALID_ROTATION_QUERY', message: 'Invalid rotation filters or pagination.' } })
+      }
+      return wrap(filterRotation(stored.assets, { ...query, eventId: request.params.id }), stored.computedAt, stored.coverage)
     } catch (error) { return sendError(reply, error) }
   })
   app.get<{ Params: { id: string } }>('/api/events/:id/rotation', async (request, reply) => {
@@ -331,33 +372,49 @@ export async function registerRoutes(
   app.get<{ Params: { id: string; symbol: string } }>('/api/events/:id/symbols/:symbol', async (request, reply) => {
     try {
       const snapshot = currentSnapshot()
-      const currentDetail = snapshot?.event.id === request.params.id ? snapshot.details.get(request.params.symbol.toUpperCase()) : null
-      const stored = currentDetail ? null : storage?.eventSymbols.get(request.params.id, request.params.symbol)
-      const detail = currentDetail ?? stored?.payload as SymbolDetail | undefined
-      if (!detail) return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'Symbol is not in the computed event universe.' } })
-      return wrap(detail, snapshot?.event.id === request.params.id ? snapshot.computedAt : stored!.computedAt,
-        (snapshot?.event.id === request.params.id ? snapshot.coverage : stored!.coverage) as UniverseCoverage)
+      const symbol = request.params.symbol.toUpperCase()
+      if (snapshot?.event.id === request.params.id) {
+        const detail = snapshot.details.get(symbol)
+        if (detail) return wrap(detail, snapshot.computedAt, snapshot.coverage)
+      } else {
+        const stored = storage?.eventSymbols.get(request.params.id, symbol)
+        if (stored) return wrap(stored.payload as SymbolDetail, stored.computedAt, stored.coverage as UniverseCoverage)
+      }
+      return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'Symbol is not in the computed event universe.' } })
     } catch (error) { return sendError(reply, error) }
   })
-  app.get<{ Params: { id: string }; Querystring: { sector?: Sector | 'All' } }>('/api/events/:id/map', async (request, reply) => {
+  app.get<{ Params: { id: string } }>('/api/events/:id/structure', async (request, reply) => {
+    const { id } = request.params
+    if (!storage) return reply.code(503).send({ error: { code: 'STORAGE_UNAVAILABLE', message: 'Event archive unavailable.' } })
+    const event = storage.events.get(id)
+    if (!event) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event.' } })
+    const archived = storage.eventSnapshots.latest(id, 'STRUCTURE')
+    // Older versions have no aligned structure. Never substitute the live feed.
+    // Superseded events can close later than their last published rotation.
+    const rotationAt = storage.eventSnapshots.latestRotationAt(id)
+    if (!archived || archived.computedAt !== rotationAt) return wrap(null, rotationAt ?? event.updatedAt)
+    return wrap(archived.payload, archived.computedAt, archived.coverage)
+  })
+  app.get<{ Params: { id: string }; Querystring: { sector?: Sector | 'All'; minLiquidityUsd?: string } }>('/api/events/:id/map', async (request, reply) => {
     try {
       const stored = eventAssets(request.params.id)
       if (!stored) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event or map snapshot.' } })
       const sector = request.query.sector
-      const assets = !sector || sector === 'All' ? stored.assets : stored.assets.filter((asset) => asset.sector === sector)
+      const floor = boundedInteger(request.query.minLiquidityUsd, 0, Number.MAX_SAFE_INTEGER)
+      if (floor === null) return reply.code(400).send({ error: { code: 'INVALID_LIQUIDITY', message: 'Expected a non-negative USD amount.' } })
+      const assets = stored.assets.filter(asset => (!sector || sector === 'All' || asset.sector === sector)
+        && (!floor || (asset.quoteVolume24h !== null && asset.quoteVolume24h >= floor)))
       return wrap(buildMarketMap(assets), stored.computedAt, stored.coverage)
     } catch (error) { return sendError(reply, error) }
   })
   app.get('/api/watchlist', async () => wrap(storage?.watchlists.get() ?? watchlist, Date.now()))
-  app.put<{ Body: { symbols?: string[] } | string[] }>('/api/watchlist', async (request, reply) => {
-    const symbols = Array.isArray(request.body) ? request.body : request.body?.symbols
-    if (!Array.isArray(symbols)) return reply.code(400).send({ error: { code: 'INVALID_BODY', message: 'Expected a symbol array.' } })
+  const saveWatchlist = (symbols: string[]) => {
     const previous = storage?.watchlists.get() ?? watchlist
-    watchlist = storage?.watchlists.set(symbols.map(String)) ?? [...new Set(symbols.map((symbol) => String(symbol).toUpperCase()))]
+    watchlist = storage?.watchlists.set(symbols) ?? [...new Set(symbols.map((symbol) => String(symbol).toUpperCase()))]
     if (storage) {
       const all = [...new Set([...previous, ...watchlist])]
       const now = Date.now()
-      const events = evaluateAlertRules(storage.alerts.listRules(true), {
+      const events = evaluateAlertRules(storage.alerts.listRules(true).filter(rule => rule.type === 'WATCHLIST_CONDITION'), {
         evaluatedAt: now, activeEventId: service.getActiveEvent()?.id ?? null, previousActiveEventId: service.getActiveEvent()?.id ?? null,
         marketStressActive: false, previousMarketStressActive: false, opportunities: [],
         symbols: all.map((symbol) => ({ symbol, aboveEma200: null, recoveryPct: null, inWatchlist: watchlist.includes(symbol), fundingRate: null, oiChangePct: null })),
@@ -365,7 +422,29 @@ export async function registerRoutes(
       })
       for (const event of events) storage.alerts.recordEvent(event)
     }
+    return watchlist
+  }
+  const updateWatchlist = (symbols: string[]) =>
+    storage ? storage.transaction(() => saveWatchlist(symbols)) : saveWatchlist(symbols)
+  app.put<{ Body: { symbols?: string[] } | string[] }>('/api/watchlist', async (request, reply) => {
+    const symbols = Array.isArray(request.body) ? request.body : request.body?.symbols
+    if (!Array.isArray(symbols) || !symbols.every(validSymbol)) return reply.code(400).send({ error: { code: 'INVALID_BODY', message: 'Expected a symbol array.' } })
+    updateWatchlist(symbols.map(s => s.trim().toUpperCase()))
     return reply.code(204).send()
+  })
+  app.route<{ Params: { symbol: string } }>({
+    method: ['PUT', 'DELETE'], url: '/api/watchlist/:symbol',
+    handler: async (request, reply) => {
+      if (!validSymbol(request.params.symbol)) return reply.code(400).send({ error: { code: 'INVALID_SYMBOL', message: 'Invalid symbol.' } })
+      const symbol = request.params.symbol.trim().toUpperCase()
+      const apply = () => {
+        const current = new Set(storage?.watchlists.get() ?? watchlist)
+        if (request.method === 'PUT') current.add(symbol)
+        else current.delete(symbol)
+        return saveWatchlist([...current])
+      }
+      return wrap(storage ? storage.transaction(apply) : apply(), Date.now())
+    },
   })
   app.get('/api/alerts/rules', async (_request, reply) => {
     const repositories = requireStorage(reply)
@@ -377,10 +456,11 @@ export async function registerRoutes(
     const repositories = requireStorage(reply)
     if (!repositories) return
     if (!request.body?.type || !ALERT_RULE_TYPES.has(request.body.type)) return reply.code(400).send({ error: { code: 'INVALID_ALERT_TYPE', message: 'Unknown alert rule type.' } })
+    if (!validRule(request.body)) return invalidRule(reply)
     const now = Date.now()
     const rule: AlertRule = {
       id: `RULE-${randomUUID()}`, type: request.body.type, enabled: request.body.enabled ?? true,
-      symbol: request.body.symbol?.toUpperCase() ?? null, venue: request.body.venue ?? null,
+      symbol: request.body.symbol?.trim().toUpperCase() ?? null, venue: request.body.venue ?? null,
       parameters: request.body.parameters ?? {}, createdAt: now, updatedAt: now,
     }
     return reply.code(201).send(wrap(repositories.alerts.createRule(rule), now))
@@ -388,8 +468,11 @@ export async function registerRoutes(
   app.put<{ Params: { id: string }; Body: Partial<Pick<AlertRule, 'type' | 'enabled' | 'symbol' | 'venue' | 'parameters'>> }>('/api/alerts/rules/:id', async (request, reply) => {
     const repositories = requireStorage(reply)
     if (!repositories) return
-    if (request.body.type && !ALERT_RULE_TYPES.has(request.body.type)) return reply.code(400).send({ error: { code: 'INVALID_ALERT_TYPE', message: 'Unknown alert rule type.' } })
-    const patch = { ...request.body, ...(request.body.symbol !== undefined ? { symbol: request.body.symbol?.toUpperCase() ?? null } : {}) }
+    const existing = repositories.alerts.getRule(request.params.id)
+    if (!existing) return reply.code(404).send({ error: { code: 'ALERT_RULE_NOT_FOUND', message: 'Unknown alert rule.' } })
+    if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body) ||
+        !validRule({ ...existing, ...request.body })) return invalidRule(reply)
+    const patch = { ...request.body, ...(request.body.symbol !== undefined ? { symbol: request.body.symbol?.trim().toUpperCase() ?? null } : {}) }
     const rule = repositories.alerts.updateRule(request.params.id, patch, Date.now())
     if (!rule) return reply.code(404).send({ error: { code: 'ALERT_RULE_NOT_FOUND', message: 'Unknown alert rule.' } })
     return wrap(rule, rule.updatedAt)
@@ -403,7 +486,12 @@ export async function registerRoutes(
   app.get<{ Querystring: { limit?: string; status?: 'TRIGGERED' | 'ACKNOWLEDGED' } }>('/api/alerts/events', async (request, reply) => {
     const repositories = requireStorage(reply)
     if (!repositories) return
-    const events = repositories.alerts.listEvents({ limit: Math.min(1_000, Math.max(0, Number(request.query.limit ?? 100))), status: request.query.status })
+    const limit = boundedInteger(request.query.limit, 100, 1_000)
+    const { status } = request.query
+    if (limit === null || (status !== undefined && status !== 'TRIGGERED' && status !== 'ACKNOWLEDGED')) {
+      return reply.code(400).send({ error: { code: 'INVALID_QUERY', message: 'Invalid status or limit.' } })
+    }
+    const events = repositories.alerts.listEvents({ limit, status })
     return wrap(events, Math.max(0, ...events.map((event) => event.triggeredAt)) || Date.now())
   })
   app.post<{ Params: { id: string } }>('/api/alerts/events/:id/acknowledge', async (request, reply) => {

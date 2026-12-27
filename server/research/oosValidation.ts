@@ -6,7 +6,8 @@ import type { UniverseByEventRow } from './historicalUniverse.ts'
 import type { FactorEventAggregate } from './multiEventValidation.ts'
 import type { ResearchEventRow } from './researchPipeline.ts'
 
-const excludedDirectories = new Set(['.cache', 'dist', 'node_modules'])
+const sourceDirectories = new Set(['server', 'scripts', 'handoff'])
+const sourceManifests = new Set(['package.json', 'package-lock.json', 'tsconfig.server.json'])
 
 export async function sourceTreeHash(root: string): Promise<string> {
   const files: string[] = []
@@ -14,11 +15,12 @@ export async function sourceTreeHash(root: string): Promise<string> {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const absolute = path.join(directory, entry.name)
       const relative = path.relative(root, absolute)
+      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
       if (entry.isDirectory()) {
-        if (excludedDirectories.has(entry.name) || relative.startsWith(`research${path.sep}output`)
-          || relative.startsWith(`research${path.sep}cache`)) continue
-        await walk(absolute)
-      } else if (!entry.name.endsWith('.zip') && !entry.name.endsWith('.log') && entry.name !== '.DS_Store') files.push(relative)
+        if (directory !== root || sourceDirectories.has(entry.name)) await walk(absolute)
+      } else if (entry.isFile() && (directory === root ? sourceManifests.has(entry.name) : entry.name.endsWith('.ts'))) {
+        files.push(relative)
+      }
     }
   }
   await walk(root)

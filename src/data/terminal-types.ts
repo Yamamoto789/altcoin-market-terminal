@@ -28,8 +28,8 @@ export interface AlwaysOnMarketStatus {
 }
 export interface StressDiagnostic { barOpenAt: number; barCloseAt: number; knownAt: number; coveragePct: number; conditionsMet: number; stressActive: boolean; medianDrawdownPct?: number }
 export interface MarketBreadthSnapshot {
-  belowReturnThresholds: { thresholdPct: number; count: number; pct: number }[]
-  belowDrawdownThresholds: { thresholdPct: number; count: number; pct: number }[]
+  belowReturnThresholds: { thresholdPct: number; count: number; pct: number | null }[]
+  belowDrawdownThresholds: { thresholdPct: number; count: number; pct: number | null }[]
   aboveEma20: { count: number; universeSize: number; pct: number | null }
   aboveEma200: { count: number; universeSize: number; pct: number | null }
   ema20AboveEma200: { count: number; universeSize: number; pct: number | null }
@@ -45,6 +45,11 @@ export interface StructureResult {
   takerFlow: { buyRatio: number | null; imbalance: number | null; stale: boolean }
   reasonCodes: string[]
   dataQuality: { completeness: number; confidence: string; criticalInputsComplete: boolean; stale: boolean; missingFields: string[]; staleFields: string[]; liquidationCoverage: 'FULL' | 'PARTIAL' | 'NONE'; confidenceMeaning: 'DATA_COMPLETENESS_ONLY' }
+}
+export interface ArchivedStructure {
+  barCloseAt: number
+  capturedAt: number
+  rows: StructureResult[]
 }
 export interface StructureMarket { computedAt: number | null; thresholds: Record<string, number>; coverage: { requested: number; computed: number; complete: number; incomplete: number; averageCompleteness: number }; stateCounts: Partial<Record<MarketStructureState, number>>; confidenceMeaning: 'DATA_COMPLETENESS_ONLY'; rows: StructureResult[] }
 export interface StructureDetail { symbol: string; state: StructureResult | null; openInterest: unknown[]; fundingHistory: unknown[]; currentFunding: unknown; liquidations: { raw: unknown[] }; takerFlow: unknown }
@@ -68,6 +73,12 @@ export interface CrossOpportunity {
   venueA: VenueId; venueB: VenueId; direction: { buyVenue: VenueId; sellVenue: VenueId }
   entry: { buyAsk: number | null; sellBid: number | null }; rawBasisPct: number | null; grossEdgePct: number | null
   feePct: { buy: number | null; sell: number | null; total: number | null; source: Partial<Record<VenueId, string>> }
+  entryNetEdgePct: number | null
+  roundTrip: {
+    holdingMinutes: number; convergencePrice: number; exitSpreadAndImpactPct: number
+    exitFeesPct: number | null; fundingCostPct: number | null; failedHedgeLossPct: number | null
+    netEdgePct: number | null
+  } | null
   expectedSlippagePct: number | null; netEdgePct: number | null; targetNotional: number; availableDepth: number | null
   depth: DepthTier[]; funding: Record<string, number | boolean | null>; quoteAgeMs: { buy: number | null; sell: number | null }
   dataFresh: boolean; riskFlags: string[]; liquidityUsd: number; riskClass: string; updatedAt: number
@@ -91,6 +102,7 @@ export interface TerminalRepositoryMethods {
   getMarketSymbols(search?: string): Promise<Snapshot<{ rows: AlwaysOnSymbol[]; matched: number; offset: number; limit: number }>>
   getMarketSymbol(symbol: string): Promise<Snapshot<AlwaysOnSymbol>>
   getMarketStress(): Promise<Snapshot<MarketStressSnapshot>>
+  getEventStructure(eventId: string): Promise<Snapshot<ArchivedStructure | null>>
   getMarketStructure(): Promise<Snapshot<StructureMarket>>
   getMarketStructureSymbol(symbol: string): Promise<Snapshot<StructureDetail>>
   getRelativeValue(): Promise<Snapshot<RelativeValueSnapshot>>
@@ -106,7 +118,10 @@ export interface TerminalRepositoryMethods {
   getVenueStatus(): Promise<Snapshot<VenueStatus[]>>
   getDataQuality(): Promise<Snapshot<DataQualitySnapshot>>
   getOperations(): Promise<Snapshot<OperationsSnapshot>>
-  listEventArchive(limit?: number): Promise<Snapshot<MarketEvent[]>>
+  getEvent(id: string): Promise<Snapshot<MarketEvent>>
+  /** Single-symbol writes; both answer with the complete stored list. */
+  addToWatchlist(symbol: string): Promise<Snapshot<string[]>>
+  removeFromWatchlist(symbol: string): Promise<Snapshot<string[]>>
 }
 
 export type TerminalSnapshot<T> = Snapshot<T> & { coverage?: UniverseCoverage | Record<string, unknown>; quality?: unknown }

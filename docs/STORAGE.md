@@ -52,6 +52,10 @@ collector starts and closes one interval per WebSocket session. Abruptly abandon
 open intervals are closed conservatively at their start on the next collector
 startup, preventing downtime from being misrepresented as zero-event coverage.
 
+Migration 5 adds nullable `candles_15m.taker_buy_quote`. Existing rows keep their
+original values. On first load, missing quote-side flow in the latest 96 bars
+triggers a REST refresh for that window. The aggregate uses only complete symbols.
+
 JSON columns retain source-specific or evolving payload detail beside normalized
 identity, timestamp, status, and quality fields. Missing financial values remain
 SQL `NULL`; they are not converted to zero.

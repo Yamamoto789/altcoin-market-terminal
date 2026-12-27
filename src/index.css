@@ -4,6 +4,11 @@
    Design tokens — lifted verbatim from the approved design canvas
    (DesignSystem.dc.html). Changing a value here changes the product,
    so treat this block as the contract, not as styling.
+
+   One deliberate departure: the canvas drew ink-2, ink-3 and ink-off at
+   5.8, 2.9 and 2.3:1. They carry labels, timestamps and "—", so ink-3 is
+   now the darkest text and clears 4.5:1 on every surface including a
+   selected row; ink-2 moved with it to keep the step between them.
    ═══════════════════════════════════════════════════════════════════ */
 
 @theme {
@@ -16,9 +21,9 @@
 
   --color-ink: #cdd5df;
   --color-ink-hi: #f1f4f8;
-  --color-ink-2: #848d9b;
-  --color-ink-3: #565e6a;
-  --color-ink-off: #454d58;
+  --color-ink-2: #9aa3b1;
+  --color-ink-3: #7e8796;
+  --color-ink-off: #7e8796;
 
   --color-up: #2e9e77;
   --color-up-hi: #43c892;
@@ -32,6 +37,7 @@
   --color-ema20: #9b7be0;
   --color-ema200: #e4eaf2;
   --color-accent: #c99a3a;
+  --color-focus: #78b9ff;
 
   --font-sans: 'IBM Plex Sans', 'Noto Sans TC', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
@@ -92,6 +98,16 @@
   a:hover {
     color: var(--ink-hi);
   }
+  /* One ring for everything the keyboard can reach. Blue, because amber
+     already means "selected". */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+  /* Target of the skip link; the whole page needs no ring. */
+  #main:focus-visible {
+    outline: none;
+  }
   /* Terminal scrollbars: present, thin, never decorative. */
   ::-webkit-scrollbar {
     width: 9px;
@@ -131,8 +147,7 @@
   /* ── state badges ─────────────────────────────────────────────── */
   .b {
     display: inline-block;
-    font: 500 9px/1.15 var(--f-mono);
-    letter-spacing: 0.06em;
+    font: 500 10px/1.15 var(--f-mono);
     padding: 3px 5px;
     border: 1px solid;
     border-radius: 1px;
@@ -242,7 +257,7 @@
   .ms-chase, .q-stale { color:#d2ab4e; border-color:#4c3e1d; background:#1a1508; }
   .ms-failed, .q-partial { color:#dc8a55; border-color:#563520; background:#1e130b; }
   .ms-neutral { color:#939dab; border-color:#2a323c; background:#11151a; }
-  .ms-incomplete, .q-missing { color:#565e6a; border-color:#20262e; background:#0d1116; }
+  .ms-incomplete, .q-missing { color:var(--ink-3); border-color:#20262e; background:#0d1116; }
   .q-unsup { color:#848d9b; border-color:#34404e; background:#10151b; border-style:dashed; }
   .q-future { color:#d2665f; border-color:#4c2724; background:#1d0e0d; }
   .cls-act { color:#0a1620; background:#74adda; border-color:#74adda; }
@@ -290,13 +305,9 @@
     background: #161d25;
     border-color: var(--rule-2);
   }
-  .lang:focus-visible {
-    outline: 1px solid var(--accent);
-    outline-offset: 1px;
-  }
   .dash {
     font-family: var(--f-mono);
-    color: #3a424d;
+    color: var(--ink-3);
   }
   .inact {
     font: 400 10.5px/1.6 var(--f-sans);
@@ -314,6 +325,7 @@
     text-transform: none;
     letter-spacing: 0;
   }
+  /* No tracking to trade here: 9.5px is what fits the 1280 stat cells. */
   [data-locale='zh-TW'] .lbl {
     font-size: 9.5px;
   }
@@ -348,12 +360,12 @@
     background: #11161c;
     border-left-color: var(--accent);
   }
-  .nav.soon {
-    color: var(--ink-3);
+  .nav:focus-visible {
+    outline-offset: -2px;
   }
   .grp {
-    font: 600 8.5px/1 var(--f-sans);
-    letter-spacing: 0.14em;
+    font: 600 10px/1 var(--f-sans);
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--ink-3);
     padding: 14px 14px 6px;
@@ -371,14 +383,15 @@
     flex-shrink: 0;
   }
   .pt {
-    font: 600 9.5px/1 var(--f-sans);
-    letter-spacing: 0.13em;
+    font: 600 10.5px/1 var(--f-sans);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ink-2);
   }
+  /* Small caps labels trade tracking for size: same width, larger letters. */
   .lbl {
-    font: 500 8.5px/1 var(--f-sans);
-    letter-spacing: 0.12em;
+    font: 500 10px/1 var(--f-sans);
+    letter-spacing: 0.01em;
     text-transform: uppercase;
     color: var(--ink-3);
   }
@@ -398,6 +411,13 @@
   .f:hover {
     color: var(--ink-hi);
     border-color: #34404e;
+  }
+  /* The same face without a button behind it is a caption, not a control. */
+  .f:not(button),
+  .f:not(button):hover {
+    color: var(--ink-3);
+    border-color: var(--rule-2);
+    cursor: default;
   }
   .f.on {
     color: #080a0d;
@@ -424,21 +444,28 @@
   .sel-ctl:hover {
     border-color: #34404e;
   }
-  input.q {
+  .q {
     background: #0d1116;
-    border: 1px solid var(--rule-2);
+    border: 1px solid #626b78;
     color: var(--ink-hi);
     font: 400 11px/1 var(--f-mono);
-    padding: 0 8px 0 26px;
+    padding: 0 8px;
     height: 26px;
     width: 190px;
     border-radius: 1px;
+  }
+  input.q {
+    padding-left: 26px;
+  }
+  textarea.q {
+    line-height: 1.5;
+  }
+  .q:focus {
     outline: none;
-  }
-  input.q:focus {
     border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
-  input.q::placeholder {
+  .q::placeholder {
     color: var(--ink-3);
   }
 
@@ -452,8 +479,8 @@
     top: 0;
     z-index: 2;
     background: #10141a;
-    font: 500 8.5px/1 var(--f-sans);
-    letter-spacing: 0.09em;
+    font: 500 9.5px/1 var(--f-sans);
+    letter-spacing: 0.02em;
     text-transform: uppercase;
     color: var(--ink-2);
     padding: 0 7px;
@@ -461,10 +488,13 @@
     border-bottom: 1px solid var(--rule-2);
     text-align: right;
     white-space: nowrap;
-    cursor: pointer;
     user-select: none;
   }
-  table.rt th:hover {
+  /* Pointer and hover belong to headers and rows that do something. */
+  table.rt th button {
+    cursor: pointer;
+  }
+  table.rt th:has(button):hover {
     color: var(--ink-hi);
     background: #151b22;
   }
@@ -493,8 +523,22 @@
   table.rt td.l {
     text-align: left;
   }
-  table.rt tr {
+  table.rt tr[tabindex] {
     cursor: pointer;
+    /* Clear of the sticky header when the keyboard scrolls a row into view. */
+    scroll-margin-top: 28px;
+  }
+  /* A control in a cell uses the cell's padding, so the cell cannot clip it. */
+  table.rt td:has(> .btn) {
+    padding: 0 2px;
+  }
+  table.rt td > .btn {
+    height: 24px;
+    min-width: 24px;
+    padding: 0 4px;
+  }
+  table.rt td > .btn:focus-visible {
+    outline-offset: -2px;
   }
   table.rt tbody tr:hover td {
     background: #11161c;
@@ -565,7 +609,9 @@
   .btn.pri:hover {
     filter: brightness(1.12);
   }
-  .btn:disabled {
+  /* aria-disabled keeps keyboard focus on a button while its request runs. */
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
     opacity: 0.4;
     cursor: default;
   }
@@ -602,7 +648,7 @@
     background: #151b22;
   }
   .kbd {
-    font: 400 9px/1 var(--f-mono);
+    font: 400 10px/1 var(--f-mono);
     color: var(--ink-2);
     border: 1px solid var(--rule-2);
     padding: 2px 4px;
@@ -646,36 +692,6 @@
       opacity: 1;
     }
   }
-  /* Contract rows: long generic types must wrap, never overflow the panel. */
-  .cr {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 5px 12px;
-    border-bottom: 1px solid #0f1318;
-    min-width: 0;
-  }
-  .cr-k {
-    font: 400 10px/1.35 var(--f-mono);
-    color: var(--ink);
-    width: 128px;
-    flex-shrink: 0;
-    overflow-wrap: anywhere;
-  }
-  .cr-t {
-    font: 400 9px/1.35 var(--f-mono);
-    color: #7a6fa8;
-    width: 96px;
-    flex-shrink: 0;
-    overflow-wrap: anywhere;
-  }
-  .cr-d {
-    font: 400 9.5px/1.4 var(--f-sans);
-    color: var(--ink-3);
-    flex: 1 1 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
   .dot {
     cursor: pointer;
   }
@@ -703,14 +719,26 @@ table[class*="min-w-[1420px]"] {
 .ms-table { min-width:1184px; }
 .ms-detail-table { min-width:730px; }
 .rotation-table { min-width:1262px; }
+table.rt :is(tr, th button):focus-visible,
+[role='region'][tabindex]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
 .basis-table { min-width:1262px; }
 .funding-table { min-width:810px; }
 .watchlist-table { min-width:910px; }
 .opportunity-table { min-width:808px; }
 .operations-grid > * { min-width:340px; }
 
+@media (max-width: 1360px) {
+  .rotation-filters input.q { width: 146px; }
+  .rotation-filters .sel-ctl { gap: 4px; padding-inline: 6px; }
+}
+
 @media (max-width: 1280px) {
   .arb-table { min-width:0; }
+  /* Quote age moves inside the freshness badge in the compact table. */
+  .arb-table col:nth-child(15) { width:132px !important; }
   .ms-table { min-width:0; }
   .rotation-table { min-width:0; }
   .basis-table { min-width:0; }

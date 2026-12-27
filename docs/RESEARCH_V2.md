@@ -34,13 +34,27 @@ warm-up, and pre-event liquidity eligibility rules. The default universe timesta
 is immediately before retrospective event onset (`PRE_ONSET`), while evaluation
 begins from `eventDetectedAt`.
 
+In SQLite mode, archived events supply the timestamps only. The CLI rebuilds
+the Top 100 from 15-minute Binance USDT perpetual candles with seven days of
+trailing liquidity, 72 hours of pre-crash history and a 200-bar EMA warm-up.
+BTC, ETH and the other default exclusions are omitted. The latest rotation
+snapshot and saved recovery anchors cannot determine historical membership.
+A short or gapped local archive can leave an event with zero eligible symbols.
+The event stays visible in the coverage denominator. Local instrument and candle
+retention still limit the historical contracts the CLI can reconstruct.
+
 Coverage aggregates use events as the inference unit. Symbol counts describe data
 availability inside an event; they are not treated as independent macro samples.
 Development and OOS events cannot be mixed in one report.
 
 The CLI may also consume already-generated `events.csv` and
 `universe-by-event.csv`. Only rows explicitly marked `included=true` enter the
-event universe.
+event universe after benchmark and default exclusions. The importer rejects
+inconsistent or post-onset `universeKnownAt` timestamps. For legacy files
+without that field it assumes one millisecond before onset. The event coverage
+CSV identifies imported membership as `DECLARED_PRE_ONSET_CSV`. The caller
+must supply a pre-onset selection, since the file alone cannot establish its
+provenance.
 
 ## Liquidation coverage
 

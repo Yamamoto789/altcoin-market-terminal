@@ -2,7 +2,7 @@ import pLimit from 'p-limit'
 import type { BinanceClient } from '../binance/client.ts'
 import type { BinanceLiquidationMessage } from '../binance/types.ts'
 import {
-  aggregateLiquidations, normalizeCurrentFunding, normalizeFundingHistory,
+  aggregateLiquidations, completeCandleWindow, normalizeCurrentFunding, normalizeFundingHistory,
   normalizeLiquidation, normalizeOpenInterest, takerFlowFromCandles,
   type CurrentFundingState, type NormalizedFunding, type NormalizedLiquidation,
   type NormalizedOpenInterest,
@@ -21,6 +21,7 @@ export interface MarketStructureServiceConfig {
   fundingRefreshMs: number
   historyRefreshMs: number
   liquidationRetentionMs: number
+  liquidationSilenceMs?: number
   websocketUrl: string
   stateThresholds: MarketStructureThresholds
 }
@@ -33,6 +34,7 @@ export function marketStructureConfigFromEnv(): MarketStructureServiceConfig {
     fundingRefreshMs: Number(process.env.FUNDING_REFRESH_MS ?? 30_000),
     historyRefreshMs: Number(process.env.MARKET_STRUCTURE_HISTORY_REFRESH_MS ?? 30 * 60_000),
     liquidationRetentionMs: Number(process.env.LIQUIDATION_RETENTION_MS ?? 7 * 24 * 60 * 60_000),
+    liquidationSilenceMs: Number(process.env.BINANCE_LIQUIDATION_SILENCE_MS ?? 120_000),
     websocketUrl: process.env.BINANCE_LIQUIDATION_WS_URL ?? 'wss://fstream.binance.com/market/ws/!forceOrder@arr',
     stateThresholds: marketStructureThresholdsFromEnv(),
   }
@@ -42,7 +44,8 @@ export class BinanceMarketStructureService {
   private openInterest = new Map<string, NormalizedOpenInterest[]>()
   private fundingHistory = new Map<string, NormalizedFunding[]>()
   private currentFunding = new Map<string, CurrentFundingState>()
-  private liquidations: NormalizedLiquidation[] = []
+  private liquidations = new Map<string, NormalizedLiquidation[]>()
+  private nextPruneAt = 0
   private takerFlow = new Map<string, ReturnType<typeof takerFlowFromCandles> & { knownAt: number }>()
   private states = new Map<string, MarketStructureStateResult>()
   private timers: NodeJS.Timeout[] = []
@@ -54,7 +57,11 @@ export class BinanceMarketStructureService {
   private lastFundingSuccessAt: number | null = null
   private lastLiquidationAt: number | null = null
   private lastError: string | null = null
-  private building = false
+  private readonly refreshErrors = new Map<string, string>()
+  private readonly running = new Set<string>()
+  private reconnectTimer?: NodeJS.Timeout
+  private silenceTimer?: NodeJS.Timeout
+  private lastConfirmedAt: number | null = null
   private liquidationSessionId: string | null = null
   private readonly inFlight = new Set<Promise<void>>()
 
@@ -63,6 +70,7 @@ export class BinanceMarketStructureService {
     private readonly cache: MarketDataCache,
     private readonly storage: StorageRepositories | null,
     private readonly config: MarketStructureServiceConfig,
+    private readonly socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
   ) {
     this.storage?.coverageIntervals.closeDangling('BINANCE', 'LIQUIDATION')
   }
@@ -70,10 +78,14 @@ export class BinanceMarketStructureService {
   start(): void {
     if (!this.stopped) return
     this.stopped = false
-    this.launch(() => this.refreshAll())
-    this.timers.push(setInterval(() => this.launch(() => this.refreshOpenInterest()), this.config.oiRefreshMs))
-    this.timers.push(setInterval(() => this.launch(() => this.refreshCurrentFunding()), this.config.fundingRefreshMs))
-    this.timers.push(setInterval(() => this.launch(() => this.refreshFundingHistory()), this.config.historyRefreshMs))
+    const schedule = (key: string, interval: number, operation: () => Promise<void>) => {
+      const refresh = () => this.launch(key, operation)
+      refresh()
+      this.timers.push(setInterval(refresh, interval))
+    }
+    schedule('oi', this.config.oiRefreshMs, () => this.refreshOpenInterest())
+    schedule('funding', this.config.fundingRefreshMs, () => this.refreshCurrentFunding())
+    schedule('history', this.config.historyRefreshMs, () => this.refreshFundingHistory())
     this.connectLiquidations()
   }
 
@@ -81,17 +93,26 @@ export class BinanceMarketStructureService {
     this.stopped = true
     this.timers.forEach(clearInterval)
     this.timers = []
-    this.finishLiquidationSession()
-    this.websocket?.close()
-    this.websocket = null
+    clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = undefined
+    if (this.websocket) this.disconnect(this.websocket)
   }
 
   async settle(): Promise<void> { await Promise.allSettled([...this.inFlight]) }
 
-  private launch(operation: () => Promise<void>): void {
-    const task = operation().catch((error: unknown) => {
-      this.lastError = error instanceof Error ? error.message : String(error)
-    }).finally(() => this.inFlight.delete(task))
+  private launch(key: string, operation: () => Promise<void>): void {
+    if (this.stopped || this.running.has(key)) return
+    this.running.add(key)
+    const task = operation().then(() => {
+      this.refreshErrors.delete(key)
+    }).catch((error: unknown) => {
+      this.refreshErrors.set(key, error instanceof Error ? error.message : String(error))
+      // Even during a sustained REST outage, previously valid inputs must age out.
+      if (!this.stopped) this.recomputeStates(false)
+    }).finally(() => {
+      this.running.delete(key)
+      this.inFlight.delete(task)
+    })
     this.inFlight.add(task)
   }
 
@@ -106,22 +127,12 @@ export class BinanceMarketStructureService {
     return this.storage?.instruments.getByVenueSymbol('BINANCE', symbol)?.id ?? null
   }
 
-  private async refreshAll(): Promise<void> {
-    if (this.building) return
-    this.building = true
-    try {
-      await Promise.all([this.refreshOpenInterest(), this.refreshCurrentFunding(), this.refreshFundingHistory()])
-      this.lastError = null
-    } catch (error) {
-      this.lastError = error instanceof Error ? error.message : String(error)
-    } finally { this.building = false }
-  }
-
   async refreshOpenInterest(): Promise<void> {
     const limit = pLimit(this.config.concurrency)
-    const ingestedAt = Date.now()
     const results = await Promise.allSettled(this.selectedSymbols().map((symbol) => limit(async () => {
-      const normalized = normalizeOpenInterest(await this.client.openInterestHistory(symbol, { period: '15m', limit: 96 }), ingestedAt)
+      const normalized = normalizeOpenInterest(await this.client.openInterestHistory(symbol, { period: '15m', limit: 96 }), Date.now())
+        .filter((row) => row.symbol === symbol)
+      if (!normalized.length) throw new Error('No valid open interest data')
       this.openInterest.set(symbol, normalized)
       const instrumentId = this.instrumentId(symbol)
       if (instrumentId !== null && this.storage) this.storage.marketStructure.saveMany(normalized.map((row) => ({
@@ -136,18 +147,22 @@ export class BinanceMarketStructureService {
   }
 
   async refreshCurrentFunding(): Promise<void> {
-    const ingestedAt = Date.now()
-    const [premium, info] = await Promise.all([this.client.premiumIndexes(), this.client.fundingInfo()])
-    this.currentFunding = new Map(normalizeCurrentFunding(premium, info, ingestedAt).map((row) => [row.symbol, row]))
+    const [premium, info] = await Promise.allSettled([this.client.premiumIndexes(), this.client.fundingInfo()])
+    if (premium.status === 'rejected') throw premium.reason
+    if (info.status === 'rejected') throw info.reason
+    const normalized = normalizeCurrentFunding(premium.value, info.value, Date.now())
+    if (!normalized.length) throw new Error('No valid current funding data')
+    this.currentFunding = new Map(normalized.map((row) => [row.symbol, row]))
     this.lastFundingSuccessAt = Date.now()
     this.recomputeStates()
   }
 
   async refreshFundingHistory(): Promise<void> {
     const limit = pLimit(this.config.concurrency)
-    const ingestedAt = Date.now()
     const results = await Promise.allSettled(this.selectedSymbols().map((symbol) => limit(async () => {
-      const normalized = normalizeFundingHistory(await this.client.fundingRateHistory(symbol, { limit: 100 }), ingestedAt)
+      const normalized = normalizeFundingHistory(await this.client.fundingRateHistory(symbol, { limit: 100 }), Date.now())
+        .filter((row) => row.symbol === symbol)
+      if (!normalized.length) throw new Error('No valid historical funding data')
       this.fundingHistory.set(symbol, normalized)
       const instrumentId = this.instrumentId(symbol)
       if (instrumentId !== null && this.storage) this.storage.marketStructure.saveMany(normalized.map((row) => ({
@@ -163,10 +178,12 @@ export class BinanceMarketStructureService {
   ingestTakerFromCache(): void {
     const snapshot = this.cache.snapshot()
     const ingestedAt = Date.now()
+    this.takerFlow.clear()
     for (const instrument of snapshot.ranking) {
       const candles = snapshot.candles.get(instrument.symbol)?.slice(-96) ?? []
-      if (!candles.length) continue
+      if (!completeCandleWindow(candles, 24 * 60 * 60_000)) continue
       const knownAt = candles.at(-1)!.closeTime
+      if (knownAt > ingestedAt || ingestedAt - knownAt > this.config.stateThresholds.takerStaleAfterMs) continue
       const value = { ...takerFlowFromCandles(candles), knownAt }
       this.takerFlow.set(instrument.symbol, value)
       const instrumentId = this.instrumentId(instrument.symbol)
@@ -182,11 +199,14 @@ export class BinanceMarketStructureService {
   private connectLiquidations(): void {
     if (this.stopped) return
     try {
-      const websocket = new WebSocket(this.config.websocketUrl)
+      const websocket = this.socketFactory(this.config.websocketUrl)
       this.websocket = websocket
+      this.armWatchdog(websocket)
       websocket.addEventListener('open', () => {
-        this.reconnectAttempt = 0
+        if (this.websocket !== websocket || this.stopped) return
         const startedAt = Date.now()
+        this.lastConfirmedAt = startedAt
+        this.armWatchdog(websocket)
         this.liquidationCoverageFrom = startedAt
         this.liquidationSessionId = `BINANCE:LIQUIDATION:${startedAt}`
         try {
@@ -200,67 +220,121 @@ export class BinanceMarketStructureService {
         }
       })
       websocket.addEventListener('message', (event) => {
-        if (typeof event.data !== 'string') return
+        if (this.websocket !== websocket || this.stopped || typeof event.data !== 'string') return
+        const now = Date.now()
+        if (this.lastConfirmedAt === null || now - this.lastConfirmedAt > this.silenceMs) {
+          this.disconnect(websocket, 'Binance liquidation stream timed out')
+          return
+        }
+        let row: NormalizedLiquidation | null
         try {
-          const row = normalizeLiquidation(JSON.parse(event.data) as BinanceLiquidationMessage, Date.now())
-          if (!row) return
-          this.lastLiquidationAt = row.knownAt
-          this.liquidations.push(row)
-          this.liquidations = this.liquidations.filter((item) => item.exchangeTimestamp >= Date.now() - this.config.liquidationRetentionMs)
+          row = normalizeLiquidation(JSON.parse(event.data) as BinanceLiquidationMessage, now)
+        } catch { return }
+        if (!row) return
+        this.lastConfirmedAt = now
+        this.reconnectAttempt = 0
+        this.lastError = null
+        this.armWatchdog(websocket)
+        this.lastLiquidationAt = row.knownAt
+        const events = this.liquidations.get(row.symbol)
+        if (events) events.push(row)
+        else this.liquidations.set(row.symbol, [row])
+        this.pruneLiquidations(now)
+        try {
           const instrumentId = this.instrumentId(row.symbol)
           if (instrumentId !== null && this.storage) this.storage.marketStructure.save({
             instrumentId, venue: 'BINANCE', observationType: 'LIQUIDATION', exchangeTimestamp: row.exchangeTimestamp,
             intervalStart: null, intervalEnd: null, knownAt: row.knownAt, ingestedAt: row.ingestedAt,
             value: row, quality: { source: 'OFFICIAL_LIVE_STREAM', historicalCoverageFrom: this.liquidationCoverageFrom },
           })
-          this.recomputeStates([row.symbol])
-        } catch { /* malformed frames do not kill the stream */ }
+        } catch (error) {
+          this.lastError = `Unable to persist liquidation: ${error instanceof Error ? error.message : String(error)}`
+        }
       })
-      websocket.addEventListener('close', () => {
-        this.finishLiquidationSession()
-        this.scheduleReconnect()
-      })
-      websocket.addEventListener('error', () => { this.lastError = 'Binance liquidation stream error' })
+      websocket.addEventListener('close', () => this.disconnect(websocket, 'Binance liquidation stream closed'))
+      websocket.addEventListener('error', () => this.disconnect(websocket, 'Binance liquidation stream error'))
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
       this.scheduleReconnect()
     }
   }
 
-  private scheduleReconnect(): void {
-    if (this.stopped) return
-    const delay = Math.min(30_000, 500 * 2 ** this.reconnectAttempt++)
-    setTimeout(() => this.connectLiquidations(), delay)
+  private get silenceMs(): number {
+    const ms = this.config.liquidationSilenceMs
+    return ms && Number.isSafeInteger(ms) && ms > 0 && ms <= 2_147_483_647 ? ms : 120_000
   }
 
-  private finishLiquidationSession(): void {
+  private armWatchdog(socket: WebSocket): void {
+    clearTimeout(this.silenceTimer)
+    this.silenceTimer = setTimeout(() => this.disconnect(socket, 'Binance liquidation stream timed out'), this.silenceMs)
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopped || this.reconnectTimer) return
+    const delay = Math.min(30_000, 500 * 2 ** this.reconnectAttempt++)
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = undefined
+      this.connectLiquidations()
+    }, delay)
+  }
+
+  private disconnect(socket: WebSocket, reason?: string): void {
+    if (this.websocket !== socket) return
+    this.websocket = null
+    clearTimeout(this.silenceTimer)
+    if (reason) this.lastError = reason
     try {
-      if (this.liquidationSessionId) this.storage?.coverageIntervals.finish(this.liquidationSessionId, Date.now())
+      if (this.liquidationSessionId && this.lastConfirmedAt !== null) {
+        this.storage?.coverageIntervals.finish(this.liquidationSessionId, this.lastConfirmedAt)
+      }
     } catch (error) {
       this.lastError = `Unable to close liquidation coverage: ${error instanceof Error ? error.message : String(error)}`
     }
     this.liquidationSessionId = null
     this.liquidationCoverageFrom = null
+    this.lastConfirmedAt = null
+    if (socket.readyState < WebSocket.CLOSING) socket.close()
+    this.scheduleReconnect()
+    this.recomputeStates(false)
   }
 
-  private recomputeStates(symbols = this.selectedSymbols()): void {
+  private pruneLiquidations(now: number): void {
+    if (now < this.nextPruneAt) return
+    this.nextPruneAt = now + 60_000
+    for (const [symbol, events] of this.liquidations) {
+      const retained = events.filter((row) => row.exchangeTimestamp >= now - this.config.liquidationRetentionMs)
+      if (retained.length) this.liquidations.set(symbol, retained)
+      else this.liquidations.delete(symbol)
+    }
+  }
+
+  private recomputeStates(persist = true): void {
+    const symbols = new Set(this.selectedSymbols())
+    for (const symbol of this.states.keys()) if (!symbols.has(symbol)) this.states.delete(symbol)
     const snapshot = this.cache.snapshot()
     const ingestedAt = Date.now()
+    this.pruneLiquidations(ingestedAt)
     for (const symbol of symbols) {
       const candles = snapshot.candles.get(symbol) ?? []
-      const evaluationAt = candles.at(-1)?.closeTime ?? ingestedAt
+      const evaluationAt = ingestedAt
       const state = buildMarketStructureState({
         symbol, evaluationAt, candles,
         openInterest: this.openInterest.get(symbol) ?? [],
         fundingHistory: this.fundingHistory.get(symbol) ?? [],
         currentFunding: this.currentFunding.get(symbol) ?? null,
-        liquidations: this.liquidations.filter((row) => row.symbol === symbol),
+        currentFundingStaleAfterMs: 2 * this.config.fundingRefreshMs,
+        liquidations: this.liquidations.get(symbol) ?? [],
+        liquidationCoverageTo: this.lastConfirmedAt,
         liquidationCoverageFrom: this.liquidationCoverageFrom,
       }, this.config.stateThresholds)
+      const previous = this.states.get(symbol)
       this.states.set(symbol, state)
+      // Preserve decision changes and bar snapshots without writing every funding poll.
+      if (!persist || state.price.endKnownAt === null || (previous && previous.window.endAt === state.window.endAt && previous.state === state.state
+        && previous.funding.source === state.funding.source && previous.dataQuality.completeness === state.dataQuality.completeness)) continue
       const instrumentId = this.instrumentId(symbol)
       if (instrumentId !== null && this.storage) this.storage.marketStructure.save({
-        instrumentId, venue: 'BINANCE', observationType: 'STATE', exchangeTimestamp: evaluationAt,
+        instrumentId, venue: 'BINANCE', observationType: 'STATE', exchangeTimestamp: state.window.endAt,
         intervalStart: state.window.startAt, intervalEnd: state.window.endAt,
         knownAt: evaluationAt, ingestedAt, value: state,
         quality: state.dataQuality,
@@ -298,7 +372,7 @@ export class BinanceMarketStructureService {
 
   status() {
     return {
-      building: this.building, selectedSymbols: this.selectedSymbols().length,
+      building: this.running.size > 0, selectedSymbols: this.selectedSymbols().length,
       oiCoverage: this.openInterest.size, fundingHistoryCoverage: this.fundingHistory.size,
       currentFundingCoverage: this.currentFunding.size, liquidationHistoricalAvailable: false,
       liquidationCoverageFrom: this.liquidationCoverageFrom, lastOiSuccessAt: this.lastOiSuccessAt,
@@ -306,13 +380,13 @@ export class BinanceMarketStructureService {
       liquidationStream: this.websocket?.readyState === WebSocket.OPEN ? 'CONNECTED' : this.stopped ? 'DISCONNECTED' : 'DEGRADED',
       stateCoverage: this.states.size,
       stateComputedAt: Math.max(0, ...[...this.states.values()].map((state) => state.evaluatedAt)) || null,
-      lastError: this.lastError,
+      lastError: this.lastError ?? [...this.refreshErrors.values()][0] ?? null,
     }
   }
 
   symbol(symbol: string) {
     const normalized = symbol.toUpperCase()
-    const liquidations = this.liquidations.filter((row) => row.symbol === normalized)
+    const liquidations = this.liquidations.get(normalized) ?? []
     return {
       symbol: normalized, openInterest: this.openInterest.get(normalized) ?? [],
       fundingHistory: this.fundingHistory.get(normalized) ?? [], currentFunding: this.currentFunding.get(normalized) ?? null,

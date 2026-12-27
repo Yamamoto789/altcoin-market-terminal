@@ -1,3 +1,4 @@
+import { estimateRoundTrip, type RoundTripScenario } from './roundTrip.ts'
 import type { VenueId } from '../storage/types.ts'
 import type { MultiVenueFeedSnapshot, VenueInstrumentFeed } from '../venues/feedManager.ts'
 import { depthNotionalsFromEnv, estimateDepthExecution, type DepthExecutionEstimate } from './depthModel.ts'
@@ -8,6 +9,8 @@ export type OpportunityRiskFlag =
   | 'TOP_OF_BOOK_UNUSABLE'
   | 'DEPTH_UNAVAILABLE'
   | 'DEPTH_STALE'
+  | 'DEPTH_TIME_SKEW'
+  | 'CROSSED_DEPTH'
   | 'INSUFFICIENT_LIQUIDITY'
   | 'NON_POSITIVE_NET_EDGE'
   | 'QUOTE_ASSET_MISMATCH'
@@ -15,6 +18,8 @@ export type OpportunityRiskFlag =
   | 'FUNDING_WINDOW_MISMATCH'
   | 'FUNDING_UNAVAILABLE'
   | 'EXIT_COST_NOT_MODELED'
+  | 'EXIT_DEPTH_INSUFFICIENT'
+  | 'HOLDING_COST_UNKNOWN'
   | 'REFERENCE_NOT_EXECUTABLE'
   | 'FUTURE_TIMESTAMP'
 
@@ -29,6 +34,8 @@ export interface OpportunityScannerConfig {
   notionals: number[]
   targetNotional: number
   maxDepthAgeMs: number
+  maxDepthSkewMs?: number
+  holdingMinutes?: number
   minimumNetEdgePct: number
   fees: OpportunityFeeConfig
 }
@@ -54,6 +61,8 @@ export interface CrossExchangeOpportunity {
   rawBasisPct: number | null
   grossEdgePct: number | null
   feePct: { buy: number | null; sell: number | null; total: number | null; source: Record<VenueId, VenueFeeConfig['source']> }
+  roundTrip: RoundTripScenario | null
+  entryNetEdgePct: number | null
   expectedSlippagePct: number | null
   netEdgePct: number | null
   targetNotional: number
@@ -144,12 +153,19 @@ export function opportunityScannerConfigFromEnv(env: NodeJS.ProcessEnv = process
   const requestedTarget = Number(env.OPPORTUNITY_TARGET_NOTIONAL_USD ?? 10_000)
   const targetNotional = Number.isFinite(requestedTarget) && requestedTarget > 0 ? requestedTarget : 10_000
   const maxDepthAgeMs = Number(env.OPPORTUNITY_MAX_DEPTH_AGE_MS ?? 90_000)
+  const maxDepthSkewMs = Number(env.OPPORTUNITY_MAX_DEPTH_SKEW_MS ?? 5_000)
+  const holdingMinutes = Number(env.OPPORTUNITY_HOLDING_MINUTES ?? 60)
+  if (!Number.isSafeInteger(holdingMinutes) || holdingMinutes < 0 || holdingMinutes > 10080) {
+    throw new Error('OPPORTUNITY_HOLDING_MINUTES must be an integer from 0 to 10080')
+  }
   const minimumNetEdgePct = Number(env.OPPORTUNITY_MIN_NET_EDGE_PCT ?? 0)
   return {
     notionals: notionals.includes(targetNotional) ? notionals : [...notionals, targetNotional].sort((a, b) => a - b),
     targetNotional,
     maxDepthAgeMs: Number.isFinite(maxDepthAgeMs) && maxDepthAgeMs > 0 ? maxDepthAgeMs : 90_000,
-    minimumNetEdgePct: Number.isFinite(minimumNetEdgePct) ? minimumNetEdgePct : 0,
+    maxDepthSkewMs: Number.isFinite(maxDepthSkewMs) && maxDepthSkewMs >= 0 ? maxDepthSkewMs : 5_000,
+    holdingMinutes,
+    minimumNetEdgePct: Number.isFinite(minimumNetEdgePct) ? Math.max(0, minimumNetEdgePct) : 0,
     fees: Object.fromEntries(venues.map((venue) => [venue, feeFromEnv(venue, env)])) as OpportunityFeeConfig,
   }
 }
@@ -163,7 +179,7 @@ function depthTiers(
 ): OpportunityDepthTier[] {
   return config.notionals.map((notional) => {
     const buyEstimate = estimateDepthExecution(buy.instrument, buy.depth, 'BUY', notional)
-    const sellEstimate = estimateDepthExecution(sell.instrument, sell.depth, 'SELL', notional)
+    const sellEstimate = estimateDepthExecution(sell.instrument, sell.depth, 'SELL', notional, buyEstimate.baseQuantity)
     return {
       notional,
       buy: buyEstimate,
@@ -182,41 +198,64 @@ function crossOpportunity(
   config: OpportunityScannerConfig,
 ): CrossExchangeOpportunity {
   const direction = comparison.bestDirection
-  const buy = direction ? [...feeds.values()].find((feed) => feed.instrument.venue === direction.buyVenue && [comparison.instrumentA, comparison.instrumentB].includes(feed.instrument.id)) : undefined
-  const sell = direction ? [...feeds.values()].find((feed) => feed.instrument.venue === direction.sellVenue && [comparison.instrumentA, comparison.instrumentB].includes(feed.instrument.id)) : undefined
+  const buyIsA = direction?.buyVenue === comparison.venueA
+  const buy = direction ? feeds.get(buyIsA ? comparison.instrumentA : comparison.instrumentB) : undefined
+  const sell = direction ? feeds.get(buyIsA ? comparison.instrumentB : comparison.instrumentA) : undefined
   const tiers = buy && sell ? depthTiers(buy, sell, config) : []
   const target = tiers.find((tier) => tier.notional === config.targetNotional) ?? null
   const buyFee = direction ? config.fees[direction.buyVenue] : null
   const sellFee = direction ? config.fees[direction.sellVenue] : null
-  const totalFee = buyFee?.takerFeePct !== null && buyFee?.takerFeePct !== undefined
+  const priceRatio = target?.sufficientLiquidity && target.sell.vwap && target.buy.vwap
+    ? target.sell.vwap / target.buy.vwap : null
+  const totalFee = priceRatio !== null && buyFee?.takerFeePct !== null && buyFee?.takerFeePct !== undefined
     && sellFee?.takerFeePct !== null && sellFee?.takerFeePct !== undefined
-    ? buyFee.takerFeePct + sellFee.takerFeePct : null
+    ? buyFee.takerFeePct + sellFee.takerFeePct * priceRatio : null
   const grossEdgePct = direction?.executableSpreadPct ?? null
-  const slippage = target?.totalSlippagePct ?? null
-  const netEdgePct = grossEdgePct !== null && totalFee !== null && slippage !== null ? grossEdgePct - totalFee - slippage : null
+  const executionEdgePct = priceRatio !== null && Number.isFinite(priceRatio) ? (priceRatio - 1) * 100 : null
+  const slippage = grossEdgePct === null || executionEdgePct === null ? null : Math.max(0, grossEdgePct - executionEdgePct)
   const riskFlags = new Set<OpportunityRiskFlag>()
   if (!comparison.executableInputs || !buy || !sell || !direction) riskFlags.add('TOP_OF_BOOK_UNUSABLE')
-  if (!buy?.depth || !sell?.depth) riskFlags.add('DEPTH_UNAVAILABLE')
-  const depthStale = !buy?.depth || !sell?.depth
-    || computedAt - buy.depth.knownAt > config.maxDepthAgeMs || computedAt - sell.depth.knownAt > config.maxDepthAgeMs
+  const missingBook = [buy, sell].some(feed => !feed?.depth || feed.depth.instrumentId !== feed.instrument.id
+    || feed.depth.venue !== feed.instrument.venue || !feed.depth.bids.length || !feed.depth.asks.length)
+  if (missingBook) riskFlags.add('DEPTH_UNAVAILABLE')
+  const timestamps = [buy?.depth?.knownAt, sell?.depth?.knownAt, buy?.topOfBook?.observedAt, sell?.topOfBook?.observedAt]
+    .filter((time): time is number => time !== undefined && Number.isFinite(time) && time > 0)
+  const depthStale = timestamps.length !== 4 || computedAt - Math.min(...timestamps) > config.maxDepthAgeMs
+  const future = timestamps.some(time => time > computedAt)
+  const skew = Math.max(...timestamps) - Math.min(...timestamps) > (config.maxDepthSkewMs ?? 5_000)
+  const crossed = [buy?.depth, sell?.depth].some(book => book &&
+    Math.max(...book.bids.map(level => level.price)) > Math.min(...book.asks.map(level => level.price)))
+  const dataFresh = comparison.executableInputs && !missingBook && !depthStale && !future && !skew && !crossed
+  const entryNetEdgePct = dataFresh && executionEdgePct !== null && totalFee !== null ? executionEdgePct - totalFee : null
+  const roundTrip = dataFresh && buy && sell && target?.sufficientLiquidity
+    ? estimateRoundTrip(buy, sell, target, { buy: buyFee?.takerFeePct ?? null, sell: sellFee?.takerFeePct ?? null },
+      entryNetEdgePct, comparison, computedAt, config.holdingMinutes ?? 60)
+    : null
+  if (dataFresh && target?.sufficientLiquidity && !roundTrip) riskFlags.add('EXIT_DEPTH_INSUFFICIENT')
+  if (roundTrip?.fundingCostPct === null) riskFlags.add('HOLDING_COST_UNKNOWN')
+  const netEdgePct = roundTrip?.netEdgePct ?? null
   if (depthStale) riskFlags.add('DEPTH_STALE')
+  if (future) riskFlags.add('FUTURE_TIMESTAMP')
+  if (skew) riskFlags.add('DEPTH_TIME_SKEW')
+  if (crossed) riskFlags.add('CROSSED_DEPTH')
   if (!target?.sufficientLiquidity) riskFlags.add('INSUFFICIENT_LIQUIDITY')
-  if (totalFee === null) riskFlags.add('FEE_UNKNOWN')
+  if (buyFee?.takerFeePct == null || sellFee?.takerFeePct == null) riskFlags.add('FEE_UNKNOWN')
   if (netEdgePct !== null && netEdgePct <= config.minimumNetEdgePct) riskFlags.add('NON_POSITIVE_NET_EDGE')
   if (comparison.quality.issues.includes('QUOTE_ASSET_MISMATCH')) riskFlags.add('QUOTE_ASSET_MISMATCH')
   if (comparison.quality.issues.includes('SETTLE_ASSET_MISMATCH')) riskFlags.add('SETTLE_ASSET_MISMATCH')
   if (comparison.quality.issues.includes('FUTURE_TIMESTAMP')) riskFlags.add('FUTURE_TIMESTAMP')
   if (comparison.funding.windowMismatch === true) riskFlags.add('FUNDING_WINDOW_MISMATCH')
   if (comparison.funding.rateA === null || comparison.funding.rateB === null) riskFlags.add('FUNDING_UNAVAILABLE')
-  const classification = comparison.executableInputs && !depthStale && target?.sufficientLiquidity === true
-    && totalFee !== null && netEdgePct !== null && netEdgePct > config.minimumNetEdgePct
+  const classification = dataFresh && grossEdgePct !== null && grossEdgePct > 0 && target?.sufficientLiquidity === true
+    && totalFee !== null && netEdgePct !== null && netEdgePct > Math.max(0, config.minimumNetEdgePct)
     ? 'ACTIONABLE' as const : 'THEORETICAL' as const
-  const buyIsA = direction?.buyVenue === comparison.venueA
   const fundingBuy = buyIsA ? comparison.funding.rateA : comparison.funding.rateB
   const fundingSell = buyIsA ? comparison.funding.rateB : comparison.funding.rateA
   const nextBuy = buyIsA ? comparison.funding.nextFundingAtA : comparison.funding.nextFundingAtB
   const nextSell = buyIsA ? comparison.funding.nextFundingAtB : comparison.funding.nextFundingAtA
-  const availableDepth = target ? Math.min(target.buy.capacityNotional, target.sell.capacityNotional) : null
+  const availableDepth = target && buy && Number.isFinite(target.sell.capacityBase)
+    ? estimateDepthExecution(buy.instrument, buy.depth, 'BUY', config.targetNotional, target.sell.capacityBase).executedNotional
+    : null
   const flags = [...riskFlags]
   return {
     id: `CROSS:${comparison.id}`,
@@ -229,18 +268,18 @@ function crossOpportunity(
       buy: buyFee?.takerFeePct ?? null, sell: sellFee?.takerFeePct ?? null, total: totalFee,
       source: Object.fromEntries(venues.map((venue) => [venue, config.fees[venue].source])) as Record<VenueId, VenueFeeConfig['source']>,
     },
-    expectedSlippagePct: slippage, netEdgePct, targetNotional: config.targetNotional,
+    roundTrip, entryNetEdgePct, expectedSlippagePct: slippage, netEdgePct, targetNotional: config.targetNotional,
     availableDepth, depth: tiers,
     funding: {
       buyRate: fundingBuy, sellRate: fundingSell,
-      differential: fundingBuy !== null && fundingSell !== null ? fundingSell - fundingBuy : null,
+      differential: comparison.funding.differential !== null && fundingBuy !== null && fundingSell !== null ? fundingSell - fundingBuy : null,
       buyNextFundingAt: nextBuy, sellNextFundingAt: nextSell, windowMismatch: comparison.funding.windowMismatch,
     },
     quoteAgeMs: {
       buy: buyIsA ? comparison.quoteAgeMs.venueA : comparison.quoteAgeMs.venueB,
       sell: buyIsA ? comparison.quoteAgeMs.venueB : comparison.quoteAgeMs.venueA,
     },
-    dataFresh: comparison.executableInputs && !depthStale,
+    dataFresh,
     riskFlags: flags, quality: comparison.quality,
     liquidityUsd: availableDepth ?? 0,
     riskClass: classification === 'ACTIONABLE' && flags.length === 0 ? 'LOW' : flags.length <= 2 ? 'MED' : 'HIGH',
@@ -250,8 +289,9 @@ function crossOpportunity(
 
 function fundingOpportunity(comparison: RelativeValueComparison, cross: CrossExchangeOpportunity): FundingOpportunity {
   const rateA = comparison.funding.rateA, rateB = comparison.funding.rateB
-  const longVenue = rateA === null || rateB === null ? null : rateA <= rateB ? comparison.venueA : comparison.venueB
-  const shortVenue = rateA === null || rateB === null ? null : rateA <= rateB ? comparison.venueB : comparison.venueA
+  const difference = comparison.funding.differential
+  const longVenue = !difference ? null : difference > 0 ? comparison.venueA : comparison.venueB
+  const shortVenue = !difference ? null : difference > 0 ? comparison.venueB : comparison.venueA
   const riskFlags = new Set<OpportunityRiskFlag>(['EXIT_COST_NOT_MODELED'])
   if (rateA === null || rateB === null) riskFlags.add('FUNDING_UNAVAILABLE')
   if (comparison.funding.windowMismatch !== false) riskFlags.add('FUNDING_WINDOW_MISMATCH')
@@ -262,7 +302,7 @@ function fundingOpportunity(comparison: RelativeValueComparison, cross: CrossExc
     fundingByVenue: { [comparison.venueA]: rateA, [comparison.venueB]: rateB },
     intervalHoursByVenue: { [comparison.venueA]: comparison.funding.intervalHoursA, [comparison.venueB]: comparison.funding.intervalHoursB },
     nextFundingAtByVenue: { [comparison.venueA]: comparison.funding.nextFundingAtA, [comparison.venueB]: comparison.funding.nextFundingAtB },
-    fundingDifferential: rateA !== null && rateB !== null ? Math.abs(rateB - rateA) : null,
+    fundingDifferential: comparison.funding.differential === null ? null : Math.abs(comparison.funding.differential),
     annualizedDifferentialPct: comparison.funding.annualizedDifferentialPct === null ? null : Math.abs(comparison.funding.annualizedDifferentialPct),
     windowMismatch: comparison.funding.windowMismatch, riskFlags: [...riskFlags],
     riskClass: riskFlags.size <= 1 ? 'MED' : 'HIGH', liquidityUsd: cross.availableDepth ?? 0, updatedAt: comparison.computedAt,
@@ -279,7 +319,7 @@ function basisOpportunities(
     const reference = relative.fairValues.find((fair) => fair.asset === feed.instrument.base
       && fair.quote === feed.instrument.quote && fair.settle === feed.instrument.settle)
     const bid = feed.topOfBook?.bid ?? null, ask = feed.topOfBook?.ask ?? null
-    const midPrice = bid !== null && ask !== null && bid > 0 && ask > 0 ? (bid + ask) / 2 : null
+    const midPrice = reference?.contributingVenues.includes(feed.instrument.venue) && bid !== null && ask !== null ? (bid + ask) / 2 : null
     const fairValue = reference?.price ?? null
     return {
       id: `BASIS:${feed.instrument.base}:${feed.instrument.venue}`,
@@ -303,7 +343,7 @@ export function scanOpportunities(
   const crossExchange = relative.comparisons.map((comparison) => crossOpportunity(comparison, mappedFeeds, relative.computedAt, config))
     .sort((a, b) => (b.netEdgePct ?? Number.NEGATIVE_INFINITY) - (a.netEdgePct ?? Number.NEGATIVE_INFINITY) || a.id.localeCompare(b.id))
   const funding = relative.comparisons.map((comparison) => fundingOpportunity(comparison, crossExchange.find((row) => row.id === `CROSS:${comparison.id}`)!))
-    .sort((a, b) => (b.fundingDifferential ?? Number.NEGATIVE_INFINITY) - (a.fundingDifferential ?? Number.NEGATIVE_INFINITY) || a.id.localeCompare(b.id))
+    .sort((a, b) => (b.annualizedDifferentialPct ?? Number.NEGATIVE_INFINITY) - (a.annualizedDifferentialPct ?? Number.NEGATIVE_INFINITY) || a.id.localeCompare(b.id))
   const basis = basisOpportunities(relative, feeds, crossExchange)
   return {
     computedAt: relative.computedAt,

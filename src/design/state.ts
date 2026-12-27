@@ -119,17 +119,17 @@ const REGIME_LABEL: Record<MarketRegime, string> = {
 }
 /** [bar colour, foreground] for the regime track. */
 const REGIME_INK: Record<MarketRegime, [string, string]> = {
-  FOMO: ['#3B2E5C', '#6E5F91'],
-  DELEVERAGING: ['#5C2C29', '#8E5854'],
-  EARLY_RECOVERY: ['#5C3E22', '#8E6E4A'],
-  BROAD_RECOVERY: ['#5A4A20', '#8E7C48'],
+  FOMO: ['#3B2E5C', '#9182BA'],
+  DELEVERAGING: ['#5C2C29', '#B97772'],
+  EARLY_RECOVERY: ['#5C3E22', '#A9845A'],
+  BROAD_RECOVERY: ['#5A4A20', '#9C8A52'],
   ROTATION: ['#43C892', '#43C892'],
-  RISK_OFF: ['#1A2027', '#454D58'],
+  RISK_OFF: ['#1A2027', '#7E8796'],
 }
 export const regimeClass = (r: MarketRegime) => REGIME_CLASS[r] ?? 'b-mild'
 export const regimeLabel = (r: MarketRegime) => REGIME_LABEL[r] ?? r
 export const regimeInk = (r: MarketRegime, active: boolean): [string, string] => {
-  const [bar, fg] = REGIME_INK[r] ?? ['#1A2027', '#454D58']
+  const [bar, fg] = REGIME_INK[r] ?? ['#1A2027', '#7E8796']
   return active ? [fg, fg] : [bar, fg]
 }
 /** Fixed display order of the regime path. */
@@ -141,6 +141,17 @@ export const REGIME_ORDER: MarketRegime[] = [
   'ROTATION',
   'RISK_OFF',
 ]
+
+/* ── market structure ──────────────────────────────────────────────── */
+
+export const STRUCTURE_BADGE = {
+  RISK_REBUILD: 'ms-risk',
+  SHORT_COVERING: 'ms-short',
+  LEVERAGED_CHASE: 'ms-chase',
+  FAILED_RECOVERY: 'ms-failed',
+  NEUTRAL: 'ms-neutral',
+  INCOMPLETE: 'ms-incomplete',
+} as const
 
 /* ── quadrants + sectors ───────────────────────────────────────────── */
 
@@ -194,7 +205,8 @@ export const SECTORS: (Sector | 'All')[] = [
 /* ── directional ink ───────────────────────────────────────────────── */
 
 /** `up` / `dn` / `fl` for a signed metric, with a dead-band around zero. */
-export function tone(v: number, deadband = 0.05): 'up' | 'dn' | 'fl' {
+export function tone(v: number | null, deadband = 0.05): 'up' | 'dn' | 'fl' {
+  if (v === null) return 'fl'
   if (v > deadband) return 'up'
   if (v < -deadband) return 'dn'
   return 'fl'
@@ -203,9 +215,10 @@ export function tone(v: number, deadband = 0.05): 'up' | 'dn' | 'fl' {
 export const INK = {
   hi: '#F1F4F8',
   base: '#CDD5DF',
-  dim: '#848D9B',
-  faint: '#565E6A',
-  off: '#454D58',
+  // dim / faint / off mirror --color-ink-2 / -3 / -off.
+  dim: '#9AA3B1',
+  faint: '#7E8796',
+  off: '#7E8796',
   up: '#43C892',
   down: '#DB6660',
   amber: '#C99A3A',
@@ -220,10 +233,11 @@ export const INK = {
 } as const
 
 /** Volume-z ink: only a real expansion earns green. */
-export const volumeTone = (z: number) => (z >= 1.5 ? 'up' : z < 0 ? 'dn' : 'fl')
+export const volumeTone = (z: number | null) => (z === null ? 'fl' : z >= 1.5 ? 'up' : z < 0 ? 'dn' : 'fl')
 
 /** Taker-buy ink is centred on 0.50, not on zero. */
-export function takerColor(ratio01: number): string {
+export function takerColor(ratio01: number | null): string {
+  if (ratio01 === null) return INK.faint
   if (ratio01 >= 0.55) return INK.up
   if (ratio01 >= 0.5) return INK.base
   return INK.down

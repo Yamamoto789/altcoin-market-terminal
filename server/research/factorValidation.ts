@@ -1,3 +1,5 @@
+import { observationGroups, numeric as values, observedHitRate, observedMedian } from './observationStats.ts'
+import { isResearchInstrument } from './historicalUniverse.ts'
 import type { EmaState, Sector } from '../../handoff/types.ts'
 import type { BinanceSymbol, BinanceTicker, MarketCandle } from '../binance/types.ts'
 import type { RecoveryModelConfig } from '../config/model.ts'
@@ -62,11 +64,11 @@ export interface FactorObservation extends Record<string, unknown> {
   distanceFromEma20Pct: number
   excessRecoveryPct: number
   alphaZ: number
-  vsBtcPct: number
-  vsEthPct: number
-  vsSectorPct: number
-  volumeZ: number
-  takerBuyRatio: number
+  vsBtcPct: number | null
+  vsEthPct: number | null
+  vsSectorPct: number | null
+  volumeZ: number | null
+  takerBuyRatio: number | null
   forwardReturnPct: number | null
   forwardVsBtcPct: number | null
   forwardVsEthPct: number | null
@@ -137,16 +139,16 @@ export interface EmaStateSummary extends Record<string, unknown> {
   emaCategory: ResearchEmaCategory
   sampleCount: number
   medianForwardReturnPct: number
-  medianForwardVsBtcPct: number
-  medianForwardVsEthPct: number
-  medianForwardVsSectorPct: number
+  medianForwardVsBtcPct: number | null
+  medianForwardVsEthPct: number | null
+  medianForwardVsSectorPct: number | null
   hitRateVsEventEligiblePct: number
-  hitRateVsPointInTimeUniversePct: number
+  hitRateVsPointInTimeUniversePct: number | null
   /** @deprecated Compatibility alias for hitRateVsEventEligiblePct. */
   hitRateVsUniversePct: number
-  hitRateVsBtcPct: number
-  hitRateVsEthPct: number
-  hitRateVsSectorPct: number
+  hitRateVsBtcPct: number | null
+  hitRateVsEthPct: number | null
+  hitRateVsSectorPct: number | null
   medianForwardCloseMAEPct: number
   medianForwardCloseMaxDrawdownPct: number
   medianForwardIntrabarMAEPct: number
@@ -207,9 +209,14 @@ export function forwardOutcome(candles: MarketCandle[] | undefined, evaluationAt
   const start = lastKnown(candles, evaluationAt)
   const endAt = evaluationAt + forwardHours * 3_600_000
   const end = lastKnown(candles, endAt)
-  if (!candles || !start || !end || end.t <= start.t || end.closeTime > endAt || endAt - end.closeTime >= intervalMs) return null
+  if (!candles || !start || !end || start.c <= 0 || !Number.isFinite(start.c)
+    || start.closeTime !== start.t + intervalMs - 1 || end.t <= start.t || evaluationAt - start.closeTime >= intervalMs || endAt - end.closeTime >= intervalMs) return null
   const window = candles.filter((candle) => candle.t > start.t && candle.closeTime <= endAt)
-  if (!window.length) return null
+  // Keep one consistent, contiguous sample for endpoint returns and path-dependent risk metrics.
+  if (window.length !== forwardHours * 3_600_000 / intervalMs || window.some((bar, index) =>
+    bar.t !== start.t + (index + 1) * intervalMs || bar.closeTime !== start.closeTime + (index + 1) * intervalMs
+    || ![bar.c, bar.h, bar.l].every((price) => Number.isFinite(price) && price > 0)
+    || bar.l > bar.c || bar.h < bar.c)) return null
   const closeReturns = window.map((candle) => (candle.c - start.c) / start.c * 100)
   let runningPeak = start.c
   let trueMaxDrawdown = 0
@@ -230,23 +237,20 @@ export function forwardOutcome(candles: MarketCandle[] | undefined, evaluationAt
 const structuralCount = (excluded: { reason: string; count: number }[], computed: number) =>
   computed + (excluded.find((group) => group.reason === 'drawdown below event threshold')?.count ?? 0)
 
-const values = (rows: FactorObservation[], key: keyof FactorObservation) => rows.flatMap((row) => typeof row[key] === 'number' ? [row[key] as number] : [])
 const rate = (numerator: number, denominator: number) => denominator ? numerator / denominator * 100 : 0
 
 export function summarizeFactors(observations: FactorObservation[], coverage: EvaluationCoverage[]): FactorSummary[] {
   const summaries: FactorSummary[] = []
-  const groups = [...new Set(observations.map((row) => `${row.eventId}:${row.evaluationHours}:${row.forwardHours}`))]
-  for (const group of groups) {
-    const [eventId, evaluationText, forwardText] = group.split(':')
-    const evaluationHours = Number(evaluationText), forwardHours = Number(forwardText)
-    const rows = observations.filter((row) => row.eventId === eventId && row.evaluationHours === evaluationHours && row.forwardHours === forwardHours)
+  for (const group of observationGroups(observations)) {
+    const { eventId, evaluationHours, forwardHours } = group[0]
+    const rows = group
     const counts = coverage.find((item) => item.eventId === eventId && item.evaluationHours === evaluationHours)!
     const eventEligibleRawMedian = rows.find((row) => typeof row.eventEligibleMedianForwardReturn === 'number')?.eventEligibleMedianForwardReturn
       ?? median(values(rows, 'forwardReturnPct'))
     const pointInTimeUniverseRawMedian = rows.find((row) => typeof row.pointInTimeUniverseMedianForwardReturn === 'number')?.pointInTimeUniverseMedianForwardReturn ?? null
     for (const factor of FACTORS) for (const target of TARGETS) {
-      const factorRows = rows.filter((row) => typeof row[factor.key] === 'number')
-      const paired = factorRows.filter((row) => typeof row[target] === 'number')
+      const factorRows = rows.filter((row) => Number.isFinite(row[factor.key]))
+      const paired = factorRows.filter((row) => Number.isFinite(row[target]))
       const rawFactor = paired.map((row) => row[factor.key] as number)
       const oriented = rawFactor.map((value) => factor.direction === 'LOWER_IS_STRONGER' ? -value : value)
       const outcomes = paired.map((row) => row[target] as number)
@@ -256,10 +260,11 @@ export function summarizeFactors(observations: FactorObservation[], coverage: Ev
       const top = quintile ? ordered.slice(0, quintile) : [], bottom = quintile ? ordered.slice(-quintile) : []
       const topMedian = top.length ? median(top.map((item) => item.outcome)) : null
       const bottomMedian = bottom.length ? median(bottom.map((item) => item.outcome)) : null
+      const topRows = top.map((item) => item.row)
       summaries.push({
         eventId, evaluationHours, forwardHours, factor: factor.label, factorKey: factor.key, direction: factor.direction, target,
         totalUniverse: Number(counts.totalUniverse), eventEligible: Number(counts.eventEligible), structuralLowConfirmed: Number(counts.structuralLowConfirmed),
-        eligibleSample: rows.length, factorAvailable: factorRows.length, outcomeAvailable: rows.filter((row) => typeof row[target] === 'number').length,
+        eligibleSample: rows.length, factorAvailable: factorRows.length, outcomeAvailable: rows.filter((row) => Number.isFinite(row[target])).length,
         finalAnalysisSample: paired.length, spearman: spearmanRankCorrelation(rawFactor, outcomes),
         orientedSpearman: spearmanRankCorrelation(oriented, outcomes), topQuintileCount: top.length, bottomQuintileCount: bottom.length,
         topMedian, bottomMedian, medianSpread: topMedian === null || bottomMedian === null ? null : topMedian - bottomMedian,
@@ -267,9 +272,9 @@ export function summarizeFactors(observations: FactorObservation[], coverage: Ev
         topHitRateVsPointInTimeUniversePct: top.length && pointInTimeUniverseRawMedian !== null
           ? rate(top.filter((item) => item.row.forwardReturnPct! > pointInTimeUniverseRawMedian).length, top.length) : null,
         topHitRateVsUniversePct: top.length ? rate(top.filter((item) => item.row.forwardReturnPct! > eventEligibleRawMedian).length, top.length) : null,
-        topHitRateVsBtcPct: top.length ? rate(top.filter((item) => (item.row.forwardVsBtcPct ?? Number.NEGATIVE_INFINITY) > 0).length, top.length) : null,
-        topHitRateVsEthPct: top.length ? rate(top.filter((item) => (item.row.forwardVsEthPct ?? Number.NEGATIVE_INFINITY) > 0).length, top.length) : null,
-        topHitRateVsSectorPct: top.length ? rate(top.filter((item) => (item.row.forwardVsSectorPct ?? Number.NEGATIVE_INFINITY) > 0).length, top.length) : null,
+        topHitRateVsBtcPct: observedHitRate(values(topRows, 'forwardVsBtcPct')),
+        topHitRateVsEthPct: observedHitRate(values(topRows, 'forwardVsEthPct')),
+        topHitRateVsSectorPct: observedHitRate(values(topRows, 'forwardVsSectorPct')),
       })
     }
   }
@@ -278,11 +283,9 @@ export function summarizeFactors(observations: FactorObservation[], coverage: Ev
 
 export function summarizeEma(observations: FactorObservation[]): EmaStateSummary[] {
   const summaries: EmaStateSummary[] = []
-  const groups = [...new Set(observations.map((row) => `${row.eventId}:${row.evaluationHours}:${row.forwardHours}`))]
-  for (const group of groups) {
-    const [eventId, evaluationText, forwardText] = group.split(':')
-    const evaluationHours = Number(evaluationText), forwardHours = Number(forwardText)
-    const rows = observations.filter((row) => row.eventId === eventId && row.evaluationHours === evaluationHours && row.forwardHours === forwardHours && row.forwardReturnPct !== null)
+  for (const group of observationGroups(observations)) {
+    const { eventId, evaluationHours, forwardHours } = group[0]
+    const rows = group.filter((row) => row.forwardReturnPct !== null)
     const eventEligibleMedian = rows.find((row) => typeof row.eventEligibleMedianForwardReturn === 'number')?.eventEligibleMedianForwardReturn
       ?? median(rows.map((row) => row.forwardReturnPct!))
     const pointInTimeUniverseMedian = rows.find((row) => typeof row.pointInTimeUniverseMedianForwardReturn === 'number')?.pointInTimeUniverseMedianForwardReturn ?? null
@@ -290,15 +293,15 @@ export function summarizeEma(observations: FactorObservation[]): EmaStateSummary
       const members = rows.filter((row) => row.emaResearchCategory === category)
       summaries.push({
         eventId, evaluationHours, forwardHours, emaCategory: category, sampleCount: members.length,
-        medianForwardReturnPct: median(values(members, 'forwardReturnPct')), medianForwardVsBtcPct: median(values(members, 'forwardVsBtcPct')),
-        medianForwardVsEthPct: median(values(members, 'forwardVsEthPct')), medianForwardVsSectorPct: median(values(members, 'forwardVsSectorPct')),
+        medianForwardReturnPct: median(values(members, 'forwardReturnPct')), medianForwardVsBtcPct: observedMedian(values(members, 'forwardVsBtcPct')),
+        medianForwardVsEthPct: observedMedian(values(members, 'forwardVsEthPct')), medianForwardVsSectorPct: observedMedian(values(members, 'forwardVsSectorPct')),
         hitRateVsEventEligiblePct: rate(members.filter((row) => row.forwardReturnPct! > eventEligibleMedian).length, members.length),
-        hitRateVsPointInTimeUniversePct: pointInTimeUniverseMedian === null ? 0
+        hitRateVsPointInTimeUniversePct: pointInTimeUniverseMedian === null ? null
           : rate(members.filter((row) => row.forwardReturnPct! > pointInTimeUniverseMedian).length, members.length),
         hitRateVsUniversePct: rate(members.filter((row) => row.forwardReturnPct! > eventEligibleMedian).length, members.length),
-        hitRateVsBtcPct: rate(members.filter((row) => (row.forwardVsBtcPct ?? Number.NEGATIVE_INFINITY) > 0).length, members.length),
-        hitRateVsEthPct: rate(members.filter((row) => (row.forwardVsEthPct ?? Number.NEGATIVE_INFINITY) > 0).length, members.length),
-        hitRateVsSectorPct: rate(members.filter((row) => (row.forwardVsSectorPct ?? Number.NEGATIVE_INFINITY) > 0).length, members.length),
+        hitRateVsBtcPct: observedHitRate(values(members, 'forwardVsBtcPct')),
+        hitRateVsEthPct: observedHitRate(values(members, 'forwardVsEthPct')),
+        hitRateVsSectorPct: observedHitRate(values(members, 'forwardVsSectorPct')),
         medianForwardCloseMAEPct: median(values(members, 'forwardCloseMAEPct')),
         medianForwardCloseMaxDrawdownPct: median(values(members, 'forwardCloseMaxDrawdownPct')),
         medianForwardIntrabarMAEPct: median(values(members, 'forwardIntrabarMAEPct')),
@@ -316,6 +319,7 @@ export function validateFactors(input: {
   instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; tickers: Map<string, BinanceTicker>
   config: RecoveryModelConfig; options: ValidationOptions; totalUniverse: number
 }): FactorValidationResult {
+  const instruments = input.instruments.filter(isResearchInstrument)
   const observations: FactorObservation[] = [], evaluationCoverage: EvaluationCoverage[] = []
   const eventOnsetAt = input.options.eventOnsetAt ?? input.options.eventStartAt
   const eventDetectedAt = input.options.eventDetectedAt ?? input.options.eventStartAt
@@ -333,7 +337,7 @@ export function validateFactors(input: {
     }
     const config = { ...input.config, eventStartAt: eventOnsetAt, eventStressPeakAt: Math.min(input.options.stressPeakAt, evaluationAt) }
     let analysis: ReturnType<typeof analyzeRecoveryUniverse>
-    try { analysis = analyzeRecoveryUniverse({ ranking: input.instruments, candles: pointInTime, tickers: input.tickers, failures: new Map() }, config) }
+    try { analysis = analyzeRecoveryUniverse({ ranking: instruments, candles: pointInTime, tickers: input.tickers, failures: new Map() }, config) }
     catch {
       evaluationCoverage.push({ eventId, evaluationAt, evaluationHours, totalUniverse: input.totalUniverse, structuralLowConfirmed: 0, eventEligible: 0, excluded: 'snapshot unavailable' })
       continue
@@ -346,7 +350,7 @@ export function validateFactors(input: {
     for (const forwardHours of input.options.forwardHours) {
       const btc = forwardOutcome(input.candles.get('BTCUSDT'), evaluationAt, forwardHours, input.config.intervalMs)
       const eth = forwardOutcome(input.candles.get('ETHUSDT'), evaluationAt, forwardHours, input.config.intervalMs)
-      const outcomeBySymbol = new Map(input.instruments.map((instrument) => [instrument.symbol, forwardOutcome(input.candles.get(instrument.symbol), evaluationAt, forwardHours, input.config.intervalMs)]))
+      const outcomeBySymbol = new Map(instruments.map((instrument) => [instrument.symbol, forwardOutcome(input.candles.get(instrument.symbol), evaluationAt, forwardHours, input.config.intervalMs)]))
       const pointInTimeUniverseReturns = [...outcomeBySymbol.values()].flatMap((outcome) => outcome ? [outcome.returnPct] : [])
       const eventEligibleReturns = analysis.assets.flatMap((asset) => {
         const outcome = outcomeBySymbol.get(asset.symbol)
@@ -356,7 +360,7 @@ export function validateFactors(input: {
       const eventEligibleMedianForwardReturn = eventEligibleReturns.length ? median(eventEligibleReturns) : null
       for (const asset of analysis.assets) {
         const outcome = outcomeBySymbol.get(asset.symbol) ?? null
-        const peers = input.instruments.filter((instrument) => instrument.symbol !== asset.symbol && sectorFor(instrument.baseAsset) === asset.sector)
+        const peers = instruments.filter((instrument) => instrument.symbol !== asset.symbol && sectorFor(instrument.baseAsset) === asset.sector)
           .flatMap((instrument) => outcomeBySymbol.get(instrument.symbol)?.returnPct ?? null).filter((value): value is number => value !== null)
         const detail = analysis.details.get(asset.symbol)!
         const path = detail.series.candles.map((candle, index) => ({ t: candle.t, value: recoveryRatio(candle.c, asset.crash.structuralLow, asset.crash.fomoHigh), index }))

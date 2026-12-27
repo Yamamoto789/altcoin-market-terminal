@@ -104,19 +104,19 @@ export class CandleRepository {
     const statement = this.storage.connection().prepare(`
       INSERT INTO candles_15m (
         instrument_id, open_at, close_at, open, high, low, close, base_volume, quote_volume,
-        taker_buy_base, trade_count, known_at, ingested_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        taker_buy_base, taker_buy_quote, trade_count, known_at, ingested_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(instrument_id, open_at) DO UPDATE SET
         close_at=excluded.close_at, open=excluded.open, high=excluded.high, low=excluded.low,
         close=excluded.close, base_volume=excluded.base_volume, quote_volume=excluded.quote_volume,
-        taker_buy_base=excluded.taker_buy_base, trade_count=excluded.trade_count,
+        taker_buy_base=excluded.taker_buy_base, taker_buy_quote=excluded.taker_buy_quote, trade_count=excluded.trade_count,
         known_at=excluded.known_at, ingested_at=excluded.ingested_at
     `)
     this.storage.transaction(() => {
       for (const candle of candles) statement.run(
         candle.instrumentId, timestamp(candle.openAt, 'openAt'), timestamp(candle.closeAt, 'closeAt'),
         candle.open, candle.high, candle.low, candle.close, candle.baseVolume, candle.quoteVolume,
-        candle.takerBuyBase, candle.tradeCount, timestamp(candle.knownAt, 'knownAt'), timestamp(candle.ingestedAt, 'ingestedAt'),
+        candle.takerBuyBase, candle.takerBuyQuote ?? null, candle.tradeCount, timestamp(candle.knownAt, 'knownAt'), timestamp(candle.ingestedAt, 'ingestedAt'),
       )
     })
   }
@@ -124,13 +124,14 @@ export class CandleRepository {
   listRange(instrumentId: number, from: number, to: number): Candle15mRecord[] {
     const rows = this.storage.connection().prepare(`
       SELECT instrument_id, open_at, close_at, open, high, low, close, base_volume, quote_volume,
-             taker_buy_base, trade_count, known_at, ingested_at
+             taker_buy_base, taker_buy_quote, trade_count, known_at, ingested_at
       FROM candles_15m WHERE instrument_id = ? AND open_at BETWEEN ? AND ? ORDER BY open_at
     `).all(instrumentId, from, to) as Record<string, unknown>[]
     return rows.map((row) => ({
       instrumentId: Number(row.instrument_id), openAt: Number(row.open_at), closeAt: Number(row.close_at),
       open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close),
       baseVolume: Number(row.base_volume), quoteVolume: Number(row.quote_volume), takerBuyBase: Number(row.taker_buy_base),
+      ...(row.taker_buy_quote === null ? {} : { takerBuyQuote: Number(row.taker_buy_quote) }),
       tradeCount: row.trade_count === null ? null : Number(row.trade_count), knownAt: Number(row.known_at), ingestedAt: Number(row.ingested_at),
     }))
   }
@@ -221,6 +222,18 @@ export class EventSnapshotRepository {
     `).run(eventId, kind, timestamp(computedAt, 'computedAt'), encode(payload), encode(coverage))
   }
 
+  latestRotationAt(eventId: string): number | null {
+    const row = this.database.prepare("SELECT MAX(computed_at) AS at FROM event_snapshots WHERE event_id=? AND snapshot_kind='ROTATION'")
+      .get(eventId) as { at: number | null }
+    return row.at
+  }
+
+  overviewAt(eventId: string, computedAt: number): unknown {
+    const row = this.database.prepare("SELECT payload_json FROM event_snapshots WHERE event_id=? AND snapshot_kind='OVERVIEW' AND computed_at=?")
+      .get(eventId, computedAt) as { payload_json: string } | undefined
+    return row ? decode(row.payload_json) : null
+  }
+
   latest(eventId: string, kind: string): { computedAt: number; payload: unknown; coverage: unknown } | null {
     const row = this.database.prepare(`
       SELECT computed_at, payload_json, coverage_json FROM event_snapshots
@@ -234,6 +247,10 @@ export class EventSymbolRepository {
   constructor(private readonly storage: StorageDatabase) {}
 
   saveMany(eventId: string, computedAt: number, entries: { symbol: string; payload: unknown }[], coverage: unknown): void {
+    this.saveEncoded(eventId, computedAt, new Map(entries.map(entry => [entry.symbol, encode(entry.payload)])), coverage)
+  }
+
+  saveEncoded(eventId: string, computedAt: number, details: ReadonlyMap<string, string>, coverage: unknown): void {
     const statement = this.storage.connection().prepare(`
       INSERT INTO event_symbol_snapshots (event_id, symbol, computed_at, payload_json, coverage_json)
       VALUES (?, ?, ?, ?, ?)
@@ -242,7 +259,7 @@ export class EventSymbolRepository {
     `)
     const encodedCoverage = encode(coverage)
     this.storage.transaction(() => {
-      for (const entry of entries) statement.run(eventId, entry.symbol, timestamp(computedAt, 'computedAt'), encode(entry.payload), encodedCoverage)
+      for (const [symbol, json] of details) statement.run(eventId, symbol, timestamp(computedAt, 'computedAt'), json, encodedCoverage)
     })
   }
 
@@ -516,6 +533,11 @@ export class MaintenanceRepository {
         SELECT instrument_id, open_at FROM candles_15m WHERE close_at < ? ORDER BY close_at LIMIT ?
       )
     `, policy.candleBefore)
+    const marketSnapshots = run(`
+      DELETE FROM market_snapshots WHERE id IN (
+        SELECT id FROM market_snapshots WHERE computed_at < ? ORDER BY computed_at LIMIT ?
+      )
+    `, policy.candleBefore)
     const liquidations = run(`
       DELETE FROM market_structure_observations WHERE id IN (
         SELECT id FROM market_structure_observations
@@ -542,7 +564,7 @@ export class MaintenanceRepository {
     this.storage.connection().prepare('PRAGMA wal_checkpoint(PASSIVE)').get()
     return {
       startedAt, completedAt: Date.now(),
-      deleted: { candles, marketStructure, liquidations, venueHealth, stressDiagnostics },
+      deleted: { candles, marketSnapshots, marketStructure, liquidations, venueHealth, stressDiagnostics },
     }
   }
 }
@@ -550,6 +572,7 @@ export class MaintenanceRepository {
 export function createStorageRepositories(storage: StorageDatabase): StorageRepositories {
   const database = storage.connection()
   return {
+    transaction: operation => storage.transaction(operation),
     instruments: new InstrumentRepository(database), exchangeMetadata: new ExchangeMetadataRepository(database),
     candles: new CandleRepository(storage), marketSnapshots: new MarketSnapshotRepository(database),
     stressDiagnostics: new StressDiagnosticRepository(database), events: new EventRepository(database),

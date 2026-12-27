@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const directory = mkdtempSync(path.join(tmpdir(), 'deleveraging-production-'))
 const port = 18_000 + Math.floor(Math.random() * 1_000)
-const child = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server/index.ts'], {
+const child = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
   cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'],
   env: { ...process.env, NODE_ENV: 'production', API_HOST: '127.0.0.1', API_PORT: String(port),
     DATABASE_PATH: path.join(directory, 'production.sqlite'), VENUE_HTTP_TIMEOUT_MS: '1000', VENUE_HTTP_RETRY_LIMIT: '0' },

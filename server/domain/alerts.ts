@@ -43,7 +43,9 @@ const stringParameter = (rule: AlertRule, key: string): string | null => {
 }
 
 function eventFor(rule: AlertRule, context: AlertEvaluationContext, key: string, payload: Record<string, unknown>): AlertEvent {
-  const digest = createHash('sha256').update(`${rule.id}:${context.evaluatedAt}:${key}`).digest('hex').slice(0, 20)
+  const identity = rule.type === 'MARKET_STRESS_EVENT_DETECTED' && context.activeEventId
+    ? key : `${context.evaluatedAt}:${key}`
+  const digest = createHash('sha256').update(`${rule.id}:${identity}`).digest('hex').slice(0, 20)
   return {
     id: `ALERT-${digest}`, ruleId: rule.id, type: rule.type, symbol: rule.symbol,
     venue: rule.venue, status: 'TRIGGERED', payload,
@@ -60,7 +62,7 @@ export function evaluateAlertRules(rules: AlertRule[], context: AlertEvaluationC
     if (rule.type === 'MARKET_STRESS_EVENT_DETECTED') {
       const newlyStressed = context.marketStressActive && !context.previousMarketStressActive
       const newEvent = context.activeEventId !== null && context.activeEventId !== context.previousActiveEventId
-      if (newlyStressed || newEvent) events.push(eventFor(rule, context, context.activeEventId ?? 'stress', {
+      if ((newlyStressed && !context.activeEventId) || newEvent) events.push(eventFor(rule, context, context.activeEventId ?? 'stress', {
         eventId: context.activeEventId, marketStressActive: context.marketStressActive,
       }))
       continue
@@ -72,7 +74,9 @@ export function evaluateAlertRules(rules: AlertRule[], context: AlertEvaluationC
       const actionableOnly = rule.parameters.actionableOnly !== false
       for (const opportunity of context.opportunities) {
         if (rule.symbol && opportunity.symbol !== rule.symbol) continue
-        const previousEdge = previous.get(opportunity.id)?.netEdgePct ?? null
+        if (rule.venue && rule.venue !== opportunity.venueA && rule.venue !== opportunity.venueB) continue
+        const prior = previous.get(opportunity.id)
+        const previousEdge = actionableOnly && !prior?.actionable ? null : prior?.netEdgePct ?? null
         if ((!actionableOnly || opportunity.actionable) && opportunity.netEdgePct !== null && opportunity.netEdgePct >= threshold
           && (previousEdge === null || previousEdge < threshold)) {
           events.push(eventFor(rule, context, opportunity.id, { opportunityId: opportunity.id, netEdgePct: opportunity.netEdgePct, actionable: opportunity.actionable }))
@@ -107,12 +111,14 @@ export function evaluateAlertRules(rules: AlertRule[], context: AlertEvaluationC
         if (changed) events.push(eventFor(rule, context, `${current.symbol}:${condition}`, { symbol: current.symbol, condition }))
       } else if (rule.type === 'FUNDING_EXTREME') {
         const threshold = numericParameter(rule, 'absoluteRateGte')
-        if (threshold !== null && current.fundingRate !== null && Math.abs(current.fundingRate) >= threshold) {
+        if (threshold !== null && current.fundingRate !== null && Math.abs(current.fundingRate) >= threshold
+          && (previous?.fundingRate == null || Math.abs(previous.fundingRate) < threshold)) {
           events.push(eventFor(rule, context, `${current.symbol}:${current.fundingRate}`, { symbol: current.symbol, fundingRate: current.fundingRate, threshold }))
         }
       } else if (rule.type === 'OI_REGIME_CHANGE') {
         const threshold = numericParameter(rule, 'absoluteChangePctGte')
-        if (threshold !== null && current.oiChangePct !== null && Math.abs(current.oiChangePct) >= threshold) {
+        if (threshold !== null && current.oiChangePct !== null && Math.abs(current.oiChangePct) >= threshold
+          && (previous?.oiChangePct == null || Math.abs(previous.oiChangePct) < threshold)) {
           events.push(eventFor(rule, context, `${current.symbol}:${current.oiChangePct}`, { symbol: current.symbol, oiChangePct: current.oiChangePct, threshold }))
         }
       }

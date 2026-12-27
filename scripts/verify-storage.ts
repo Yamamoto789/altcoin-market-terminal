@@ -75,13 +75,26 @@ try {
     throw new Error('force rollback')
   }), /force rollback/)
   assert.equal(storage.connection().prepare("SELECT COUNT(*) count FROM watchlists WHERE id = 'rollback'").get()?.count, 0)
+  // Recreate the previous schema only in this temporary fixture. Reopening
+  // must migrate an existing row without inventing quote-side flow.
+  storage.connection().exec('ALTER TABLE candles_15m DROP COLUMN taker_buy_quote')
+  storage.connection().exec('DELETE FROM schema_migrations WHERE version = 5')
   storage.close()
 
   const reopened = new StorageDatabase(config)
   const persisted = createStorageRepositories(reopened)
   assert.deepEqual(persisted.watchlists.get(), ['BTCUSDT', 'ETHUSDT'])
   assert.equal(persisted.events.get('EVT-TEST')?.eventDetectedAt, now - 1_800_000)
-  assert.equal(persisted.candles.listRange(instrument.id, 0, now).length, 1)
+  const saved = persisted.candles.listRange(instrument.id, 0, now)
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].takerBuyQuote, undefined)
+  persisted.candles.upsertMany([{ ...saved[0], takerBuyQuote: 730 }])
+  assert.equal(persisted.candles.listRange(instrument.id, 0, now)[0].takerBuyQuote, 730)
+  assert.throws(() => persisted.transaction(() => {
+    persisted.watchlists.set(['TESTUSDT'])
+    throw new Error('nested rollback')
+  }), /nested rollback/)
+  assert.deepEqual(persisted.watchlists.get(), ['BTCUSDT', 'ETHUSDT'])
   assert.equal(persisted.marketSnapshots.latest()?.payload && (persisted.marketSnapshots.latest()!.payload as { status: string }).status, 'OK')
   assert.equal(persisted.stressDiagnostics.latest(1).length, 1)
   assert.equal(persisted.eventSnapshots.latest('EVT-TEST', 'OVERVIEW')?.computedAt, now)

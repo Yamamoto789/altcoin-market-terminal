@@ -235,6 +235,7 @@ function lcg(seed: number) {
  * milestone at its stated hour, the max-recovery peak, and the last price.
  */
 function buildSeries(a: RecoveryAsset): SymbolSeries {
+  if (a.flow.takerBuyRatio === null) throw new Error('Demo candles require a taker buy ratio')
   const { fomoHigh: fh, structuralLow: sl, wickLow } = a.crash
   const range = fh - sl
   const lvl = (p: number) => sl + (range * p) / 100
@@ -562,16 +563,16 @@ const SORTERS: Record<string, (a: RecoveryAsset) => number | string> = {
   rotationRank: a => a.rotationRank,
   symbol: a => a.symbol,
   lastPrice: a => a.lastPrice,
-  change24hPct: a => a.change24hPct,
+  change24hPct: a => a.change24hPct ?? Number.NEGATIVE_INFINITY,
   drawdownPct: a => a.crash.drawdownPct,
   recoveryPct: a => a.recovery.recoveryPct,
   recoveryPercentile: a => a.recovery.recoveryPercentile,
   t80Hours: a => a.recovery.t80Hours ?? Number.POSITIVE_INFINITY,
   deleveragingAlphaPct: a => a.relative.deleveragingAlphaPct,
   alphaZ: a => a.relative.alphaZ,
-  vsSectorPct: a => a.relative.vsSectorPct,
-  volumeZ: a => a.flow.volumeZ,
-  takerBuyRatio: a => a.flow.takerBuyRatio,
+  vsSectorPct: a => a.relative.vsSectorPct ?? Number.NEGATIVE_INFINITY,
+  volumeZ: a => a.flow.volumeZ ?? Number.NEGATIVE_INFINITY,
+  takerBuyRatio: a => a.flow.takerBuyRatio ?? Number.NEGATIVE_INFINITY,
 }
 
 const wrap = <T,>(data: T): Snapshot<T> => ({ data, computedAt: NOW, stale: false })
@@ -620,11 +621,11 @@ export class MockRotationRepository implements RotationRepository {
       if (q.sector && q.sector !== 'All' && a.sector !== q.sector) return false
       if (search && !a.base.startsWith(search)) return false
       if (q.quickFilter && !QUICK[q.quickFilter]?.(a)) return false
-      if (q.minLiquidityUsd && a.quoteVolume24h < q.minLiquidityUsd) return false
+      if (q.minLiquidityUsd && (a.quoteVolume24h ?? -Infinity) < q.minLiquidityUsd) return false
       if (q.crashSeverity?.length && !q.crashSeverity.includes(a.crash.severity)) return false
       if (q.recoveryState?.length && !q.recoveryState.includes(a.recovery.state)) return false
       if (q.emaState?.length && !q.emaState.includes(a.trend.state)) return false
-      if (q.minVolumeZ !== undefined && a.flow.volumeZ < q.minVolumeZ) return false
+      if (q.minVolumeZ !== undefined && (a.flow.volumeZ ?? -Infinity) < q.minVolumeZ) return false
       return true
     })
 
@@ -671,7 +672,7 @@ export class MockRotationRepository implements RotationRepository {
       sym.push((series.candles[b].c / base) * 100)
       btc.push(100 + (0.4 - alpha * 0.046) * f)
       eth.push(100 + (alpha * 0.213 - 0.6) * f)
-      sectorMedian.push(100 + (alpha - asset.relative.vsSectorPct) * f)
+      sectorMedian.push(100 + (alpha - (asset.relative.vsSectorPct ?? 0)) * f)
     }
 
     const range = asset.crash.fomoHigh - asset.crash.structuralLow
@@ -683,16 +684,17 @@ export class MockRotationRepository implements RotationRepository {
     return wrap({ asset, series, relativeStrength: { t, symbol: sym, btc, eth, sectorMedian }, recoveryPath })
   }
 
-  async getMarketMap(_eventId: string, sector?: Sector | 'All') {
+  async getMarketMap(_eventId: string, sector?: Sector | 'All', minLiquidityUsd = 0) {
     await delay()
-    const rows = ASSETS.filter(a => !sector || sector === 'All' || a.sector === sector)
+    const rows = ASSETS.filter(a => (!sector || sector === 'All' || a.sector === sector)
+      && (!minLiquidityUsd || (a.quoteVolume24h !== null && a.quoteVolume24h >= minLiquidityUsd)))
     const points: MarketMapPoint[] = rows.map(a => ({
       symbol: a.symbol,
       base: a.base,
       sector: a.sector,
       x: a.recovery.recoveryPercentile,
       y: a.relative.deleveragingAlphaPct,
-      size: a.quoteVolume24h,
+      size: a.quoteVolume24h ?? 0,
       emaState: a.trend.state,
       recoveryPct: a.recovery.recoveryPct,
       quadrant: quadrantOf(a.recovery.recoveryPercentile, a.relative.deleveragingAlphaPct),

@@ -18,7 +18,7 @@ export interface MetricGroupSpec {
   rows: Metric[]
 }
 
-const dir = (v: number) => (v > 0 ? INK.up : v < 0 ? INK.down : INK.base)
+const dir = (v: number | null) => (v === null ? INK.faint : v > 0 ? INK.up : v < 0 ? INK.down : INK.base)
 
 export function metricGroups(a: RecoveryAsset, compact = false): MetricGroupSpec[] {
   const { crash, recovery, relative, flow, trend } = a
@@ -96,8 +96,9 @@ export function metricGroups(a: RecoveryAsset, compact = false): MetricGroupSpec
     {
       key: 'Volume Z',
       value: sigma(flow.volumeZ),
-      sub: compact ? undefined : '30d',
-      color: flow.volumeZ >= 1.5 ? INK.up : INK.base,
+      sub: compact ? undefined : 'vs pre-event',
+      color: flow.volumeZ === null ? INK.faint : flow.volumeZ >= 1.5 ? INK.up : INK.base,
+      hint: 'Volume since the structural low against equal-length windows before the event.',
     },
     {
       key: 'Taker buy',

@@ -35,7 +35,7 @@ abstract class BaseProtocol implements VenueStreamProtocol {
 
 export class BinanceStreamProtocol extends BaseProtocol {
   readonly venue = 'BINANCE' as const
-  readonly url = 'wss://fstream.binance.com/ws'
+  readonly url = 'wss://fstream.binance.com/public/stream'
 
   subscribe(instruments: NormalizedInstrument[]): string[] {
     return instruments.length === 0 ? [] : [JSON.stringify({

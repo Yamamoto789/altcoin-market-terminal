@@ -68,6 +68,15 @@ assert.deepEqual(quality.semantics, {
   unavailableEncoding: 'NULL', measuredZeroEncoding: '0', confidenceMeaning: 'DATA_COMPLETENESS_ONLY',
 })
 
+const synced = structuredClone(feeds)
+synced.feeds[1].topOfBook!.observedAt = now
+synced.feeds[0].ticker!.observedAt = Number.NaN
+const syncedQuality = buildDataQualitySnapshot({
+  feeds: synced, capabilities: {}, relative: buildRelativeValueSnapshot(synced), opportunities, liquidationCoverageFrom: null,
+})
+assert.equal(syncedQuality.alignment.maxObservedSkewMs, 0, 'zero clock skew is measured, not missing')
+assert.equal(syncedQuality.instruments[0].fields.ticker.state, 'MISSING')
+
 const empty = buildDataQualitySnapshot({
   feeds: { computedAt: now, venues: [], feeds: [] }, capabilities: {},
   relative: { computedAt: now, stale: true, coverage: { perpetualFeeds: 0, assets: 0, possiblePairs: 0, computedPairs: 0, executablePairs: 0 }, fairValues: [], comparisons: [] },

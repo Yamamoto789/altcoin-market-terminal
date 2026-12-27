@@ -1,5 +1,7 @@
 import path from 'node:path'
 import { readFile } from 'node:fs/promises'
+import { DEFAULT_EXCLUDED } from '../server/binance/universe.ts'
+import { isResearchInstrument } from '../server/research/historicalUniverse.ts'
 import type { MarketCandle } from '../server/binance/types.ts'
 import type {
   NormalizedFunding, NormalizedLiquidation, NormalizedOpenInterest,
@@ -7,7 +9,7 @@ import type {
 import { defaultMarketStructureThresholds } from '../server/domain/marketStructureState.ts'
 import { parseArgs, toCsv, writeResearchOutput } from '../server/research/cli.ts'
 import {
-  buildResearchV2CoverageReport,
+  buildResearchV2CoverageReport, buildResearchV2PointInTimeUniverses, type ResearchV2EventAnchor,
   type ResearchV2EventUniverse, type ResearchV2Sample, type ResearchV2SymbolSeries,
 } from '../server/research/v2/marketStructureResearch.ts'
 import { StorageDatabase, createStorageRepositories } from '../server/storage/index.ts'
@@ -67,59 +69,68 @@ try {
   if ((eventsFile && !universeFile) || (!eventsFile && universeFile)) {
     throw new Error('--events-file and --universe-file must be supplied together')
   }
-  let events: ResearchV2EventUniverse[]
+  const universe = { universeSize: 100, liquidityLookbackDays: 7, preCrashLookbackHours: 72, emaWarmupBars: 200, intervalMs: 900_000 }
+  let anchors: ResearchV2EventAnchor[] = []
+  let events: ResearchV2EventUniverse[] = []
   if (eventsFile && universeFile) {
     const [eventRows, universeRows] = await Promise.all([
       readFile(path.resolve(eventsFile), 'utf8').then(parseCsv),
       readFile(path.resolve(universeFile), 'utf8').then(parseCsv),
     ])
-    const symbolsByEvent = new Map<string, string[]>()
+    const symbolsByEvent = new Map<string, Set<string>>()
+    const knownAtByEvent = new Map<string, number>()
     for (const row of universeRows) {
       if (row.included !== 'true' || !row.eventId || !row.symbol) continue
-      symbolsByEvent.set(row.eventId, [...(symbolsByEvent.get(row.eventId) ?? []), row.symbol.toUpperCase()])
+      const symbol = row.symbol.trim().toUpperCase()
+      if (!symbol.endsWith('USDT') || DEFAULT_EXCLUDED.has(symbol)) continue
+      if (row.universeKnownAt) {
+        const knownAt = Number(row.universeKnownAt)
+        if (!Number.isSafeInteger(knownAt) || (knownAtByEvent.has(row.eventId) && knownAtByEvent.get(row.eventId) !== knownAt)) {
+          throw new Error(`Invalid or inconsistent universeKnownAt for ${row.eventId}`)
+        }
+        knownAtByEvent.set(row.eventId, knownAt)
+      }
+      const symbols = symbolsByEvent.get(row.eventId) ?? new Set<string>()
+      symbols.add(symbol)
+      symbolsByEvent.set(row.eventId, symbols)
     }
     events = eventRows.flatMap((row) => {
       const eventOnsetAt = Number(row.onsetAt ?? row.eventOnsetAt)
       const eventDetectedAt = Number(row.detectedAt ?? row.eventDetectedAt)
       if (!row.eventId || !Number.isSafeInteger(eventOnsetAt) || !Number.isSafeInteger(eventDetectedAt)
         || eventDetectedAt < from || eventDetectedAt > to) return []
+      const knownAt = knownAtByEvent.get(row.eventId) ?? eventOnsetAt - 1
+      if (knownAt >= eventOnsetAt || eventOnsetAt > eventDetectedAt) throw new Error(`Expected PRE_ONSET universe for ${row.eventId}`)
       return [{
         eventId: row.eventId, eventOnsetAt, eventDetectedAt, sample,
-        universeKnownAt: eventOnsetAt - 1,
+        universeKnownAt: knownAt,
         evaluationAt: eventDetectedAt + evaluationHours * 3_600_000,
-        universeSource: 'HISTORICAL_POINT_IN_TIME' as const,
+        universeSource: 'DECLARED_PRE_ONSET_CSV' as const,
         symbols: [...new Set(symbolsByEvent.get(row.eventId) ?? [])].sort(),
       }]
     }).sort((left, right) => left.eventDetectedAt - right.eventDetectedAt)
   } else {
-    const storedEvents = repositories.events.list(10_000)
+    anchors = repositories.events.list(10_000)
       .filter((event) => event.eventDetectedAt >= from && event.eventDetectedAt <= to)
       .sort((left, right) => left.eventDetectedAt - right.eventDetectedAt)
-    events = storedEvents.map((event) => {
-      const rotation = repositories.eventSnapshots.latest(event.id, 'ROTATION')?.payload
-      const rotationSymbols = Array.isArray(rotation)
-        ? rotation.flatMap((row) => {
-          const symbol = record(row)?.symbol
-          return typeof symbol === 'string' ? [symbol.toUpperCase()] : []
-        }) : []
-      const anchorSymbols = record(event.anchors) ? Object.keys(record(event.anchors)!) : []
-      return {
-        eventId: event.id, eventOnsetAt: event.eventOnsetAt, eventDetectedAt: event.eventDetectedAt,
-        sample, universeKnownAt: event.eventOnsetAt - 1,
-        evaluationAt: event.eventDetectedAt + evaluationHours * 3_600_000,
-        universeSource: 'PERSISTED_EVENT_SNAPSHOT',
-        symbols: [...new Set(rotationSymbols.length ? rotationSymbols : anchorSymbols)].sort(),
-      }
-    })
+      .map((event) => ({ eventId: event.id, eventOnsetAt: event.eventOnsetAt, eventDetectedAt: event.eventDetectedAt }))
   }
   const instrumentRecords = repositories.instruments.list('BINANCE')
+  const candidates = instrumentRecords.map((instrument) => ({
+    symbol: instrument.venueSymbol, baseAsset: instrument.base, quoteAsset: instrument.quote,
+    contractType: instrument.marketType, status: instrument.status,
+  })).filter(isResearchInstrument)
   const instruments = new Map(instrumentRecords.map((instrument) => [instrument.venueSymbol, instrument]))
   // Source ranges remain informative even when no event archive exists yet.
-  const allSymbols = [...new Set([...events.flatMap((event) => event.symbols), ...instrumentRecords.map((instrument) => instrument.venueSymbol)])]
-  const firstEvaluation = Math.min(...events.map((event) => event.evaluationAt))
-  const lastEvaluation = Math.max(...events.map((event) => event.evaluationAt))
+  const allSymbols = new Set([...events.flatMap((event) => event.symbols), ...candidates.map((instrument) => instrument.symbol)])
+  const evaluations = [...events.map((event) => event.evaluationAt), ...anchors.map((event) => event.eventDetectedAt + evaluationHours * 3_600_000)]
+  const firstEvaluation = Math.min(...evaluations)
+  const lastEvaluation = Math.max(...evaluations)
   const historyFrom = Number.isFinite(firstEvaluation)
-    ? firstEvaluation - Math.max(35 * 86_400_000, defaultMarketStructureThresholds.windowMs + defaultMarketStructureThresholds.maximumAlignmentGapMs)
+    ? Math.min(
+        firstEvaluation - Math.max(35 * 86_400_000, defaultMarketStructureThresholds.windowMs + defaultMarketStructureThresholds.maximumAlignmentGapMs),
+        ...anchors.map((event) => event.eventOnsetAt - universe.liquidityLookbackDays * 86_400_000),
+      )
     : 0
   const historyTo = Number.isFinite(lastEvaluation) ? lastEvaluation : Date.now()
   const intervals = repositories.coverageIntervals.list('BINANCE', 'LIQUIDATION', historyFrom, historyTo)
@@ -152,13 +163,20 @@ try {
       liquidationCoverageIntervals: intervals,
     })
   }
-  const { report, features } = buildResearchV2CoverageReport({ events, series })
+  if (!eventsFile) {
+    events = buildResearchV2PointInTimeUniverses({
+      events: anchors, sample, evaluationHours, instruments: candidates, universe,
+      candles: new Map([...series].map(([symbol, data]) => [symbol, data.candles])),
+    })
+  }
+  const { report, features } = buildResearchV2CoverageReport({ events, series, sample })
   await Promise.all([
     writeResearchOutput('v2/coverage-summary.json', `${JSON.stringify(report, null, 2)}\n`),
     writeResearchOutput('v2/feature-coverage.csv', toCsv(features)),
     writeResearchOutput('v2/event-coverage.csv', toCsv(report.eventCoverage)),
     writeResearchOutput('v2/coverage-config.json', `${JSON.stringify({
       namespace: 'RESEARCH_V2', mode, sample, evaluationHours, databasePath,
+      universe: eventsFile ? 'DECLARED_PRE_ONSET_CSV' : { ...universe, timing: 'PRE_ONSET' },
       eventsFile: eventsFile ? path.resolve(eventsFile) : null,
       universeFile: universeFile ? path.resolve(universeFile) : null,
       from: Number.isFinite(from) ? from : null, to: Number.isFinite(to) ? to : null,

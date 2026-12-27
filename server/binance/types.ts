@@ -5,6 +5,7 @@ export interface BinanceSymbol {
   baseAsset: string
   quoteAsset: string
   contractType: string
+  underlyingType?: string
   status: string
 }
 
@@ -22,6 +23,7 @@ export interface BinanceTicker {
 export interface MarketCandle extends Candle {
   closeTime: number
   quoteVolume: number
+  takerBuyQuote?: number
   tradeCount?: number
 }
 

@@ -150,6 +150,14 @@ assert.equal(partialLiquidations.liquidations.observedShortNotional, 0)
 assert(partialLiquidations.dataQuality.completeness < riskRebuild.dataQuality.completeness)
 assert.equal(partialLiquidations.dataQuality.confidenceMeaning, 'DATA_COMPLETENESS_ONLY')
 
+const midway = buildMarketStructureState(fixture({
+  endPrice: 102, endOi: 99.5, fundingRate: 0.0002, takerBuyRatio: 0.55,
+  liquidationCoverageFrom: windowStart + interval / 2, liquidations: [shortLiquidation(5000)],
+}))
+assert.equal(midway.liquidations.observedShortNotional, 5000)
+assert.equal(midway.liquidations.observedShortToQuoteVolumePct, null)
+assert.equal(midway.state, 'NEUTRAL')
+
 const futureFunding: NormalizedFunding = {
   symbol: 'TESTUSDT', exchangeTimestamp: evaluationAt + 1, knownAt: evaluationAt + 1,
   ingestedAt: evaluationAt + 1, fundingRate: 0.01, markPrice: 100, rateType: 'Regular',
@@ -168,6 +176,39 @@ const misalignedOi = buildMarketStructureState(fixture({
 }))
 assert.equal(misalignedOi.state, 'INCOMPLETE')
 assert.equal(misalignedOi.openInterest.changePct, null)
+
+const original = fixture({ endPrice: 102, endOi: 102, fundingRate: 0.0002, takerBuyRatio: 0.55 })
+for (const bars of [original.candles.filter((_, i) => i !== 4), [original.candles[0], original.candles[16]]]) {
+  const gap = buildMarketStructureState({ ...original, candles: bars })
+  assert.equal(gap.state, 'INCOMPLETE')
+  assert.equal(gap.takerFlow.imbalance, null)
+  assert(gap.dataQuality.missingFields.includes('takerFlow.window'))
+  assert.equal(gap.liquidations.observedQuoteVolume, null)
+}
+const current = {
+  symbol: 'TESTUSDT', exchangeTimestamp: evaluationAt + 1, knownAt: evaluationAt + 100, ingestedAt: evaluationAt + 100,
+  lastFundingRate: 0.0003, nextFundingTime: evaluationAt + 3600000, markPrice: 101, indexPrice: 101,
+  fundingIntervalHours: 1, adjustedCap: null, adjustedFloor: null,
+}
+const nearBoundary = {
+  ...original, currentFunding: current,
+  openInterest: original.openInterest.map((row) => ({
+    ...row, exchangeTimestamp: row.exchangeTimestamp + 1, knownAt: row.knownAt + 1, ingestedAt: evaluationAt + 100,
+  })),
+}
+const before = buildMarketStructureState(nearBoundary)
+assert.equal(before.funding.source, 'HISTORY')
+assert.equal(before.openInterest.changePct, null)
+const after = buildMarketStructureState({ ...nearBoundary, evaluationAt: evaluationAt + 5_000 })
+assert.equal(after.window.endAt, evaluationAt)
+assert.equal(after.funding.source, 'CURRENT')
+assert.equal(after.funding.knownAt, current.knownAt)
+assert.equal(after.openInterest.changePct, 2)
+assert.equal(after.state, 'RISK_REBUILD')
+const staleFunding = buildMarketStructureState({ ...nearBoundary, evaluationAt: evaluationAt + 60_010,
+  currentFundingStaleAfterMs: 60_000 })
+assert.equal(staleFunding.state, 'INCOMPLETE')
+assert(staleFunding.reasonCodes.includes('STALE_FUNDING_INPUT'))
 
 const market = {
   computedAt: evaluationAt,

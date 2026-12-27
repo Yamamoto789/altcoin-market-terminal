@@ -1,3 +1,4 @@
+import './config/environment.ts'
 import Fastify from 'fastify'
 import { BinanceClient } from './binance/client.ts'
 import { modelConfig } from './config/model.ts'
@@ -17,7 +18,8 @@ import { operationalLog } from './observability/operationalLog.ts'
 const port = Number(process.env.API_PORT ?? 8787)
 const host = process.env.API_HOST ?? '127.0.0.1'
 const app = Fastify({ logger: false })
-const client = new BinanceClient({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit })
+const venueHttp = new FetchJsonTransport(venueHttpConfigFromEnv({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit }))
+const client = new BinanceClient({ transport: venueHttp, timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit })
 let database: StorageDatabase | null = null
 try {
   database = new StorageDatabase(storageConfigFromEnv())
@@ -30,7 +32,6 @@ const repositories = database ? createStorageRepositories(database) : null
 const cache = new MarketDataCache(client, modelConfig, repositories)
 const marketStructure = new BinanceMarketStructureService(client, cache, repositories, marketStructureConfigFromEnv())
 const service = new SnapshotService(cache, modelConfig, repositories, marketStructure)
-const venueHttp = new FetchJsonTransport(venueHttpConfigFromEnv({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit }))
 const venueFeeds = new MultiVenueFeedManager(createVenueAdapters(venueHttp), repositories, multiVenueFeedConfigFromEnv())
 const opportunities = new OpportunityService(venueFeeds, repositories)
 const maintenance = new StorageMaintenanceService(repositories)

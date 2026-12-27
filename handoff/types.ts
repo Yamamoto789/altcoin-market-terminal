@@ -72,6 +72,7 @@ export type Venue = 'BINANCE' | 'OKX' | 'BYBIT'
 export interface MarketEvent {
   id: string                          // 'EVT-2608-21A'
   status: 'ACTIVE' | 'CLOSED'
+  closeReason?: 'HISTORY_LIMIT'
   regime: MarketRegime
   regimeSince: number                 // epoch ms
   startedAt: number                   // epoch ms — legacy alias of eventOnsetAt
@@ -131,9 +132,9 @@ export interface RecoveryMetrics {
 
 /** Group 3 of 5. */
 export interface RelativeStrengthMetrics {
-  vsBtcPct: number                    // outperformance since the structural low
-  vsEthPct: number
-  vsSectorPct: number
+  vsBtcPct: number | null                    // outperformance since the structural low
+  vsEthPct: number | null
+  vsSectorPct: number | null
   deleveragingAlphaPct: number        // vs the universe median recovery path
   alphaZ: number                      // cross-sectional z-score
   sectorRank: number
@@ -154,9 +155,9 @@ export interface TrendState {
 
 /** Group 5 of 5. */
 export interface FlowMetrics {
-  volumeZ: number                     // vs 30d baseline for the same interval
-  takerBuyRatio: number               // 0..1, cumulative since the structural low
-  quoteVolume24h: number              // USD notional
+  volumeZ: number | null                     // vs equal-length pre-event windows
+  takerBuyRatio: number | null               // 0..1, cumulative since the structural low
+  quoteVolume24h: number | null              // USD notional
   openInterestUsd: number | null      // null until the OI module ships
 }
 
@@ -173,8 +174,8 @@ export interface RecoveryAsset {
   eventId: string
 
   lastPrice: number
-  change24hPct: number
-  quoteVolume24h: number
+  change24hPct: number | null
+  quoteVolume24h: number | null
 
   /** Ordering only. Never rendered as a quality score. */
   rotationRank: number
@@ -241,9 +242,9 @@ export interface SymbolSeries {
 export interface RelativeStrengthSeries {
   t: number[]                         // epoch ms, shared x-axis
   symbol: number[]
-  btc: number[]
-  eth: number[]
-  sectorMedian: number[]
+  btc: (number | null)[]
+  eth: (number | null)[]
+  sectorMedian: (number | null)[]
 }
 
 export interface RecoveryPathPoint {
@@ -272,7 +273,7 @@ export interface BreadthMetric {
   pct: number                         // 0..100
   count: number
   universeSize: number
-  delta1hPp: number                   // percentage points vs 1h ago
+  delta1hPp: number | null                   // percentage points vs 1h ago
   /** true when a falling value is the healthy direction (BELOW_CRASH_MIDPOINT) */
   inverted: boolean
 }
@@ -481,6 +482,7 @@ export type AppDataState =
   | 'ERROR'
 
 export interface HealthStatus {
+  pendingEventId?: string | null
   ok: boolean
   ready: boolean
   modelReady: boolean
@@ -513,7 +515,7 @@ export interface RotationRepository {
   getOverview(eventId: string): Promise<Snapshot<OverviewSnapshot>>
   queryRotation(query: RotationQuery): Promise<Snapshot<RotationPage>>
   getSymbolDetail(eventId: string, symbol: string): Promise<Snapshot<SymbolDetail>>
-  getMarketMap(eventId: string, sector?: Sector | 'All'): Promise<Snapshot<{
+  getMarketMap(eventId: string, sector?: Sector | 'All', minLiquidityUsd?: number): Promise<Snapshot<{
     points: MarketMapPoint[]
     quadrants: QuadrantAggregate[]
   }>>

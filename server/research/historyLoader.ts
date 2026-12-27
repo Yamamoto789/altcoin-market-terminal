@@ -62,7 +62,7 @@ export function auditCandleSeries(symbol: string, candles: MarketCandle[], expec
 
 const intervalMs = 15 * 60_000
 const firstOpenAtOrAfter = (timestamp: number) => Math.ceil(timestamp / intervalMs) * intervalMs
-const lastClosedOpen = (timestamp: number) => Math.floor((timestamp - intervalMs) / intervalMs) * intervalMs
+export const lastClosedOpen = (timestamp: number) => Math.floor((timestamp + 1 - intervalMs) / intervalMs) * intervalMs
 
 export class ResearchHistoryLoader {
   constructor(

@@ -35,6 +35,42 @@ assert.deepEqual({
   retries: retryTransport.status()[0].totalRetries,
 }, { requests: 1, attempts: 3, successes: 1, failures: 0, retries: 2 })
 
+for (const status of [418, 429]) {
+  let clock = 0, calls = 0
+  const limited = new FetchJsonTransport({
+    timeoutMs: 1_000, retryLimit: 2, retryMaxMs: 500, defaultOriginPolicy: { concurrency: 1 },
+  }, {
+    now: () => clock,
+    sleep: async () => { throw new Error('long bans must not pin the request queue') },
+    fetch: (async () => {
+      calls += 1
+      return calls === 1 ? json({}, { status, headers: { 'retry-after': '3600' } }) : json({ ok: true })
+    }) as typeof fetch,
+  })
+  await Promise.all([
+    assert.rejects(limited.request({ url: 'https://limited.test/data' }), VenueHttpError),
+    assert.rejects(limited.request({ url: 'https://limited.test/queued' }), VenueCircuitOpenError),
+  ])
+  assert.equal(calls, 1)
+  assert.equal(limited.status()[0].circuit, 'OPEN')
+  await limited.request({ url: 'https://other.test/data' })
+  clock = 3_600_000
+  await limited.request({ url: 'https://limited.test/recovery' })
+  assert.equal(calls, 3)
+}
+
+let quotaClock = 0, quotaCalls = 0
+const quota = new FetchJsonTransport({ timeoutMs: 1000, retryLimit: 0, defaultOriginPolicy: { concurrency: 1 } }, {
+  now: () => quotaClock,
+  sleep: async ms => { quotaClock += ms },
+  fetch: (async () => ++quotaCalls === 1 ? json({}, { status: 429, headers: { 'retry-after': '0.25' } }) : json({})) as typeof fetch,
+})
+await Promise.all([
+  assert.rejects(quota.request({ url: 'https://quota.test/first' }), VenueHttpError),
+  quota.request({ url: 'https://quota.test/second' }),
+])
+assert.equal(quotaClock, 250, 'Retry-After applies to queued peers even with no retries')
+
 let permanentCalls = 0
 const permanent = new FetchJsonTransport({ timeoutMs: 1_000, retryLimit: 3, circuitFailureThreshold: 1 }, {
   fetch: (async () => { permanentCalls += 1; return json({}, { status: 400 }) }) as typeof fetch,

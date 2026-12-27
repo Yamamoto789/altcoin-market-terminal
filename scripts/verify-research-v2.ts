@@ -113,6 +113,7 @@ const historicalCandles = (quoteVolume: number, count = 10): MarketCandle[] => A
     v: 10, quoteVolume, takerBuyBase: 5 }
 })
 const instruments: BinanceSymbol[] = [
+  { symbol: 'BTCUSDT', baseAsset: 'BTC', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'TRADING' },
   { symbol: 'AAAUSDT', baseAsset: 'AAA', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'TRADING' },
   { symbol: 'BBBUSDT', baseAsset: 'BBB', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'TRADING' },
   { symbol: 'LATEUSDT', baseAsset: 'LATE', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'TRADING' },
@@ -122,7 +123,9 @@ const pointInTime = buildResearchV2PointInTimeUniverses({
   events: [{ eventId: 'EVT-HIST', eventOnsetAt: onset, eventDetectedAt: onset + sixHours }],
   sample: 'DEVELOPMENT', evaluationHours: 4, instruments,
   candles: new Map([
-    ['AAAUSDT', historicalCandles(2_000)], ['BBBUSDT', historicalCandles(1_000)],
+    ['BTCUSDT', historicalCandles(100_000)],
+    ['AAAUSDT', historicalCandles(2_000)],
+    ['BBBUSDT', historicalCandles(1_000).map((row) => row.t < onset ? row : { ...row, quoteVolume: 9_000_000 })],
     ['LATEUSDT', historicalCandles(5_000, 1).map((row) => ({ ...row, t: onset, closeTime: onset + sixHours - 1 }))],
   ]),
   universe: { universeSize: 1, liquidityLookbackDays: 1, preCrashLookbackHours: 12, emaWarmupBars: 2, intervalMs: sixHours },
@@ -130,5 +133,17 @@ const pointInTime = buildResearchV2PointInTimeUniverses({
 assert.deepEqual(pointInTime[0].symbols, ['AAAUSDT'])
 assert.equal(pointInTime[0].universeKnownAt, onset - 1)
 assert.equal(pointInTime[0].evaluationAt, onset + sixHours + 4 * 3_600_000)
+
+const [empty] = buildResearchV2PointInTimeUniverses({
+  events: [{ eventId: 'EVT-SHORT', eventOnsetAt: onset, eventDetectedAt: onset + sixHours }],
+  sample: 'DEVELOPMENT', evaluationHours: 4, instruments, candles: new Map([['AAAUSDT', historicalCandles(2_000)]]),
+  universe: { universeSize: 100, liquidityLookbackDays: 7, preCrashLookbackHours: 72, emaWarmupBars: 200, intervalMs: sixHours },
+})
+assert.deepEqual(empty.symbols, [])
+const emptyCoverage = buildResearchV2CoverageReport({ events: [empty], series: new Map() })
+assert.equal(emptyCoverage.report.eventCoverage[0].eligibleSymbols, 0)
+assert.equal(emptyCoverage.features.length, 0)
+assert.throws(() => buildResearchV2Feature({ ...event, universeKnownAt: event.eventDetectedAt }, series), /Invalid universe/)
+assert.equal(buildResearchV2CoverageReport({ events: [], series: new Map(), sample: 'OOS' }).report.sample, 'OOS')
 
 console.log('✓ Research V2 point-in-time features, universe, separation, and coverage verified')

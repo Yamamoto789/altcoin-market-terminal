@@ -68,12 +68,26 @@ assert.ok(Math.abs(comparison.rawMidSpreadPct! - 2.941176470588235) < 1e-12)
 assert.equal(comparison.bestDirection?.buyVenue, 'BINANCE')
 assert.equal(comparison.bestDirection?.sellVenue, 'OKX')
 assert.ok(Math.abs(comparison.bestDirection!.executableSpreadPct! - 1.9801980198019802) < 1e-12)
-assert.equal(comparison.funding.differential, 0.0001)
+assert.equal(comparison.funding.differential, null)
+assert.equal(comparison.funding.annualizedDifferentialPct, null)
 assert.ok(Math.abs(comparison.funding.annualizedPctA! - 10.95) < 1e-12)
 assert.ok(Math.abs(comparison.funding.annualizedPctB! - 43.8) < 1e-12)
 assert.equal(comparison.funding.windowMismatch, true)
 assert.ok(comparison.quality.issues.includes('FUNDING_WINDOW_MISMATCH'))
 assert.equal(comparison.quality.status, 'PARTIAL')
+
+const future = buildRelativeValueSnapshot(snapshot([
+  feed({ venue: 'BINANCE', bid: 100, ask: 101, observedAt: now + 10_000 }),
+  feed({ venue: 'OKX', bid: 103, ask: 102 }),
+]))
+assert.deepEqual(future.fairValues[0].contributingVenues, [])
+assert.equal(future.fairValues[0].price, null)
+assert.equal(future.comparisons[0].executableInputs, false)
+const expired = feed({ venue: 'BINANCE', bid: 100, ask: 101 })
+expired.funding!.knownAt = now - 120_001
+const expiredFunding = buildRelativeValueSnapshot(snapshot([expired, feed({ venue: 'OKX', bid: 102, ask: 103 })]))
+assert.equal(expiredFunding.comparisons[0].funding.rateA, null)
+assert.equal(expiredFunding.comparisons[0].funding.differential, null)
 
 const stale = buildRelativeValueSnapshot(snapshot([
   feed({ venue: 'BINANCE', bid: 100, ask: 101 }),

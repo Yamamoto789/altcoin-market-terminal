@@ -33,23 +33,26 @@ try {
     barOpenAt: knownAt - 1, barCloseAt: knownAt, knownAt, coveragePct: 100, conditionsMet: 0,
     stressActive: false, payload: {}, createdAt: now,
   })
+  for (const computedAt of [now - 300, now - 200, now]) repositories.marketSnapshots.save({
+    id: String(computedAt), computedAt, stale: false, coverage: {}, payload: {}, createdAt: now,
+  })
   const policy = {
     candleBefore: now - 100, marketStructureBefore: now - 100, liquidationBefore: now - 100,
     venueHealthBefore: now - 100, stressDiagnosticBefore: now - 100, batchSize: 1,
   }
   const first = repositories.maintenance.prune(policy)
-  assert.deepEqual(first.deleted, { candles: 1, marketStructure: 1, liquidations: 1, venueHealth: 1, stressDiagnostics: 1 })
+  assert.deepEqual(first.deleted, { candles: 1, marketStructure: 1, liquidations: 1, venueHealth: 1, stressDiagnostics: 1, marketSnapshots: 1 })
   const connection = database.connection()
   const count = (table: string) => Number((connection.prepare(`SELECT COUNT(*) count FROM ${table}`).get() as { count: number }).count)
   assert.equal(count('candles_15m'), 2, 'one bounded batch must leave one old and one current candle')
   const second = repositories.maintenance.prune(policy)
-  assert.deepEqual(second.deleted, { candles: 1, marketStructure: 1, liquidations: 1, venueHealth: 1, stressDiagnostics: 1 })
+  assert.deepEqual(second.deleted, { candles: 1, marketStructure: 1, liquidations: 1, venueHealth: 1, stressDiagnostics: 1, marketSnapshots: 1 })
   assert.equal(count('candles_15m'), 1)
   assert.equal(count('market_structure_observations'), 2)
   assert.equal(count('venue_health'), 1)
   assert.equal(count('stress_diagnostics'), 1)
   const third = repositories.maintenance.prune(policy)
-  assert.deepEqual(third.deleted, { candles: 0, marketStructure: 0, liquidations: 0, venueHealth: 0, stressDiagnostics: 0 })
+  assert.deepEqual(third.deleted, { candles: 0, marketStructure: 0, liquidations: 0, venueHealth: 0, stressDiagnostics: 0, marketSnapshots: 0 })
 
   const service = new StorageMaintenanceService(repositories, {
     intervalMs: 60_000, candleRetentionMs: 1_000, marketStructureRetentionMs: 1_000,

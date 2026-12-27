@@ -1,3 +1,7 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type { BinanceSymbol, MarketCandle } from '../server/binance/types.ts'
 import { modelConfig } from '../server/config/model.ts'
@@ -10,6 +14,12 @@ import {
   type HistoricalUniverseConfig,
 } from '../server/research/historicalUniverse.ts'
 import { runMultiEventValidation, type MultiEventResearchConfig } from '../server/research/researchPipeline.ts'
+import { forwardOutcome, summarizeEma, summarizeFactors } from '../server/research/factorValidation.ts'
+import { aggregateEmaEvents, interactionTests } from '../server/research/multiEventValidation.ts'
+import { reserveReplayOutput, writeResearchOutput } from '../server/research/cli.ts'
+import { lastClosedOpen } from '../server/research/historyLoader.ts'
+import { readDevelopmentReports, replayCacheInventory } from '../server/research/replayInputs.ts'
+import { sourceTreeHash } from '../server/research/oosValidation.ts'
 
 const BAR = 15 * 60_000
 const T0 = 1_730_000_000_000 - (1_730_000_000_000 % BAR)
@@ -80,6 +90,43 @@ same(
   'point-in-time Top-8 membership must equal the exact event-universe selector',
 )
 
+assert.deepEqual(directUniverse.selected.map((item) => item.symbol),
+  Array.from({ length: 8 }, (_, index) => `ALT${index}USDT`))
+const sparse = new Map(candles)
+sparse.set('ALT0USDT', candles.get('ALT0USDT')!.filter((bar) => bar.t !== membershipTimestamp))
+const sparseSet = historicalMarketStressDiagnosticsForUniverseSizes({
+  matrix: buildHistoricalFeatureMatrix({ instruments, candles: sparse, universe, windowBars }),
+  from: membershipTimestamp, to: membershipTimestamp + BAR,
+  universeSizes: [{ key: 'TOP_2', size: 2 }], stress, minCoveragePct: 80,
+}).get('TOP_2')!
+assert.deepEqual(sparseSet.membershipByTimestamp.get(membershipTimestamp), ['ALT0USDT', 'ALT1USDT'])
+assert.equal(sparseSet.diagnostics[0].coveragePct, 50)
+assert.equal(sparseSet.diagnostics[0].sufficientCoverage, false)
+assert.deepEqual(sparseSet.membershipByTimestamp.get(membershipTimestamp + BAR), ['ALT1USDT', 'ALT2USDT'])
+assert.deepEqual(sparseSet.diagnostics, historicalMarketStressDiagnosticsLegacy({
+  instruments, candles: sparse, from: membershipTimestamp, to: membershipTimestamp + BAR,
+  universe: { ...universe, universeSize: 2 }, windowBars, stress, minCoveragePct: 80,
+}))
+
+const damaged = series(2)
+damaged[5].quoteVolume = NaN
+const recovered = buildHistoricalFeatureMatrix({
+  instruments: [instrument('ALT0USDT')], candles: new Map([['ALT0USDT', damaged]]), universe, windowBars,
+}).series[0].liquidity
+assert.equal(recovered.has(T0 + 205 * BAR), false)
+assert.equal(recovered.has(T0 + 206 * BAR), true)
+
+const pathBars = series(3).slice(0, 6)
+const asOf = pathBars[1].closeTime
+assert.equal(lastClosedOpen(asOf), pathBars[1].t)
+assert.equal(lastClosedOpen(asOf - 1), pathBars[0].t)
+assert.equal(forwardOutcome(pathBars, asOf, 1, BAR)?.window.length, 4)
+for (const missing of [1, 3, 5]) {
+  assert.equal(forwardOutcome(pathBars.filter((_, index) => index !== missing), asOf, 1, BAR), null)
+}
+assert.equal(forwardOutcome([...pathBars.slice(0, 3), pathBars[2], ...pathBars.slice(4)], asOf, 1, BAR), null)
+assert.equal(forwardOutcome(pathBars.map((bar, index) => index === 3 ? { ...bar, h: NaN } : bar), asOf, 1, BAR), null)
+
 const research: MultiEventResearchConfig = {
   from, to, universeSize: 8, liquidityLookbackDays: 1, evaluationHours: [4], forwardHours: [12],
   stressProfile: 'HISTORICAL_BREADTH', eventStress: stress, cooldownBars: 8, universeTimingMode: 'PRE_ONSET',
@@ -123,7 +170,82 @@ const legacyH1 = h1(legacyResult)
 ok(legacyH1.eventRows.length > 0 && legacyH1.aggregate.length > 0, 'fixture must produce H1 IC and spread rows')
 same(h1(optimizedResult), legacyH1, 'H1 IC and top-bottom spread must be identical')
 
+const sample = optimizedResult.observations.find((row) => row.forwardReturnPct !== null)!
+const isoId = new Date(sample.eventDetectedAt).toISOString()
+const nullableRows = Array.from({ length: 10 }, (_, index) => ({
+  ...sample, eventId: isoId, forwardVsBtcPct: index === 0 ? 1 : null, forwardVsEthPct: null,
+  forwardVsSectorPct: null, pointInTimeUniverseMedianForwardReturn: null, volumeZ: null,
+}))
+const [ema] = summarizeEma(nullableRows)
+assert.equal(ema.hitRateVsBtcPct, 100)
+assert.equal(ema.hitRateVsEthPct, null)
+assert.equal(ema.hitRateVsPointInTimeUniversePct, null)
+assert.equal(aggregateEmaEvents([ema])[0].medianEventForwardVsBtcPct, 1)
+assert.equal(aggregateEmaEvents([ema])[0].medianHitRateVsSectorPct, null)
+const factors = summarizeFactors(nullableRows, optimizedResult.coverageRows.map((row) => ({ ...row, eventId: isoId })))
+assert.equal(factors.find((row) => row.factorKey === 'volumeZ')?.factorAvailable, 0)
+assert.equal(factors.find((row) => row.target === 'forwardReturnPct')?.topHitRateVsEthPct, null)
+const h2 = interactionTests(nullableRows).find((row) => row.scope === 'EVENT_EQUAL' && row.hypothesis === 'B_RETENTION_AND_EMA_HOLD')
+assert.equal(h2?.eventCount, 0)
+assert.equal(h2?.medianEventSpread, null)
+
+// Exercise the writer and digest only against a disposable synthetic tree.
+const previous = process.cwd()
+const scratch = await mkdtemp(path.join(os.tmpdir(), 'research-integrity-'))
+try {
+  process.chdir(scratch)
+  await assert.rejects(readDevelopmentReports({ from, to }), (error: Error) =>
+    ['research-summary.json', 'events.csv', 'event-stress-diagnostics.csv', 'interaction-tests.csv']
+      .every(file => error.message.includes(`research/output/multi-event/${file}`)))
+  assert.deepEqual((await replayCacheInventory()).map(cache => cache.files), [0, 0])
+  assert.deepEqual(await readdir(scratch), [], 'checking missing reports must not create cache or output directories')
+
+  // Detect two distinct crashes and load the actual reports from the disposable run.
+  const second = 520 * BAR
+  const paired = new Map([...candles].map(([symbol, rows]) => [symbol, [
+    ...rows, ...rows.map(bar => ({ ...bar, t: bar.t + second, closeTime: bar.closeTime + second })),
+  ]]))
+  const pairedRun = await runMultiEventValidation({
+    instruments, candles: paired, model: fixtureModel, research: { ...research, to: to + second },
+  })
+  const reports = await readDevelopmentReports({ from, to: to + second })
+  assert.equal(reports.developmentSummary.eventsUsable, 2)
+  assert.equal(reports.developmentEvents.length, 2)
+  assert.equal(reports.developmentEvents[1].eventId, pairedRun.events[1].eventId)
+  assert.notEqual(reports.developmentEvents[0].eventId, reports.developmentEvents[1].eventId)
+  assert.equal(reports.developmentDiagnostics.length, pairedRun.diagnostics.length)
+  assert.equal(reports.developmentInteractions.length, pairedRun.interactions.length)
+  await assert.rejects(readDevelopmentReports({ from, to }), /date range/)
+  await writeFile('research/output/multi-event/events.csv', '')
+  await assert.rejects(readDevelopmentReports({ from, to: to + second }), /inconsistent events.csv count/)
+  assert.deepEqual(await readdir('research/output'), ['multi-event'])
+
+  await assert.rejects(reserveReplayOutput(undefined), /run-id/)
+  await assert.rejects(reserveReplayOutput('../escape'), /run-id/)
+  await assert.rejects(writeResearchOutput('x/../oos/sample.csv', 'unsafe'), /immutable/)
+  await assert.rejects(writeResearchOutput('../../escape.csv', 'unsafe'), /outside/)
+  const prefix = await reserveReplayOutput('fixture')
+  await assert.rejects(reserveReplayOutput('fixture'), { code: 'EEXIST' })
+  const output = await writeResearchOutput(`${prefix}summary.csv`, 'original')
+  await assert.rejects(writeResearchOutput(`${prefix}summary.csv`, 'changed'), { code: 'EEXIST' })
+  await symlink(path.dirname(output), 'research/output/alias', 'dir')
+  await assert.rejects(writeResearchOutput('alias/summary.csv', 'changed'), /symlinks/)
+  assert.equal(await readFile(output, 'utf8'), 'original')
+  await mkdir('server')
+  await writeFile('server/calc.ts', '1')
+  const initialHash = await sourceTreeHash(scratch)
+  await writeFile('local-only.command', 'ignored')
+  await writeResearchOutput('report.csv', 'ignored')
+  await writeFile('server/cache.json', 'ignored')
+  assert.equal(await sourceTreeHash(scratch), initialHash)
+  await writeFile('server/calc.ts', '2')
+  assert.notEqual(await sourceTreeHash(scratch), initialHash)
+} finally {
+  process.chdir(previous)
+  await rm(scratch, { recursive: true, force: true })
+}
+
 console.log(failures.length
   ? `✗ ${failures.length} feature-matrix regression failure(s):\n  ${failures.join('\n  ')}`
-  : '✓ research feature matrix exactly matches the legacy engine')
+  : '✓ research point-in-time matrix, outcome paths, missing values and replay safeguards verified')
 process.exit(failures.length ? 1 : 0)

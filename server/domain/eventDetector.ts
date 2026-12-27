@@ -149,6 +149,7 @@ function estimateOnset(diagnostics: MarketStressDiagnostic[], detectedIndex: num
   for (let index = detectedIndex - 1; index >= earliest; index -= 1) {
     const current = diagnostics[index]
     const next = diagnostics[index + 1]
+    if (current.barCloseAt + 1 !== next.barOpenAt) break
     const deterioration = current.sufficientCoverage && (
       current.breadthDown10Pct >= config.minBreadth10Pct ||
       next.breadthDown10Pct - current.breadthDown10Pct >= config.minBreadthAccelerationPct
@@ -199,6 +200,8 @@ export function detectEventEpisodes(
   let cooldownRemaining = 0
   for (let index = 0; index < diagnostics.length; index += 1) {
     const diagnostic = diagnostics[index]
+    if (index > 0 && diagnostic.barOpenAt !== diagnostics[index - 1].barCloseAt + 1) inactiveRun = 0
+    if (!diagnostic.sufficientCoverage) { inactiveRun = 0; continue }
     if (detectedIndex === null) {
       if (cooldownRemaining > 0) { cooldownRemaining -= 1; continue }
       if (diagnostic.stressActive) { detectedIndex = index; lastStressIndex = index; inactiveRun = 0 }

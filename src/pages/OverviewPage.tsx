@@ -3,12 +3,11 @@
  * is the recovery" before any symbol is named.
  */
 
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
 import {
   Badge,
-  ErrorBanner,
   Label,
   Panel,
   PanelHeader,
@@ -17,13 +16,17 @@ import {
   SectionBand,
   SectionRegion,
   StatCell,
-  StaleRibbon,
 } from '@/components/primitives'
+import { EmptyRow, SnapshotNotice } from '@/components/SnapshotNotice'
 import { BreadthTimeline, DistributionHistogram } from '@/components/charts/Statistical'
-import { useActiveEvent, useOverview, usePollingSnapshot, useWatchlist } from '@/data/hooks'
-import { useClock, useRepository } from '@/data/repository'
-import { useAppData } from '@/data/app-state'
-import { useI18n } from '@/i18n'
+import { useEventScope, useOverview, usePollingSnapshot, type AsyncResult } from '@/data/hooks'
+import { useClock, useNow, useRepository } from '@/data/repository'
+import { useAppData, useEventVerdict, useFeedHealth } from '@/data/app-state'
+import { DEFAULT_COVERAGE_FLOOR_PCT, coverageState, nextBarClose, type EventVerdict, type FeedHealth } from '@/data/freshness'
+import { rowProps, scrollRegion } from '@/lib/focus'
+import { useHotkeys } from '@/lib/hotkeys'
+import { symbolPath } from '@/lib/navigation'
+import { useI18n, type TranslationKey } from '@/i18n'
 import {
   INK,
   REGIME_ORDER,
@@ -38,11 +41,12 @@ import {
   DASH,
   deltaPp,
   duration,
+  imbalance,
   notional,
   pct,
   price,
-  ratio,
   signedPct,
+  snapshotStamp,
   utcDate,
   utcStamp,
   utcTime,
@@ -51,28 +55,62 @@ import type { BreadthMetric, MarketEvent, RecoveryAsset, SectorAggregate } from 
 import type { AlwaysOnSymbol } from '@/data/terminal-types'
 import { enumLabel } from '@/i18n/display'
 
-function CurrentExtremes({ weakest, strongest, locale }: { weakest: AlwaysOnSymbol[]; strongest: AlwaysOnSymbol[]; locale: 'en' | 'zh-TW' }) {
+const FEED_CELL: Record<FeedHealth, { short: TranslationKey; long: TranslationKey; ink: string }> = {
+  DEMO: { short: 'shell.demo', long: 'overview.feedDemo', ink: INK.purple },
+  CONNECTING: { short: 'shell.connecting', long: 'overview.feedConnecting', ink: INK.blue },
+  LIVE: { short: 'shell.live', long: 'overview.feedLive', ink: INK.up },
+  STALE: { short: 'shell.stale', long: 'overview.feedStale', ink: INK.amber },
+  DEGRADED: { short: 'shell.degraded', long: 'overview.feedDegraded', ink: INK.orange },
+  DISCONNECTED: { short: 'shell.disconnected', long: 'overview.feedDisconnected', ink: INK.down },
+}
+const QUALITY_BADGE = { FRESH: 'q-fresh', STALE: 'q-stale', PARTIAL: 'q-partial' } as const
+/** What the no-baseline Overview says, per verdict. ACTIVE only reaches it behind its own header. */
+const NONE_FACE = {
+  title: 'overview.noActiveTitle', meta: 'overview.noActiveMeta', status: 'shell.monitoring', badge: 'b-monitor', ink: INK.base,
+  cell: 'overview.eventNone', a: 'overview.noQualifyingEpisode', b: 'overview.criteriaNotSatisfied',
+} as const
+const VERDICT_FACE = {
+  ACTIVE: NONE_FACE,
+  NONE: NONE_FACE,
+  PENDING: {
+    title: 'overview.pendingTitle', meta: 'overview.pendingMeta', status: 'shell.pending', badge: 'b-delev', ink: INK.down,
+    cell: 'overview.eventPending', a: 'overview.pendingMeta', b: 'overview.pendingDetail',
+  },
+  UNKNOWN: {
+    title: 'overview.unknownTitle', meta: 'overview.unknownMeta', status: 'shell.unknown', badge: 'b-warn', ink: INK.amber,
+    cell: 'overview.eventUnknown', a: 'overview.noVerdict', b: 'overview.verdictNeeds',
+  },
+} as const
+const COVERAGE_CELL = {
+  OK: { label: 'overview.coverageOk', ink: INK.base },
+  LOW: { label: 'overview.coverageLow', ink: INK.amber },
+  UNKNOWN: { label: 'overview.coverageUnknown', ink: INK.faint },
+} as const
+
+function CurrentExtremes({ weakest, strongest, result, locale }: { weakest: AlwaysOnSymbol[]; strongest: AlwaysOnSymbol[]; result: AsyncResult<unknown>; locale: 'en' | 'zh-TW' }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
+  const stale = Boolean(result.error || result.snapshot?.stale)
+  const quality = (row: AlwaysOnSymbol) => (stale ? 'STALE' : row.dataQuality.missing.length ? 'PARTIAL' : 'FRESH')
   const zh = locale === 'zh-TW'
   const headers = zh ? ['標的','價格','6h','6h 跌幅','相對 EMA20','相對 EMA200','主動買比','資料品質'] : ['Symbol','Price','6h','DD 6h','vs EMA20','vs EMA200','Taker','Quality']
   return <div className="overview-extremes-region flex h-[186px] min-h-0 shrink-0">{[
     { title: t('overview.weakest6h'), rows: weakest },
     { title: t('overview.strongest6h'), rows: strongest },
-  ].map((group) => <Panel key={group.title} title={group.title} note={t('overview.currentNotEventRelative')} className="w-1/2 min-w-0 border-r border-rule-2 last:border-r-0"><div className="min-h-0 flex-1 overflow-hidden"><table className="rt overview-extremes-table table-fixed w-full"><colgroup>{[94,76,60,66,70,74,60,80].map((width, index) => <col key={index} style={{ width: `${width / 580 * 100}%` }} />)}</colgroup><thead><tr>{headers.map((header, index) => <th key={header} className={index === 0 ? 'l' : ''}>{header}</th>)}</tr></thead><tbody>{group.rows.map((row) => <tr key={row.symbol}><td className="l n text-ink-hi">{row.symbol}</td><td className="n">{price(row.lastClose)}</td><td className="n">{signedPct(row.returnsPct.h6, 2)}</td><td className="n">{signedPct(row.drawdown6hPct, 2)}</td><td className="n">{signedPct(row.distanceFromEma20Pct, 2)}</td><td className="n">{signedPct(row.distanceFromEma200Pct, 2)}</td><td className="n">{row.takerBuyRatio24h === null ? DASH : pct(row.takerBuyRatio24h * 100, 1)}</td><td><Badge variant={row.dataQuality.missing.length ? 'q-partial' : 'q-fresh'}>{enumLabel(row.dataQuality.missing.length ? 'PARTIAL' : 'FRESH', locale)}</Badge></td></tr>)}</tbody></table></div></Panel>)}</div>
+  ].map((group) => <Panel key={group.title} title={group.title} note={t('overview.currentNotEventRelative')} className="w-1/2 min-w-0 border-r border-rule-2 last:border-r-0"><div className="min-h-0 flex-1 overflow-hidden"><table className="rt overview-extremes-table table-fixed w-full"><colgroup>{[94,76,60,66,70,74,60,80].map((width, index) => <col key={index} style={{ width: `${width / 580 * 100}%` }} />)}</colgroup><thead><tr>{headers.map((header, index) => <th key={header} className={index === 0 ? 'l' : ''}>{header}</th>)}</tr></thead><tbody>{group.rows.map((row, index) => <tr key={row.symbol} {...rowProps({ tabbable: index === 0, activate: () => navigate(symbolPath(row.symbol, 'overview')) })}><td className="l n text-ink-hi">{row.symbol}</td><td className="n">{price(row.lastClose)}</td><td className="n">{signedPct(row.returnsPct.h6, 2)}</td><td className="n">{signedPct(row.drawdown6hPct, 2)}</td><td className="n">{signedPct(row.distanceFromEma20Pct, 2)}</td><td className="n">{signedPct(row.distanceFromEma200Pct, 2)}</td><td className="n">{row.takerBuyRatio24h === null ? DASH : pct(row.takerBuyRatio24h * 100, 1)}</td><td><Badge variant={QUALITY_BADGE[quality(row)]}>{enumLabel(quality(row), locale)}</Badge></td></tr>)}{group.rows.length ? null : <EmptyRow colSpan={8} result={result} empty={DASH} />}</tbody></table></div></Panel>)}</div>
 }
 
 function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNode; monitor?: ReactNode; eventContent?: ReactNode }) {
-  const { health, lastPolledAt } = useAppData()
+  const app = useAppData()
+  const { health, lastPolledAt } = app
   const { t, tr, locale } = useI18n()
   const repository = useRepository()
-  const statusRun = useCallback(() => repository.getMarketStatus!(), [repository])
-  const breadthRun = useCallback(() => repository.getMarketBreadth!(), [repository])
-  const symbolsRun = useCallback(() => repository.getMarketSymbols!(), [repository])
-  const stressRun = useCallback(() => repository.getMarketStress!(), [repository])
-  const statusQuery = usePollingSnapshot(statusRun, 'overview:market-status', 60_000, Boolean(repository.getMarketStatus))
-  const breadthQuery = usePollingSnapshot(breadthRun, 'overview:market-breadth', 60_000, Boolean(repository.getMarketBreadth))
-  const symbolsQuery = usePollingSnapshot(symbolsRun, 'overview:market-symbols', 60_000, Boolean(repository.getMarketSymbols))
-  const stressQuery = usePollingSnapshot(stressRun, 'overview:market-stress', 60_000, Boolean(repository.getMarketStress))
+  const feed = useFeedHealth()
+  const now = useNow(15_000)
+  const statusQuery = usePollingSnapshot(repository.getMarketStatus ? () => repository.getMarketStatus!() : undefined, 'overview:market-status', 60_000, Boolean(repository.getMarketStatus))
+  const breadthQuery = usePollingSnapshot(repository.getMarketBreadth ? () => repository.getMarketBreadth!() : undefined, 'overview:market-breadth', 60_000, Boolean(repository.getMarketBreadth))
+  const symbolsQuery = usePollingSnapshot(repository.getMarketSymbols ? () => repository.getMarketSymbols!() : undefined, 'overview:market-symbols', 60_000, Boolean(repository.getMarketSymbols))
+  const stressQuery = usePollingSnapshot(repository.getMarketStress ? () => repository.getMarketStress!() : undefined, 'overview:market-stress', 60_000, Boolean(repository.getMarketStress))
   const marketStatus = statusQuery.data
   const marketBreadth = breadthQuery.data
   const currentSymbols = symbolsQuery.data?.rows ?? []
@@ -80,11 +118,23 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
   const candidateText = signedPct(candidate?.medianDrawdownPct, 2)
   const observedAt = candidate && 'knownAt' in candidate ? candidate.knownAt
     : candidate && 'at' in candidate ? candidate.at
-      : statusQuery.snapshot?.computedAt ?? health?.computedAt ?? lastPolledAt
-  const nextClose = observedAt ? Math.ceil(observedAt / 900_000) * 900_000 : null
-  const discovered = marketStatus?.universeSize ?? health?.universe.discovered ?? 0
-  const loaded = marketStatus?.computedSymbols ?? health?.universe.loaded ?? 0
-  const failed = health?.universe.failed ?? 0
+      : statusQuery.snapshot?.computedAt ?? health?.computedAt ?? null
+  const nextClose = `${utcTime(nextBarClose(now))} UTC`
+  const discovered = marketStatus?.universeSize ?? health?.universe.discovered ?? null
+  const loaded = marketStatus?.computedSymbols ?? health?.universe.loaded ?? null
+  const failed = health?.universe.failed ?? null
+  const coverageFloor = stressQuery.data?.minimumCoveragePct ?? DEFAULT_COVERAGE_FLOOR_PCT
+  const coverage = coverageState(loaded, discovered, coverageFloor)
+  const appVerdict = useEventVerdict()
+  // The detector's own inputs can be insufficient even while the feed is live.
+  const verdict: EventVerdict = appVerdict === 'NONE'
+    && (coverage === 'LOW' || statusQuery.error || marketStatus?.stress.status === 'UNAVAILABLE') ? 'UNKNOWN' : appVerdict
+  const face = VERDICT_FACE[verdict]
+  const armed = verdict !== 'UNKNOWN'
+  const medianTrigger = stressQuery.data?.thresholds.medianDrawdownPct
+  const triggerText = typeof medianTrigger === 'number'
+    ? `${locale === 'zh-TW' ? '門檻' : 'trigger'} ≤ ${pct(medianTrigger, 2)}`
+    : t('overview.trigger')
   const breadthRows = [
     { label: t('overview.aboveEma200'), pct: marketBreadth?.aboveEma200.pct, count: marketBreadth?.aboveEma200.count },
     { label: t('overview.aboveEma20'), pct: marketBreadth?.aboveEma20.pct, count: marketBreadth?.aboveEma20.count },
@@ -111,7 +161,7 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
   ] as const
   const takerRows = [
     [t('overview.aggregateTakerBuyRatio'), marketStatus?.takerFlow.aggregateTakerBuyRatio24h == null ? DASH : pct(marketStatus.takerFlow.aggregateTakerBuyRatio24h * 100, 1)],
-    [t('overview.aggregateTakerImbalance'), ratio(marketStatus?.takerFlow.aggregateTakerImbalance24h, 4)],
+    [t('overview.aggregateTakerImbalance'), imbalance(marketStatus?.takerFlow.aggregateTakerImbalance24h, 4)],
     [t('overview.takerCoverage'), marketStatus?.takerFlow.coverage ?? DASH],
   ] as const
   const strongest = [...currentSymbols].filter((row) => row.returnsPct.h6 !== null).sort((a, b) => (b.returnsPct.h6 ?? -Infinity) - (a.returnsPct.h6 ?? -Infinity)).slice(0, 5)
@@ -123,20 +173,20 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
     <>
       {header ?? <div className="flex h-[108px] shrink-0 border-b border-rule-2 bg-panel">
         <div className="flex w-[520px] shrink-0 flex-col justify-center gap-2 px-[18px] py-[13px]">
-          <div className="flex items-center gap-[10px]"><Label>{t('overview.marketStatus')}</Label><span className="n text-[9.5px] text-ink-3">{t('overview.noActiveMeta')}</span></div>
-          <div className="font-sans text-[21px] leading-none font-semibold tracking-[0.03em] text-ink-hi">{t('overview.noActiveTitle')}</div>
+          <div className="flex items-center gap-[10px]"><Label>{t('overview.marketStatus')}</Label><span className="n text-[9.5px] text-ink-3">{t(face.meta)}{verdict === 'PENDING' ? ` · ${health?.pendingEventId}` : ''}</span></div>
+          <div className="font-sans text-[21px] leading-none font-semibold tracking-[0.03em] text-ink-hi">{t(face.title)}</div>
           <div className="flex items-center gap-[11px]">
-            <Badge variant="b-monitor" style={{ fontSize: 11, padding: '5px 9px', letterSpacing: '.14em', fontWeight: 600 }}>{t('shell.monitoring')}</Badge>
-            <span className="n text-[10.5px] text-ink-2">{t('overview.lastEvaluated')} {observedAt ? `${utcTime(observedAt)}:00 UTC` : DASH}</span>
-            <span className="n text-[10.5px] text-ink-3">{t('overview.nextClose')} {nextClose ? `${utcTime(nextClose)} UTC` : DASH}</span>
+            <Badge variant={face.badge} style={{ fontSize: 11, padding: '5px 9px', letterSpacing: '.14em', fontWeight: 600 }}>{t(face.status)}</Badge>
+            <span className="n text-[10.5px] text-ink-2">{t('overview.lastEvaluated')} {snapshotStamp(observedAt)}</span>
+            <span className="n text-[10.5px] text-ink-3">{t('overview.nextClose')} {nextClose}</span>
           </div>
         </div>
         <div className="flex flex-1 items-stretch">
-          {stat(t('common.status'), t('shell.monitoring'), t('overview.detectorArmed'))}
-          {stat(t('common.feed'), t('shell.live'), t('overview.feedSub'), INK.up)}
-          {stat(t('common.universe'), discovered, 'USDT-M perp')}
-          {stat(t('common.loaded'), loaded, t('overview.seriesCached'))}
-          {stat(t('common.failed'), failed, failed ? `${failed}` : t('overview.noSymbolErrors'))}
+          {stat(t('common.status'), t(face.status), t(armed ? 'overview.detectorArmed' : 'overview.detectorSuspended'))}
+          {stat(t('common.feed'), t(FEED_CELL[feed].short), t('overview.feedSub'), FEED_CELL[feed].ink)}
+          {stat(t('common.universe'), discovered ?? DASH, 'USDT-M perp')}
+          {stat(t('common.loaded'), loaded ?? DASH, t('overview.seriesCached'))}
+          {stat(t('common.failed'), failed ?? DASH, failed === null ? t('common.unverified') : failed ? t('overview.symbolsFailed') : t('overview.noSymbolErrors'))}
           {stat(t('overview.latestStressCandidate'), candidateText, t('overview.median6hDrawdown'), INK.base)}
         </div>
       </div>}
@@ -144,33 +194,34 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       {monitor ?? <div className="flex h-[62px] shrink-0 border-b border-rule-2 bg-panel-2">
         <div className="flex w-24 shrink-0 items-center border-r border-rule px-[14px]"><Label className="leading-[1.4]">{t('overview.monitorStatus')}</Label></div>
         {[
-          { title: t('overview.feedLive'), color: INK.up, a: 'binance-futures', b: `${t('common.lastPoll')} ${lastPolledAt ? `${utcTime(lastPolledAt)} UTC` : DASH}`, dot: true },
-          { title: t('overview.eventNone'), color: INK.base, a: t('overview.noQualifyingEpisode'), b: t('overview.criteriaNotSatisfied') },
+          { title: t(FEED_CELL[feed].long), color: FEED_CELL[feed].ink, a: `${t('common.lastCalc')} ${snapshotStamp(statusQuery.snapshot?.computedAt ?? health?.computedAt)}`, b: `${t('common.lastPoll')} ${snapshotStamp(lastPolledAt)}`, dot: true },
+          { title: t(face.cell), color: face.ink, a: t(face.a), b: t(face.b) },
           { title: t('overview.modelInactive'), color: INK.base, a: t('overview.noBaseline'), b: t('overview.buildsOnDetection') },
-          { title: t('overview.detectorArmedLong'), color: INK.blue, a: t('overview.evaluatesBars'), b: `${t('rotation.nextEvaluation')} ${nextClose ? `${utcTime(nextClose)} UTC` : DASH}` },
-          { title: t('overview.coverageOk'), color: INK.base, a: `${loaded} ${t('common.loaded')} / ${discovered} ${t('common.discovered')}`, b: `${failed} ${t('common.failed')} · ${t('common.floor')} 80%` },
+          { title: t(armed ? 'overview.detectorArmedLong' : 'overview.detectorSuspendedLong'), color: armed ? INK.blue : INK.amber, a: t('overview.evaluatesBars'), b: `${t('rotation.nextEvaluation')} ${nextClose}` },
+          { title: t(COVERAGE_CELL[coverage].label), color: COVERAGE_CELL[coverage].ink, a: `${loaded ?? DASH} ${t('common.loaded')} / ${discovered ?? DASH} ${t('common.discovered')}`, b: `${failed ?? DASH} ${t('common.failed')} · ${t('common.floor')} ${coverageFloor}%` },
         ].map((item) => (
           <div key={item.title} className="flex flex-1 flex-col justify-center gap-1.5 border-r border-rule px-[13px] last:border-r-0">
-            <div className="flex items-center gap-[7px]">{item.dot ? <span className="h-[5px] w-[5px] rounded-full bg-up-hi" /> : null}<span className="n text-[10px] font-semibold tracking-[.1em]" style={{ color: item.color }}>{item.title}</span></div>
+            <div className="flex items-center gap-[7px]">{item.dot ? <span className="h-[5px] w-[5px] rounded-full" style={{ background: item.color }} /> : null}<span className="n text-[10px] font-semibold tracking-[.1em]" style={{ color: item.color }}>{item.title}</span></div>
             <span className="n text-[9.5px] text-ink-3">{item.a}</span><span className="n text-[9.5px] text-ink-3">{item.b}</span>
           </div>
         ))}
       </div>}
 
+      <SnapshotNotice title={t('overview.currentMarketError')} results={[statusQuery, breadthQuery, symbolsQuery, stressQuery]} />
       <SectionBand title={t('overview.currentMarket')} rail="#74ADDA" note="closed 15m · always present" />
       <SectionRegion rail="#74ADDA">
       <div className="flex h-[232px] shrink-0 border-b border-rule-2">
-        <Panel title={t('overview.crossSectionalDistribution')} note={`${t('overview.computed')} ${loaded} / ${discovered}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{distributionRows.map(([window, value]) => <div key={window} className="grid h-[34px] grid-cols-[96px_1fr_1fr_1fr] items-center border-b border-[#10141A]"><span className="text-[10.5px] text-ink-2">{locale === 'zh-TW' && window !== '6h 跌幅' ? `報酬 ${window}` : window}</span><span className="n text-right text-ink">{signedPct(value?.median, 2)}</span><span className="n text-right text-ink-2">P25 {signedPct(value?.p25, 2)}</span><span className="n text-right text-ink-3">P10 {signedPct(value?.p10, 2)}</span></div>)}</div></Panel>
+        <Panel title={t('overview.crossSectionalDistribution')} note={`${t('overview.computed')} ${loaded ?? DASH} / ${discovered ?? DASH}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{distributionRows.map(([window, value]) => <div key={window} className="grid h-[34px] grid-cols-[96px_1fr_1fr_1fr] items-center border-b border-[#10141A]"><span className="text-[10.5px] text-ink-2">{locale === 'zh-TW' && window !== '6h 跌幅' ? `報酬 ${window}` : window}</span><span className="n text-right text-ink">{signedPct(value?.median, 2)}</span><span className="n text-right text-ink-2">P25 {signedPct(value?.p25, 2)}</span><span className="n text-right text-ink-3">P10 {signedPct(value?.p10, 2)}</span></div>)}</div></Panel>
         <Panel title={t('overview.stressBreadth')} note={t('overview.shareComputed')} className="min-w-0 flex-1 border-r border-rule-2"><div className="flex flex-col px-3 pt-1.5">{breadthRows.map((row) => <div key={row.label} className="flex h-[31px] items-center gap-2 border-b border-[#10141A]"><span className="min-w-0 flex-1 text-[10px] text-ink-2">{row.label}</span><span className="n w-[48px] shrink-0 text-right text-[11.5px] text-ink">{pct(row.pct ?? null, 1)}</span><MiniBar width={92} height={9} value={row.pct ?? 0} color={INK.blue} /><span className="n w-[42px] shrink-0 text-right text-[9.5px] text-ink-3">{row.count ?? DASH}</span></div>)}</div></Panel>
-        <Panel title={t('overview.stressConditions')} note={enumLabel(marketStatus?.stress.status ?? 'UNAVAILABLE', locale)} className="w-[352px] shrink-0"><div className="border-b border-rule px-3 py-3"><div className="flex items-baseline gap-2"><span className="n text-[26px] text-ink-hi">{marketStatus?.stress.conditionCount ?? DASH}</span><span className="text-[10.5px] text-ink-3">/ 4 {t('overview.conditionsSatisfied')}</span><span className="n ml-auto text-[9.5px] text-ink-3">{t('overview.minOpen')} {marketStatus?.stress.minimumConditions ?? 2}</span></div></div><div className="px-3 py-2"><Label>{t('overview.latestStressCandidate')}</Label><div className="mt-2 flex items-baseline gap-3"><span className="n text-[20px] text-ink">{candidateText}</span><span className="text-[10px] text-ink-3">{t('overview.median6hDrawdown')}</span></div><div className="n mt-2 text-[9.5px] text-ink-3">{t('overview.observed')} {observedAt ? `${utcTime(observedAt)} UTC` : DASH} · {t('overview.trigger')}</div></div></Panel>
+        <Panel title={t('overview.stressConditions')} note={enumLabel(marketStatus?.stress.status ?? 'UNAVAILABLE', locale)} className="w-[352px] shrink-0"><div className="border-b border-rule px-3 py-3"><div className="flex items-baseline gap-2"><span className="n text-[26px] text-ink-hi">{marketStatus?.stress.conditionCount ?? DASH}</span><span className="text-[10.5px] text-ink-3">/ 4 {t('overview.conditionsSatisfied')}</span><span className="n ml-auto text-[9.5px] text-ink-3">{t('overview.minOpen')} {marketStatus?.stress.minimumConditions ?? DASH}</span></div></div><div className="px-3 py-2"><Label>{t('overview.latestStressCandidate')}</Label><div className="mt-2 flex items-baseline gap-3"><span className="n text-[20px] text-ink">{candidateText}</span><span className="text-[10px] text-ink-3">{t('overview.median6hDrawdown')}</span></div><div className="n mt-2 text-[9.5px] text-ink-3">{t('overview.observed')} {snapshotStamp(observedAt)} · {triggerText}</div></div></Panel>
       </div>
 
       <div className="flex h-[200px] shrink-0 border-b border-rule-2">
-        <Panel title={t('overview.emaStructure')} note={`${marketStatus?.ema.coverage ?? 0} ${t('overview.emaWarm')}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{emaRows.map(([label, value], index) => <div key={label} className="flex h-[31px] items-center border-b border-[#10141A]"><span className="mr-2 h-[2px] w-3 shrink-0" style={{ background: index === 0 || index === 3 ? INK.ema20 : index === 1 || index === 4 ? INK.ema200 : INK.blue }} /><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[11.5px] text-ink">{pct(value, 1)}</span></div>)}</div></Panel>
+        <Panel title={t('overview.emaStructure')} note={`${marketStatus?.ema.coverage ?? DASH} ${t('overview.emaWarm')}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{emaRows.map(([label, value], index) => <div key={label} className="flex h-[31px] items-center border-b border-[#10141A]"><span className="mr-2 h-[2px] w-3 shrink-0" style={{ background: index === 0 || index === 3 ? INK.ema20 : index === 1 || index === 4 ? INK.ema200 : INK.blue }} /><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[11.5px] text-ink">{pct(value, 1)}</span></div>)}</div></Panel>
         <Panel title={t('overview.volume')} note="closed 15m aggregate · 24h" className="min-w-0 flex-1 border-r border-rule-2"><div className="px-3 pt-1.5">{volumeRows.map(([label, value]) => <div key={label} className="flex h-[31px] items-center border-b border-[#10141A]"><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[11.5px] text-ink">{value}</span></div>)}<div className="hidden max-[1280px]:block">{takerRows.slice(0, 2).map(([label, value]) => <div key={label} className="flex h-[26px] items-center border-b border-[#10141A]"><span className="flex-1 text-[9.5px] text-ink-3">{label}</span><span className="n text-[10.5px] text-ink">{value}</span></div>)}</div></div></Panel>
         <Panel title={t('overview.takerFlow')} note="closed 15m aggregate · 24h" className="w-[352px] shrink-0 max-[1280px]:hidden"><div className="px-3 pt-2">{takerRows.map(([label, value]) => <div key={label} className="flex h-[42px] items-center border-b border-[#10141A]"><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[12px] text-ink">{value}</span></div>)}</div></Panel>
       </div>
-      <div className="border-b border-rule-2"><CurrentExtremes weakest={weakest} strongest={strongest} locale={locale} /></div>
+      <div className="border-b border-rule-2"><CurrentExtremes weakest={weakest} strongest={strongest} result={symbolsQuery} locale={locale} /></div>
       </SectionRegion>
 
       {eventContent ?? <>
@@ -229,7 +280,7 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
         <StatCell
           label={t('overview.severeCrash')}
           value={event.severeCrashCount}
-          sub={`${((event.severeCrashCount / event.universeSize) * 100).toFixed(1)}% ${locale === 'zh-TW' ? '佔監控範圍' : 'of universe'}`}
+          sub={`${pct((event.severeCrashCount / event.universeSize) * 100, 1)} ${locale === 'zh-TW' ? '佔監控範圍' : 'of universe'}`}
         />
         <StatCell
           label={t('overview.medianRecovery')}
@@ -333,7 +384,8 @@ function BreadthPanel({ metrics }: { metrics: BreadthMetric[] }) {
         {metrics.map((b) => {
           // A falling "below crash midpoint" is an improvement, so its delta
           // is coloured by meaning, not by sign.
-          const good = b.inverted ? b.delta1hPp < 0 : b.delta1hPp > 0
+          const delta = b.delta1hPp
+          const ink = delta === null ? INK.faint : delta === 0 ? INK.dim : delta > 0 !== b.inverted ? INK.up : INK.down
           return (
             <div
               key={b.key}
@@ -357,9 +409,9 @@ function BreadthPanel({ metrics }: { metrics: BreadthMetric[] }) {
               </span>
               <span
                 className="n w-12 text-right text-[10.5px]"
-                style={{ color: good ? INK.up : INK.down }}
+                style={{ color: ink }}
               >
-                {deltaPp(b.delta1hPp)}
+                {deltaPp(delta)}
               </span>
             </div>
           )
@@ -493,47 +545,56 @@ export default function OverviewPage() {
   const navigate = useNavigate()
   const app = useAppData()
   const { t, tr, locale } = useI18n()
-  const { data: event, snapshot: eventSnap } = useActiveEvent()
-  const { data, snapshot, loading, error } = useOverview(event?.id)
-  const { symbols: watchlist } = useWatchlist()
-  const clock = useClock(eventSnap?.computedAt ?? null)
-  const now = clock ?? eventSnap?.computedAt ?? 0
+  const { event, revision } = useEventScope(null)
+  const overview = useOverview(event?.id, revision)
+  const { data, snapshot } = overview
+  const clock = useClock(revision, 15_000)
+  const now = clock ?? revision ?? 0
+  const verdict = useEventVerdict()
 
-  const openSymbol = (symbol: string) => navigate(`/symbol/${symbol}`)
+  const openSymbol = (symbol: string) => navigate(symbolPath(symbol, 'overview'))
+  useHotkeys({
+    r: () => navigate('/rotation'),
+    m: () => navigate('/map'),
+    w: () => navigate('/watchlist'),
+  })
 
   return (
     <AppShell
       module={t('shell.overview')}
-      watchCount={watchlist.length}
       status={[
-        { key: t('shell.event'), value: app.state === 'NO_ACTIVE_EVENT' ? t('shell.none') : event?.id ?? DASH },
+        { key: t('shell.event'), value: event?.id ?? (verdict === 'NONE' ? t('shell.none') : verdict === 'PENDING' ? t('shell.pending') : t('shell.unknown')) },
         { key: t('common.interval'), value: event?.interval ?? '15m' },
-        { key: t('common.universe'), value: `${event?.universeSize ?? app.health?.universe.discovered ?? 0} USDT-M perp` },
-        { key: app.state === 'ACTIVE_EVENT' ? t('common.lastCalc') : t('common.lastPoll'), value: snapshot ? `${utcTime(snapshot.computedAt)}:00 UTC` : app.lastPolledAt ? `${utcTime(app.lastPolledAt)} UTC` : DASH },
+        { key: t('common.universe'), value: `${event?.universeSize ?? app.health?.universe.discovered ?? DASH} USDT-M perp` },
+        { key: event ? t('common.lastCalc') : t('common.lastPoll'), value: snapshotStamp(event ? snapshot?.computedAt : app.lastPolledAt) },
       ]}
       keys={[
         { key: 'R', action: t('shell.rotation') },
         { key: 'M', action: t('shell.marketMap') },
-        { key: '/', action: t('common.search') },
         { key: 'W', action: t('shell.watchlist') },
       ]}
     >
-      {app.state === 'ERROR' ? (
-        <div className="flex flex-1 flex-col bg-panel">
-          <ErrorBanner title={t('overview.errorTitle')} detail={app.error?.message} action={<button type="button" className="btn" onClick={app.reload}>{t('common.retry')}</button>} />
-          <div className="flex flex-1 flex-col items-center justify-center gap-3"><Badge variant="b-err">ERROR</Badge><div className="text-[19px] font-semibold tracking-[.03em] text-ink-hi">{t('overview.errorTitle')}</div><div className="inact max-w-[520px] text-center">{t('overview.errorBody')}</div></div>
-        </div>
-      ) : error && !data ? (
-        <ErrorBanner title={locale === 'zh-TW' ? '無法計算總覽' : 'Overview could not be computed'} detail={error.message} />
-      ) : null}
-      {snapshot?.stale ? <StaleRibbon since={`${utcTime(snapshot.computedAt)} UTC`} /> : null}
+      {event ? <SnapshotNotice title={t('overview.eventSnapshotError')} results={[overview]} /> : null}
 
-      {app.state === 'ERROR' ? null : app.state === 'INITIALIZING' ? (
+      {!event && app.state === 'INITIALIZING' ? (
         <OverviewSkeleton />
-      ) : app.state === 'NO_ACTIVE_EVENT' ? (
+      ) : !event && app.health === null ? (
+        // Never reached the backend. The shell carries the error and its retry.
+        <div className="flex flex-1 flex-col items-center justify-center gap-3"><Badge variant="b-err">ERROR</Badge><div className="text-[19px] font-semibold tracking-[.03em] text-ink-hi">{t('overview.errorTitle')}</div><div className="inact max-w-[520px] text-center">{t('overview.errorBody')}</div></div>
+      ) : !event ? (
         <NoActiveOverview />
-      ) : loading || !event || !data ? (
+      ) : !data && overview.loading ? (
         <OverviewSkeleton />
+      ) : !data ? (
+        <NoActiveOverview
+          header={<EventHeader event={event} now={now} />}
+          monitor={<RegimeTrack event={event} now={now} />}
+          eventContent={
+            <div className="flex flex-1 items-center justify-center p-8">
+              <span className="inact">{t('overview.eventSnapshotError')}</span>
+            </div>
+          }
+        />
       ) : (
         <NoActiveOverview
           header={<EventHeader event={event} now={now} />}
@@ -583,7 +644,7 @@ export default function OverviewPage() {
               <div className="flex gap-[14px] px-[14px] pb-[10px]">
                 <span className="n text-[9.5px] text-ink-3">
                   {locale === 'zh-TW' ? '嚴重以上' : 'Severe+'} {event.severeCrashCount} {locale === 'zh-TW' ? '標的' : 'sym'} (
-                  {((event.severeCrashCount / event.universeSize) * 100).toFixed(1)}%)
+                  {pct((event.severeCrashCount / event.universeSize) * 100, 1)})
                 </span>
                 <span className="n text-[9.5px] text-ink-3">
                   {tr('Worst')} {signedPct(Math.min(...data.bottomAlpha.map((a) => a.crash.drawdownPct)))}
@@ -644,7 +705,7 @@ export default function OverviewPage() {
               note={`${event.phases.length} ${tr('transitions')}`}
               className="min-w-0 flex-1"
             >
-              <div className="min-h-0 flex-1 overflow-auto">
+              <div className="min-h-0 flex-1 overflow-auto" {...scrollRegion(t('overview.phaseLog'))}>
                 {[...event.phases].reverse().map((p) => {
                   const [, ink] = regimeInk(p.regime, true)
                   return (
@@ -717,7 +778,7 @@ function OverviewSkeleton() {
           <PanelHeader title={t('overview.crashDistribution')} />
         </div>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-3">
+      <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3">
         <Badge variant="b-load">{t('shell.initializing')}</Badge>
         <span className="font-sans text-[13px] font-medium text-ink-hi">{t('overview.initializingTitle')}</span>
         <span className="inact">{t('overview.initializingBody')}</span>

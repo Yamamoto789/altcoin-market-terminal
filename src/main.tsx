@@ -14,26 +14,32 @@ import './index.css'
 import App from './App'
 import { RepositoryProvider } from './data/repository'
 import { TooltipProvider } from './components/ui/tooltip'
-import { mockRepository } from '@contracts/mock-repository'
 import { LiveRotationRepository } from './data/live-repository'
 import { AppDataProvider } from './data/app-state'
+import { WatchlistProvider } from './data/watchlist'
+import { resolveDataSource } from './data/source'
 import { I18nProvider } from './i18n'
 
-const repository = import.meta.env.VITE_DATA_SOURCE === 'live'
-  ? new LiveRotationRepository({ baseUrl: import.meta.env.VITE_API_BASE_URL ?? '/api' })
-  : mockRepository
+// Live is the default. The mock is loaded only when explicitly requested, so
+// its figures are not even part of the bundle a live session downloads.
+const source = resolveDataSource(import.meta.env.VITE_DATA_SOURCE)
+const repository = source === 'mock'
+  ? (await import('@contracts/mock-repository')).mockRepository
+  : new LiveRotationRepository({ baseUrl: import.meta.env.VITE_API_BASE_URL || '/api' })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RepositoryProvider repository={repository}>
+    <RepositoryProvider repository={repository} source={source}>
       <AppDataProvider>
-        <I18nProvider>
-          <TooltipProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
-          </TooltipProvider>
-        </I18nProvider>
+        <WatchlistProvider>
+          <I18nProvider>
+            <TooltipProvider>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </TooltipProvider>
+          </I18nProvider>
+        </WatchlistProvider>
       </AppDataProvider>
     </RepositoryProvider>
   </StrictMode>,

@@ -21,6 +21,7 @@ export class OpportunityService {
   private timer: ReturnType<typeof setInterval> | null = null
   private lastError: string | null = null
   private readonly signatures = new Map<string, string>()
+  private readonly lastObserved = new Map<string, AlertOpportunityState>()
   private calculationAttempts = 0
   private calculationSuccesses = 0
   private calculationFailures = 0
@@ -51,16 +52,16 @@ export class OpportunityService {
     const startedAt = Date.now()
     this.calculationAttempts += 1
     try {
-      const previousOpportunities = this.alertOpportunities(this.current)
       const feeds = this.venueFeeds.snapshot()
       this.current = scanOpportunities(buildRelativeValueSnapshot(feeds), feeds, this.config)
       this.persistChanged()
-      this.evaluateAlerts(previousOpportunities)
+      this.evaluateAlerts()
       this.lastError = null
       this.calculationSuccesses += 1
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
       this.calculationFailures += 1
+      this.current = emptySnapshot()
     } finally {
       this.lastDurationMs = Date.now() - startedAt
     }
@@ -87,6 +88,7 @@ export class OpportunityService {
       coverage: this.current.coverage,
       lastError: this.lastError,
       targetNotional: this.config.targetNotional,
+      holdingMinutes: this.config.holdingMinutes ?? 60,
       notionals: this.config.notionals,
       feeSources: Object.fromEntries(Object.entries(this.config.fees).map(([venue, fee]) => [venue, fee.source])),
       operations: {
@@ -106,7 +108,8 @@ export class OpportunityService {
         : row.kind === 'FUNDING' ? row.fundingDifferential === null ? null : row.fundingDifferential * 100
           : row.basisPct
       const netEdgePct = row.kind === 'CROSS_EXCHANGE' ? row.netEdgePct : null
-      const signature = JSON.stringify([row.classification, grossEdgePct, netEdgePct, row.riskFlags])
+      const signature = JSON.stringify([row.classification, grossEdgePct, netEdgePct, row.riskFlags,
+        row.kind === 'CROSS_EXCHANGE' ? row.roundTrip : null])
       if (signature === this.signatures.get(row.id)) continue
       try {
         this.storage.opportunities.save({
@@ -130,20 +133,25 @@ export class OpportunityService {
     }))
   }
 
-  private evaluateAlerts(previousOpportunities: AlertOpportunityState[]): void {
+  private evaluateAlerts(): void {
     if (!this.storage || this.current.computedAt === 0) return
+    const opportunities = this.alertOpportunities(this.current)
     const events = evaluateAlertRules(this.storage.alerts.listRules(true), {
       evaluatedAt: this.current.computedAt,
       activeEventId: null, previousActiveEventId: null,
       marketStressActive: false, previousMarketStressActive: false,
       symbols: [], previousSymbols: [],
-      opportunities: this.alertOpportunities(this.current), previousOpportunities,
+      opportunities, previousOpportunities: [...this.lastObserved.values()],
     })
     for (const event of events) {
       if (this.storage.alerts.recordEvent(event)) {
         this.alertsDetected += 1
         this.persistedWrites += 1
       }
+    }
+    // A stale or missing book is not evidence that the edge fell below a threshold.
+    for (const row of opportunities) {
+      if (row.netEdgePct !== null) this.lastObserved.set(row.id, row)
     }
   }
 }

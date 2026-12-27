@@ -20,7 +20,9 @@ The machine-readable specification is authoritative. This document does not repl
 
 The primary OOS interval spans `2025-02-24T00:00:00.000Z` through `2026-02-23T23:59:59.999Z`, without development/OOS overlap. The primary universe is the Top 100 by the frozen historical-liquidity rule, known immediately before retrospective event onset (`PRE_ONSET`).
 
-The run detected 21 events and all 21 were usable.
+The run detected 21 events and all 21 were usable for the primary hypothesis.
+The holdout predates the development period. It tests an earlier historical regime,
+so it cannot establish forward performance on newly arriving data.
 
 ## Event-level inference
 
@@ -28,7 +30,21 @@ Individual symbols from one market crash are not treated as independent macro ev
 
 This prevents a large cross-section from one episode from dominating several smaller, independent episodes. Symbol counts remain useful for coverage and within-event precision, but they are not substituted for the number of macro events.
 
-## Point-in-time universe and no-lookahead rules
+## Detector timing and cooldown
+
+The historical breadth profile uses a −8% median drawdown condition alongside
+breadth thresholds and a default cooldown of 96 adequately covered 15-minute
+bars. Live defaults use −15% and four bars. The cooldown starts after exit
+confirmation. Bars with insufficient coverage do not advance it. Another stress
+bar during cooldown remains in the diagnostics but cannot begin a new episode
+or update the prior episode's recorded peak.
+
+For example, the archive detected the 2025-10-10 episode at 19:29:59.999 UTC.
+The larger drawdown in the bar opening at 21:15 UTC fell within cooldown. The
+original H1 evaluation at 23:29:59.999 UTC could still observe it. Event counts
+therefore describe separated episodes and can omit later intraday stress peaks.
+
+## Point-in-time rules for new analyses
 
 - Historical liquidity uses only completed bars available before the universe anchor.
 - Listing/trading availability and continuous warm-up history must exist at the event time.
@@ -37,7 +53,10 @@ This prevents a large cross-section from one episode from dominating several sma
 - Retrospective event onset is used for crash geometry, never as a tradable information timestamp.
 - Factor evaluation begins at `eventDetectedAt` plus the frozen evaluation horizon.
 - Factor anchors, structural lows, milestones, EMA interactions, maxima, and ranks are sliced to the evaluation information set.
-- Forward outcomes begin only after evaluation and are not used to construct factors.
+- BTC and ETH are benchmarks. They and other default exclusions have no liquidity rank or weight in altcoin stress, factor, sector, or universe samples.
+- Membership is fixed before testing the current bar for a drawdown. A missing Top-N bar reduces coverage. A lower-ranked contract cannot fill that slot.
+- Forward outcomes require a fresh starting close and a complete, ordered path at the expected interval. A gap invalidates both return and excursion metrics for that horizon. In diagnostic replays the path must end within the requested period.
+- Benchmark hit rates use only observed comparisons. An empty comparison set yields a null result. H1 sample size counts events with a computable IC, and the H2 spread requires both groups to have observations.
 
 ## Frozen V1 result
 
@@ -52,7 +71,12 @@ Positive spread events:       6 / 21
 Primary decision:             FAILED_TO_REPLICATE
 ```
 
-The secondary retention-and-EMA-hold hypothesis also failed. The negative OOS result is retained prominently because it is part of the research record, not an output to optimize away.
+The secondary retention-and-EMA-hold hypothesis also failed. Only 13 of 21 events had both comparison groups for its spread. The negative OOS result is retained prominently because it is part of the research record, not an output to optimize away.
+
+The original archive included BTC and ETH in the historical Top 100 and could
+replace missing drawdowns before ranking. The published figures retain those
+limitations. The corrected selection and coverage rules apply to new analyses
+only. No revised estimate is implied.
 
 ## Sensitivity status
 
@@ -80,7 +104,38 @@ Deterministic implementation checks run with:
 npm run verify
 ```
 
-Offline development reports can be regenerated with the explicit `research:*` scripts. Reproducing the complete Frozen OOS run requires public historical Binance data and is intentionally a separate, long-running operation; it is never triggered by installation, build, tests, or repository finalization.
+Check the local inputs before considering a large replay.
+
+```bash
+npm run research:oos -- --preflight
+```
+
+This read-only check validates the frozen specification, date separation,
+development period, report columns and event counts. It lists every missing
+development report in one error. The expected files under
+`research/output/multi-event/` are `research-summary.json`, `events.csv`,
+`event-stress-diagnostics.csv` and `interaction-tests.csv`. A fresh clone
+usually needs these reports restored from the matching development run.
+
+The check counts local Binance and Data Vision candle JSON files without
+contacting the exchanges, reserving a run ID or creating any directories. File
+counts alone cannot establish date coverage. The full diagnostic still needs
+network access for the instrument universe, archive manifest and missing candles.
+
+The research writer protects the entire `research/output/oos/` archive. A
+diagnostic run requires the existing development summary and CSVs in
+`research/output/multi-event/`, public historical data, and an explicit fresh
+run ID, for example `npm run research:oos -- --run-id=diagnostic-01`. It
+reserves `research/output/replays/diagnostic-01/` exclusively before requesting
+market data. A failed or interrupted run retains its directory. Reuse is refused.
+
+New run records identify `DIAGNOSTIC_REPLAY`. The source digest covers TypeScript
+files under `server/`, `scripts/` and `handoff/`, plus the root `package.json`,
+`package-lock.json` and `tsconfig.server.json`. Hidden paths, symlinks,
+dependencies, caches, reports and local launchers are excluded. The frozen spec
+has its own digest. The new digest scope differs from the original tree hash.
+A replay of a previously observed holdout cannot provide independent confirmation
+of a revised hypothesis.
 
 ## Separate Research V2 namespace
 

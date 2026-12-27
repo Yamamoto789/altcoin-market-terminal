@@ -78,3 +78,40 @@ must be server-side runtime variables only.
   `npm run test:deployment`; perform the actual `docker build` on a host with a
   Docker daemon. `npm run smoke:production` is the explicit public-network process
   startup and graceful-shutdown smoke command.
+
+## CI and release
+
+GitHub Actions runs on pull requests into `main`, pushes to `main`, version
+tags and manual checks. A clean Node.js 26 install runs `npm run verify`.
+The runner then builds the Dockerfile and starts the API with no external
+network. It checks non-root execution, HTTP availability, SQLite and graceful
+shutdown. Exchange readiness and the [public-feed soak](SOAK.md) are separate
+checks. The container test can also run locally.
+
+```bash
+docker build -t binance-monitor:test .
+bash scripts/smoke-container.sh binance-monitor:test
+```
+
+For a release, update the package version, lockfile and changelog, then land the
+reviewed commit on `main`. After its CI passes, push an annotated `vX.Y.Z` tag
+on that commit. Only a matching tag on main's history can run the publishing
+job. A manual workflow run only verifies the build. The publishing job receives
+the tested artifacts and uses the repository token with contents write access.
+No personal token, exchange key or deployment host is required.
+
+Download all three files from the same GitHub Release and check them before use.
+For example, on a Linux amd64 host with a new, empty web directory:
+
+```bash
+sha256sum --check SHA256SUMS
+docker load -i api-linux-amd64.tar.gz
+mkdir web
+tar -xzf web.tar.gz -C web
+```
+
+The image is tagged `binance-monitor:vX.Y.Z`. Use it with the volume and
+loopback binding described above. Serve the extracted files with an SPA fallback
+to `index.html` and proxy `/api`. Publication does not alter a running server.
+Back up the closed SQLite database before an upgrade. For rollback, restore
+the previous image, frontend and compatible database backup together.

@@ -161,7 +161,7 @@ export class DataVisionHistoryLoader {
           if (result.request) requests += 1
           else cacheHits += 1
         }
-        const selected = rows.filter((candle) => candle.t >= from && candle.t <= to).sort((left, right) => left.t - right.t)
+        const selected = rows.filter((candle) => candle.t >= from && candle.closeTime <= to).sort((left, right) => left.t - right.t)
         if (selected.length) candles.set(record.symbol, selected)
       } catch (error) { failures.set(record.symbol, error instanceof Error ? error.message : String(error)) }
     })))

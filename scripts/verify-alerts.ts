@@ -43,6 +43,14 @@ assert.equal(evaluateAlertRules([rules.at(-1)!], {
   opportunities: [{ ...context.opportunities[0], actionable: false }],
 }).length, 0, 'theoretical opportunity should not alert by default')
 
+assert.equal(evaluateAlertRules(rules, {
+  ...context, previousActiveEventId: 'EVT-1', previousSymbols: context.symbols,
+  previousOpportunities: context.opportunities,
+}).length, 0, 'persistent stress, funding and OI must not re-fire')
+assert.equal(evaluateAlertRules([rules.at(-1)!], {
+  ...context, previousOpportunities: [{ ...context.opportunities[0], actionable: false }],
+}).length, 1, 'first actionable quote after theoretical edge')
+assert.equal(evaluateAlertRules([{ ...rules.at(-1)!, venue: 'BYBIT' }], context).length, 0)
 const directory = mkdtempSync(path.join(tmpdir(), 'deleveraging-alerts-'))
 try {
   const database = new StorageDatabase({ path: path.join(directory, 'alerts.sqlite'), busyTimeoutMs: 1_000 })
@@ -90,6 +98,20 @@ try {
   const invalid = await app.inject({ method: 'POST', url: '/api/alerts/rules', payload: { type: 'UNKNOWN' } })
   assert.equal(invalid.statusCode, 400)
 
+  for (const payload of [
+    { type: 'WATCHLIST_CONDITION', symbol: 42 },
+    { type: 'WATCHLIST_CONDITION', enabled: 'false' },
+    { type: 'FUNDING_EXTREME', parameters: { absoluteRateGte: -1 } },
+    { type: 'SYMBOL_RECOVERY_THRESHOLD', parameters: { recoveryPctGte: '1' } },
+    { type: 'OI_REGIME_CHANGE', venue: 'invalid', parameters: { absoluteChangePctGte: 1 } },
+  ]) assert.equal((await app.inject({ method: 'POST', url: '/api/alerts/rules', payload })).statusCode, 400)
+  for (const url of ['/api/events?limit=NaN', '/api/alerts/events?limit=-2', '/api/alerts/events?status=no']) {
+    assert.equal((await app.inject({ method: 'GET', url })).statusCode, 400)
+  }
+  await Promise.all(['ethusdt', 'solusdt'].map(symbol => app.inject({ method: 'PUT', url: `/api/watchlist/${symbol}` })))
+  const removed = await app.inject({ method: 'DELETE', url: '/api/watchlist/btcusdt' })
+  assert.deepEqual(removed.json().data.sort(), ['ETHUSDT', 'SOLUSDT'])
+  assert.equal((await app.inject({ method: 'PUT', url: '/api/watchlist', payload: [123] })).statusCode, 400)
   await app.close()
   database.close()
   console.log('✓ alert rules, crossings, CRUD, watchlist triggers, and acknowledgement verified')

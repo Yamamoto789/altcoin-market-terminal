@@ -23,6 +23,8 @@ const messageData = (event: WebSocketEventLike): unknown => {
 export class ResilientVenueStream {
   private socket: WebSocketLike | null = null
   private stopped = true
+  private connectedAt = 0
+  private readonly sideTimes = new Map<string, { bid: number; ask: number }>()
   private lastMessageAt: number | null = null
   private lastSuccessfulAt: number | null = null
   private failureCount = 0
@@ -51,7 +53,11 @@ export class ResilientVenueStream {
     if (!this.stopped) return
     this.stopped = false
     this.connect()
-    this.staleTimer = setInterval(() => this.emit(), Math.max(10, Math.min(this.config.staleAfterMs, 1_000)))
+    this.staleTimer = setInterval(() => {
+      if (this.socket && this.now() - (this.lastSuccessfulAt ?? this.connectedAt) >= 2 * this.config.staleAfterMs) {
+        this.fail(new Error('websocket quote timeout'))
+      } else this.emit()
+    }, Math.max(10, Math.min(this.config.staleAfterMs, 1_000)))
   }
 
   stop(): void {
@@ -61,9 +67,7 @@ export class ResilientVenueStream {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
     if (this.staleTimer) clearInterval(this.staleTimer)
     this.reconnectTimer = this.heartbeatTimer = this.staleTimer = null
-    const socket = this.socket
-    this.socket = null
-    socket?.close(1000, 'shutdown')
+    this.disconnect()
     this.emit()
   }
 
@@ -90,18 +94,15 @@ export class ResilientVenueStream {
     let socket: WebSocketLike
     try { socket = this.factory(this.protocol.url) } catch (error) { this.fail(error); return }
     this.socket = socket
+    this.connectedAt = this.now()
     socket.addEventListener('open', () => this.open(socket))
     socket.addEventListener('message', (event) => this.message(socket, messageData(event)))
     socket.addEventListener('error', () => {
       if (socket !== this.socket || this.stopped) return
-      this.error = 'websocket error'
-      this.emit()
+      this.fail(new Error('websocket error'))
     })
     socket.addEventListener('close', () => {
       if (socket !== this.socket) return
-      this.socket = null
-      if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
-      this.heartbeatTimer = null
       if (!this.stopped) this.fail(new Error('websocket closed'))
     })
     this.emit()
@@ -110,12 +111,14 @@ export class ResilientVenueStream {
   private open(socket: WebSocketLike): void {
     if (socket !== this.socket || this.stopped) return
     this.error = null
-    for (const message of this.protocol.subscribe(this.instruments)) socket.send(message)
+    try {
+      for (const message of this.protocol.subscribe(this.instruments)) socket.send(message)
+    } catch (error) { this.fail(error); return }
     if (this.config.heartbeatMs > 0 && this.protocol.heartbeat() !== null) {
       this.heartbeatTimer = setInterval(() => {
         if (socket !== this.socket || this.stopped || socket.readyState !== 1) return
         const heartbeat = this.protocol.heartbeat()
-        if (heartbeat !== null) socket.send(heartbeat)
+        try { if (heartbeat !== null) socket.send(heartbeat) } catch (error) { this.fail(error) }
       }, this.config.heartbeatMs)
     }
     this.emit()
@@ -126,30 +129,57 @@ export class ResilientVenueStream {
     const receivedAt = this.now()
     this.lastMessageAt = receivedAt
     if (this.protocol.isHeartbeat(data)) { this.emit(); return }
-    const updates = this.protocol.parse(data, this.instrumentMap, receivedAt)
-    if (updates.length > 0) {
-      for (const update of updates) {
-        const previous = this.quotes.get(update.instrumentId)
-        this.quotes.set(update.instrumentId, previous ? {
-          ...update,
-          bid: update.bid ?? previous.bid,
-          ask: update.ask ?? previous.ask,
-          bidSize: update.bidSize ?? previous.bidSize,
-          askSize: update.askSize ?? previous.askSize,
-        } : update)
+    let updates: NormalizedTopOfBook[]
+    try { updates = this.protocol.parse(data, this.instrumentMap, receivedAt) }
+    catch (error) { this.fail(error); return }
+    for (const update of updates) {
+      const { instrumentId, observedAt } = update
+      if (!Number.isFinite(observedAt) || observedAt <= 0 || observedAt > receivedAt + 5_000) continue
+      const previous = this.quotes.get(instrumentId)
+      const times = this.sideTimes.get(instrumentId) ?? { bid: 0, ask: 0 }
+      const bidUpdated = update.bid !== null && observedAt >= times.bid
+      const askUpdated = update.ask !== null && observedAt >= times.ask
+      if (!bidUpdated && !askUpdated) continue
+      if (bidUpdated) times.bid = observedAt
+      if (askUpdated) times.ask = observedAt
+      this.sideTimes.set(instrumentId, times)
+      // A delta must never refresh the untouched side or carry size to a new price.
+      const quote = {
+        ...update,
+        bid: bidUpdated ? update.bid : previous?.bid ?? null,
+        ask: askUpdated ? update.ask : previous?.ask ?? null,
+        bidSize: bidUpdated ? update.bidSize : previous?.bidSize ?? null,
+        askSize: askUpdated ? update.askSize : previous?.askSize ?? null,
+        observedAt: Math.min(times.bid, times.ask),
       }
-      this.lastSuccessfulAt = receivedAt
-      this.reconnectAttempt = 0
-      this.error = null
+      this.quotes.set(instrumentId, quote)
+      if (!quote.bid || !quote.ask || quote.bid < 0 || quote.ask < quote.bid || !quote.observedAt) continue
+      this.lastSuccessfulAt = Math.max(this.lastSuccessfulAt ?? 0, Math.min(receivedAt, quote.observedAt))
+      if (receivedAt - this.lastSuccessfulAt <= this.config.staleAfterMs) {
+        this.reconnectAttempt = 0
+        this.error = null
+      }
     }
     this.emit()
   }
 
+  private disconnect(): void {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
+    this.heartbeatTimer = null
+    const socket = this.socket
+    this.socket = null
+    this.quotes.clear()
+    this.sideTimes.clear()
+    this.lastSuccessfulAt = this.lastMessageAt = null
+    try { if (socket && socket.readyState < 2) socket.close(1000, 'shutdown') }
+    catch { /* The old socket has already been detached. */ }
+  }
+
   private fail(error: unknown): void {
-    if (this.stopped) return
+    if (this.stopped || this.reconnectTimer) return
+    this.disconnect()
     this.failureCount += 1
     this.error = error instanceof Error ? error.message : String(error)
-    this.socket = null
     const delay = Math.min(this.config.reconnectMaxMs, this.config.reconnectBaseMs * 2 ** this.reconnectAttempt)
     this.reconnectAttempt += 1
     this.reconnectTimer = setTimeout(() => { this.reconnectTimer = null; this.connect() }, delay)

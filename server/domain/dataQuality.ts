@@ -104,7 +104,7 @@ const quality = (
   staleAfterMs: number,
   maxFutureTimestampMs: number,
 ): FieldQuality => {
-  if (!available || observedAt === null) return { state: 'MISSING', available: false, observedAt, ageMs: null, staleAfterMs }
+  if (!available || observedAt === null || !Number.isFinite(observedAt) || observedAt <= 0) return { state: 'MISSING', available: false, observedAt, ageMs: null, staleAfterMs }
   const rawAge = computedAt - observedAt
   const state = rawAge < -maxFutureTimestampMs ? 'FUTURE_TIMESTAMP' : rawAge > staleAfterMs ? 'STALE' : 'FRESH'
   return { state, available: true, observedAt, ageMs: Math.max(0, rawAge), staleAfterMs }
@@ -157,9 +157,12 @@ export function buildDataQualitySnapshot(input: {
   const stalePairs = input.relative.comparisons.filter((row) => row.quality.issues.includes('STALE_QUOTE')).length
   const alignedPairs = input.relative.comparisons.filter((row) => !row.quality.issues.includes('QUOTE_TIME_SKEW')
     && !row.quality.issues.includes('STALE_QUOTE') && !row.quality.issues.includes('FUTURE_TIMESTAMP')).length
+  const skews = input.relative.comparisons.map(row => row.quoteTimeSkewMs)
+    .filter((skew): skew is number => skew !== null && Number.isFinite(skew))
   const connected = venues.filter((venue) => venue.state === 'CONNECTED').length
   const unavailable = venues.length === 0 || instruments.length === 0
   const degraded = venues.some((venue) => venue.state !== 'CONNECTED')
+    || instruments.some(instrument => instrument.requestErrors.length > 0)
     || fields.some((field) => field.state !== 'FRESH')
     || input.relative.comparisons.some((row) => row.quality.status === 'UNUSABLE')
   return {
@@ -178,7 +181,7 @@ export function buildDataQualitySnapshot(input: {
     venues, instruments,
     alignment: {
       relativePairs: input.relative.comparisons.length, alignedPairs, stalePairs, futureTimestampPairs,
-      maxObservedSkewMs: Math.max(0, ...input.relative.comparisons.map((row) => row.quoteTimeSkewMs ?? 0)) || null,
+      maxObservedSkewMs: skews.length > 0 ? Math.max(...skews) : null,
     },
     historicalCoverage: {
       binanceLiquidations: { historicalAvailable: false, liveCoverageFrom: input.liquidationCoverageFrom },

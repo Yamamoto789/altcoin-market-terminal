@@ -85,6 +85,8 @@ export function PriceChart({
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
+  // Data refreshes every closed bar; only a different instrument resets the zoom.
+  const fittedSymbol = useRef<string | null>(null)
   const crosshairRef = useRef(onCrosshair)
   useEffect(() => {
     crosshairRef.current = onCrosshair
@@ -196,6 +198,7 @@ export function PriceChart({
 
     return () => {
       chart.remove()
+      fittedSymbol.current = null
       chartRef.current = null
       seriesRef.current = null
     }
@@ -280,7 +283,10 @@ export function PriceChart({
     }))
     const markerApi = createSeriesMarkers(s.candles, markers)
 
-    chart.timeScale().fitContent()
+    if (fittedSymbol.current !== series.symbol) {
+      chart.timeScale().fitContent()
+      fittedSymbol.current = series.symbol
+    }
 
     return () => {
       lines.forEach((l) => s.candles.removePriceLine(l))
@@ -288,7 +294,16 @@ export function PriceChart({
     }
   }, [series])
 
-  return <div ref={hostRef} className="h-full w-full" style={{ height }} />
+  const last = series.candles.at(-1)
+  return (
+    <div
+      ref={hostRef}
+      role="img"
+      aria-label={`${series.symbol} ${series.interval}: ${series.candles.length} bars, C ${fmtPrice(last?.c)}, EMA20 ${fmtPrice(series.ema20.at(-1))}, EMA200 ${fmtPrice(series.ema200.at(-1))}`}
+      className="h-full w-full"
+      style={{ height }}
+    />
+  )
 }
 
 /** Numbered legend under the chart — number → event, time, price. */
@@ -303,7 +318,7 @@ export function MarkerLegend({ series }: { series: SymbolSeries }) {
             className="flex min-w-0 flex-1 items-start gap-[7px] border-l border-rule px-2"
           >
             <span
-              className="n mt-[1px] shrink-0 px-1 py-[1.5px] text-[9px]"
+              className="n mt-[1px] shrink-0 px-1 py-[1.5px] text-[9.5px]"
               style={{ color: ink, border: `1px solid ${ink}` }}
             >
               {i + 1}
@@ -316,8 +331,8 @@ export function MarkerLegend({ series }: { series: SymbolSeries }) {
               >
                 {m.label}
               </div>
-              <div className="n mt-[3px] text-[9px] text-ink-3">{utcMarkerTime(m.t)}</div>
-              <div className="n mt-[2px] text-[9px] text-ink-2">{fmtPrice(m.price)}</div>
+              <div className="n mt-[3px] text-[9.5px] text-ink-3">{utcMarkerTime(m.t)}</div>
+              <div className="n mt-[2px] text-[9.5px] text-ink-2">{fmtPrice(m.price)}</div>
             </div>
           </div>
         )

@@ -85,7 +85,7 @@ function selectTracked(instruments: NormalizedInstrument[], bases: ReadonlySet<s
     + (instrument.status === 'TRADING' ? 0 : 10)
   const byBase = new Map<string, NormalizedInstrument[]>()
   for (const instrument of instruments) {
-    if (!bases.has(instrument.base)) continue
+    if (instrument.status !== 'TRADING' || !bases.has(instrument.base)) continue
     const entries = byBase.get(instrument.base) ?? []
     entries.push(instrument)
     byBase.set(instrument.base, entries)
@@ -136,7 +136,10 @@ export class MultiVenueFeedManager {
     this.started = false
     if (this.timer) clearInterval(this.timer)
     this.timer = null
-    for (const runtime of this.runtimes) runtime.stream?.stop()
+    for (const runtime of this.runtimes) {
+      runtime.stream?.stop()
+      runtime.stream = null
+    }
   }
 
   async refresh(): Promise<void> {
@@ -199,7 +202,7 @@ export class MultiVenueFeedManager {
 
   private async refreshVenue(runtime: VenueRuntime): Promise<void> {
     try {
-      if (runtime.instruments.length === 0) {
+      if (runtime.selected.length === 0) {
         const discovered = await runtime.adapter.getInstruments()
         if (discovered.status === 'UNSUPPORTED') throw new Error(discovered.reason)
         runtime.instruments = discovered.data
@@ -209,9 +212,10 @@ export class MultiVenueFeedManager {
           instrument, ticker: null, funding: null, openInterest: null, markPrice: null, indexPrice: null,
           depth: null, topOfBook: null, observedAt: null, errors: [],
         })
-        this.ensureStream(runtime)
       }
-      await Promise.all(runtime.selected.map((instrument) => this.refreshInstrument(runtime, instrument)))
+      this.ensureStream(runtime)
+      const successes = await Promise.all(runtime.selected.map((instrument) => this.refreshInstrument(runtime, instrument)))
+      if (!successes.some(Boolean)) throw new Error('no successful REST market data responses')
       runtime.restLastSuccessfulAt = this.now()
       runtime.restError = null
     } catch (error) {
@@ -221,7 +225,7 @@ export class MultiVenueFeedManager {
     this.persistHealth(runtime)
   }
 
-  private async refreshInstrument(runtime: VenueRuntime, instrument: NormalizedInstrument): Promise<void> {
+  private async refreshInstrument(runtime: VenueRuntime, instrument: NormalizedInstrument): Promise<boolean> {
     const results = await Promise.allSettled([
       runtime.adapter.getTicker(instrument), runtime.adapter.getFunding(instrument), runtime.adapter.getOpenInterest(instrument),
       runtime.adapter.getMarkPrice(instrument), runtime.adapter.getIndexPrice(instrument), runtime.adapter.getDepth(instrument, this.config.depthLimit),
@@ -242,19 +246,20 @@ export class MultiVenueFeedManager {
     const observedAt = Math.max(
       ticker?.observedAt ?? 0, funding?.knownAt ?? 0, openInterest?.knownAt ?? 0,
       markPrice?.knownAt ?? 0, indexPrice?.knownAt ?? 0, depth?.knownAt ?? 0,
-    ) || previous.observedAt
+    ) || null
     runtime.feeds.set(instrument.id, {
       instrument,
       ticker: ticker ?? previous.ticker,
-      funding: funding ?? previous.funding,
+      funding,
       openInterest: openInterest ?? previous.openInterest,
       markPrice: markPrice ?? previous.markPrice,
       indexPrice: indexPrice ?? previous.indexPrice,
-      depth: depth ?? previous.depth,
+      depth,
       topOfBook: previous.topOfBook,
       observedAt,
       errors,
     })
+    return results.some(result => result.status === 'fulfilled' && result.value.status === 'SUPPORTED')
   }
 
   private ensureStream(runtime: VenueRuntime): void {

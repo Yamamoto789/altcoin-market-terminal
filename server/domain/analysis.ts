@@ -1,5 +1,5 @@
 import type {
-  Candle, ChartMarker, CrashSeverity, RecoveryAsset, RecoveryLevel, Sector,
+  Candle, ChartMarker, CrashSeverity, RecoveryAsset, RecoveryLevel,
   SymbolDetail, UniverseCoverage, WickSeverity,
 } from '../../handoff/types.ts'
 import type { BinanceSymbol, BinanceTicker, MarketCandle } from '../binance/types.ts'
@@ -17,6 +17,11 @@ export interface AnalysisInput {
   candles: Map<string, MarketCandle[]>
   tickers: Map<string, BinanceTicker>
   failures: Map<string, string>
+  // Only the live collector supplies a previously published event.
+  prior?: {
+    id: string; onset: number; detected: number; asOf: number
+    detection: MarketStressDiagnostic; peak: MarketStressDiagnostic
+  }
 }
 
 export interface AnalysisResult {
@@ -34,8 +39,10 @@ export interface AnalysisResult {
 }
 
 export class NoActiveEventError extends Error {
-  constructor(public worstCandidate: { at: number; medianDrawdownPct: number } | null) {
+  readonly worstCandidate: { at: number; medianDrawdownPct: number } | null
+  constructor(worstCandidate: NoActiveEventError['worstCandidate']) {
     super('NO_ACTIVE_EVENT')
+    this.worstCandidate = worstCandidate
   }
 }
 
@@ -59,28 +66,72 @@ const severityOf = (drawdownPct: number): CrashSeverity => {
 const wickSeverityOf = (drawdownPct: number): WickSeverity => severityOf(drawdownPct)
 
 const tickerNumber = (ticker: BinanceTicker | undefined, key: keyof Pick<BinanceTicker, 'lastPrice' | 'priceChangePercent' | 'quoteVolume'>) => {
-  const value = Number(ticker?.[key] ?? 0)
-  return Number.isFinite(value) ? value : 0
+  const value = Number(ticker?.[key]?.trim() || NaN)
+  return Number.isFinite(value) ? value : null
 }
 
-function eventId(startedAt: number, manual: boolean): string {
+export function eventId(startedAt: number, manual: boolean): string {
   const stamp = new Date(startedAt).toISOString().replace(/[-:]/g, '').slice(0, 13)
   return `EVT-${stamp}${manual ? '-M' : '-A'}`
 }
 
-function alignedReturn(candles: MarketCandle[] | undefined, from: number, to: number): number | null {
-  if (!candles) return null
-  const first = candles.find((candle) => candle.t === from)
-  const last = candles.find((candle) => candle.t === to)
-  return first && last && first.c > 0 ? ((last.c - first.c) / first.c) * 100 : null
+// Index each benchmark once. A missing endpoint must remain missing.
+function benchmark(candles: MarketCandle[] = []) {
+  const prices = new Map(candles.map(({ t, c }) => [t, c]))
+  return (from: number, to: number) => {
+    const first = prices.get(from), last = prices.get(to)
+    return first && last ? (last - first) / first * 100 : null
+  }
 }
 
-function provisionalVolumeZ(candles: MarketCandle[], structuralIndex: number, eventStart: number): number {
+// Sort one cross-section per sector, low and timestamp. Removing a member
+// shifts the two middle indices by at most one, even for tied returns.
+function sectorPaths(drafts: Draft[], interval: number) {
+  for (const sector of new Set(drafts.map(d => d.asset.sector))) {
+    const peers = drafts.filter(d => d.asset.sector === sector)
+    const groups = new Map<number, Draft[]>()
+    for (const d of peers) {
+      d.asset.relative.sectorSize = peers.length
+      const from = d.asset.crash.crashLowAt
+      const group = groups.get(from) ?? []
+      group.push(d)
+      groups.set(from, group)
+    }
+    for (const [from, group] of groups) {
+      const aligned = peers.map(d => ({ d, i: (from - d.candles[0].t) / interval }))
+        .filter(({ d, i }) => d.candles[i]?.c > 0)
+      const end = Math.max(...group.map(d => d.candles.at(-1)!.t))
+      for (let t = from; t <= end; t += interval) {
+        const offset = (t - from) / interval
+        const rows = aligned.flatMap(({ d, i }) => {
+          const at = d.candles[i + offset]
+          const base = d.candles[i].c
+          return at ? [{ d, value: (at.c - base) / base * 100 }] : []
+        }).sort((a, b) => a.value - b.value)
+        for (const [index, row] of rows.entries()) {
+          const { d, value } = row
+          if (d.asset.crash.crashLowAt !== from) continue
+          const withoutSelf = (k: number) => rows[k < index ? k : k + 1].value
+          const mid = (rows.length - 2) / 2
+          const peerMedian = rows.length < 3 ? null : (withoutSelf(Math.floor(mid)) + withoutSelf(Math.ceil(mid))) / 2
+          d.detail.relativeStrength.sectorMedian.push(peerMedian === null ? null : 100 + peerMedian)
+          if (t === d.candles.at(-1)!.t) d.asset.relative.vsSectorPct = peerMedian === null ? null : value - peerMedian
+        }
+      }
+    }
+    const comparable = peers.filter(d => d.asset.relative.vsSectorPct !== null)
+    for (const ranked of rankDescending(comparable, d => d.asset.relative.vsSectorPct!, d => d.asset.symbol)) {
+      ranked.item.asset.relative.sectorRank = ranked.rank
+    }
+  }
+}
+
+function provisionalVolumeZ(candles: MarketCandle[], structuralIndex: number, eventStart: number): number | null {
   const windowLength = candles.length - structuralIndex
-  if (windowLength < 1) return 0
+  if (windowLength < 1) return null
   const recoveryMean = candles.slice(structuralIndex).reduce((sum, candle) => sum + candle.quoteVolume, 0) / windowLength
   const preEvent = candles.filter((candle) => candle.t < eventStart)
-  if (preEvent.length < windowLength * 2) return 0
+  if (preEvent.length < windowLength * 2) return null
   const baselines: number[] = []
   for (let end = windowLength; end <= preEvent.length; end += 1) {
     const window = preEvent.slice(end - windowLength, end)
@@ -156,14 +207,22 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     intervalMs: config.intervalMs,
     totalSymbols: input.ranking.length,
   })
-  const event = detection.event
+  const prior = input.prior
+  const candidate = detection.event
+  const resume = prior && !candidate?.manual && (!candidate || candidate.eventDetectedAt <= prior.asOf)
+  const event = resume ? {
+    startedAt: prior.onset, eventOnsetAt: prior.onset, eventDetectedAt: prior.detected, manual: false,
+    startDiagnostic: prior.detection,
+    peakDiagnostic: candidate?.eventDetectedAt === prior.detected ? candidate.peakDiagnostic : prior.peak,
+    stressPeakAt: candidate?.eventDetectedAt === prior.detected ? candidate.stressPeakAt : prior.peak.knownAt,
+  } : candidate
   if (!event) {
     const first = Math.min(...[...rankingSeries.values()].flatMap((candles) => candles.slice(0, 1).map((candle) => candle.t)))
     throw new NoActiveEventError(worstMedianDrawdown(detection.diagnostics.filter((diagnostic) =>
       diagnostic.timestamp >= first + config.preCrashLookbackHours * 3_600_000 && diagnostic.sufficientCoverage,
     )))
   }
-  const id = eventId(event.startedAt, event.manual)
+  const id = resume ? prior.id : eventId(event.startedAt, event.manual)
   const excluded = new Map<string, string>()
   const drafts: Draft[] = []
 
@@ -180,7 +239,7 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     if (!anchors.ok) { excluded.set(instrument.symbol, anchors.reason); continue }
     const { fomoHigh, fomoHighAt, wickLow, structuralLow, crashLowAt, structuralLowIndex } = anchors.value
     const drawdownPct = ((structuralLow - fomoHigh) / fomoHigh) * 100
-    if (Math.abs(drawdownPct) < config.minSymbolDrawdownPct) { excluded.set(instrument.symbol, 'drawdown below event threshold'); continue }
+    if (structuralLow >= fomoHigh || drawdownPct > -config.minSymbolDrawdownPct) { excluded.set(instrument.symbol, 'drawdown below event threshold'); continue }
     const closes = candles.map((candle) => candle.c)
     const timestamps = candles.map((candle) => candle.t)
     const e20 = ema(closes, 20)
@@ -216,14 +275,14 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
         t80Hours: milestones[80].hours, t100Hours: milestones[100].hours,
         pathEfficiency: pathEfficiency(closes, structuralLowIndex), state: recoveryState(last.c, fomoHigh, recoveryPct),
       },
-      relative: { vsBtcPct: 0, vsEthPct: 0, vsSectorPct: 0, deleveragingAlphaPct: 0, alphaZ: 0, sectorRank: 0, sectorSize: 0 },
+      relative: { vsBtcPct: null, vsEthPct: null, vsSectorPct: null, deleveragingAlphaPct: 0, alphaZ: 0, sectorRank: 0, sectorSize: 0 },
       trend: {
         ema20: latestEma20, ema200: latestEma200, aboveEma20: last.c > latestEma20, aboveEma200: last.c > latestEma200,
         state: trendState, ema200TestedAt: interactions.ema200TestedAt, ema200ReclaimedAt: interactions.ema200ReclaimedAt, ema200RejectedAt: interactions.ema200RejectedAt,
       },
       flow: {
         volumeZ: provisionalVolumeZ(candles, structuralLowIndex, event.startedAt),
-        takerBuyRatio: totalVolume > 0 ? Math.max(0, Math.min(1, totalTakerBuy / totalVolume)) : 0,
+        takerBuyRatio: totalVolume > 0 ? Math.max(0, Math.min(1, totalTakerBuy / totalVolume)) : null,
         quoteVolume24h: tickerNumber(ticker, 'quoteVolume'), openInterestUsd: null,
       },
       updatedAt: last.closeTime,
@@ -248,6 +307,8 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     ranked.item.asset.recovery.recoveryPercentile = ranked.percentile
     ranked.item.asset.rotationRank = ranked.rank
   }
+  const btc = benchmark(input.candles.get('BTCUSDT'))
+  const eth = benchmark(input.candles.get('ETHUSDT'))
   const alphaValues = drafts.map((draft) => draft.asset.recovery.recoveryPct - medianRecovery)
   for (let index = 0; index < drafts.length; index += 1) {
     const draft = drafts[index]
@@ -257,47 +318,20 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     const from = draft.asset.crash.crashLowAt
     const to = draft.candles.at(-1)!.t
     const symbolReturn = ((draft.asset.lastPrice - draft.asset.crash.structuralLow) / draft.asset.crash.structuralLow) * 100
-    const btcReturn = alignedReturn(input.candles.get('BTCUSDT'), from, to)
-    const ethReturn = alignedReturn(input.candles.get('ETHUSDT'), from, to)
-    draft.asset.relative.vsBtcPct = btcReturn === null ? 0 : symbolReturn - btcReturn
-    draft.asset.relative.vsEthPct = ethReturn === null ? 0 : symbolReturn - ethReturn
-    const peers = drafts.filter((peer) => peer !== draft && peer.asset.sector === draft.asset.sector)
-    const peerReturns = peers.flatMap((peer) => {
-      const value = alignedReturn(peer.candles, from, to)
-      return value === null ? [] : [value]
-    })
-    draft.asset.relative.sectorSize = peers.length + 1
-    draft.asset.relative.vsSectorPct = peerReturns.length >= 2 ? symbolReturn - median(peerReturns) : 0
+    const btcReturn = btc(from, to), ethReturn = eth(from, to)
+    draft.asset.relative.vsBtcPct = btcReturn === null ? null : symbolReturn - btcReturn
+    draft.asset.relative.vsEthPct = ethReturn === null ? null : symbolReturn - ethReturn
+    const path = draft.detail.relativeStrength
+    for (const candle of draft.candles) {
+      if (candle.t < from) continue
+      const b = btc(from, candle.t), e = eth(from, candle.t)
+      path.t.push(candle.t)
+      path.symbol.push(candle.c / draft.asset.crash.structuralLow * 100)
+      path.btc.push(b === null ? null : 100 + b)
+      path.eth.push(e === null ? null : 100 + e)
+    }
   }
-
-  for (const sector of ['L1', 'L2', 'Meme', 'DeFi', 'AI', 'Gaming', 'Other'] as Sector[]) {
-    const members = drafts.filter((draft) => draft.asset.sector === sector)
-    for (const ranked of rankDescending(members, (draft) => draft.asset.relative.vsSectorPct, (draft) => draft.asset.symbol)) ranked.item.asset.relative.sectorRank = ranked.rank
-  }
-
-  for (const draft of drafts) {
-    const fromIndex = draft.candles.findIndex((candle) => candle.t === draft.asset.crash.crashLowAt)
-    const timeline = draft.candles.slice(fromIndex)
-    const base = draft.asset.crash.structuralLow
-    const peers = drafts.filter((peer) => peer !== draft && peer.asset.sector === draft.asset.sector)
-    draft.detail.relativeStrength.t = timeline.map((candle) => candle.t)
-    draft.detail.relativeStrength.symbol = timeline.map((candle) => candle.c / base * 100)
-    draft.detail.relativeStrength.btc = timeline.map((candle) => {
-      const value = alignedReturn(input.candles.get('BTCUSDT'), draft.asset.crash.crashLowAt, candle.t)
-      return value === null ? 100 : 100 + value
-    })
-    draft.detail.relativeStrength.eth = timeline.map((candle) => {
-      const value = alignedReturn(input.candles.get('ETHUSDT'), draft.asset.crash.crashLowAt, candle.t)
-      return value === null ? 100 : 100 + value
-    })
-    draft.detail.relativeStrength.sectorMedian = timeline.map((candle) => {
-      const values = peers.flatMap((peer) => {
-        const value = alignedReturn(peer.candles, draft.asset.crash.crashLowAt, candle.t)
-        return value === null ? [] : [100 + value]
-      })
-      return values.length >= 2 ? median(values) : 100
-    })
-  }
+  sectorPaths(drafts, config.intervalMs)
 
   const assets = drafts.map((draft) => draft.asset).sort((a, b) => a.rotationRank - b.rotationRank)
   return {

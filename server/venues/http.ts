@@ -117,6 +117,7 @@ interface OriginRuntime extends TransportOriginStatus {
   active: number
   queue: (() => void)[]
   halfOpenProbe: boolean
+  retryNotBefore: number
 }
 
 const defaultSleep = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
@@ -159,12 +160,10 @@ export class FetchJsonTransport implements JsonHttpTransport {
     const runtime = this.runtime(url.origin)
     runtime.totalRequests += 1
     return this.withOriginSlot(runtime, async () => {
-      this.assertCircuit(runtime)
-      await this.enforceInterval(runtime)
       let lastError: Error | null = null
       for (let attempt = 0; attempt <= this.config.retryLimit; attempt += 1) {
+        await this.enforceInterval(runtime, attempt)
         const startedAt = this.dependencies.now()
-        runtime.lastRequestAt = startedAt
         runtime.totalAttempts += 1
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs)
@@ -187,15 +186,18 @@ export class FetchJsonTransport implements JsonHttpTransport {
         } catch (error) {
           lastError = error instanceof Error ? error : new Error(String(error))
           const permanent = error instanceof VenueHttpError && error.status < 500 && ![408, 418, 429].includes(error.status)
-          if (permanent || attempt >= this.config.retryLimit) {
+          const limited = error instanceof VenueHttpError && (error.status === 418 || error.status === 429)
+          const serverDelay = error instanceof VenueHttpError ? error.retryAfterMs : null
+          const delay = serverDelay ?? (limited && error.status === 418 ? this.circuitCooldownMs : this.backoff(attempt))
+          if (limited) runtime.retryNotBefore = Math.max(runtime.retryNotBefore, this.dependencies.now() + delay)
+          if (permanent || attempt >= this.config.retryLimit || delay > this.retryMaxMs) {
             runtime.totalFailures += 1
             if (permanent) this.recordSuccess(runtime, this.dependencies.now())
             else this.recordFailure(runtime, lastError)
             throw lastError
           }
-          const serverDelay = error instanceof VenueHttpError ? error.retryAfterMs : null
           runtime.totalRetries += 1
-          await this.dependencies.sleep(serverDelay ?? this.backoff(attempt))
+          if (!limited) await this.dependencies.sleep(delay)
         } finally {
           clearTimeout(timeout)
         }
@@ -208,7 +210,7 @@ export class FetchJsonTransport implements JsonHttpTransport {
     const now = this.dependencies.now()
     return [...this.runtimes.values()].map((runtime) => ({
       origin: runtime.origin,
-      circuit: runtime.circuit === 'OPEN' && runtime.circuitOpenedAt !== null
+      circuit: now < runtime.retryNotBefore ? 'OPEN' : runtime.circuit === 'OPEN' && runtime.circuitOpenedAt !== null
         && now - runtime.circuitOpenedAt >= this.circuitCooldownMs ? 'HALF_OPEN' : runtime.circuit,
       consecutiveFailures: runtime.consecutiveFailures,
       inFlight: runtime.active,
@@ -230,7 +232,7 @@ export class FetchJsonTransport implements JsonHttpTransport {
     const runtime: OriginRuntime = {
       origin, circuit: 'CLOSED', consecutiveFailures: 0, inFlight: 0, queued: 0,
       lastRequestAt: null, lastSuccessfulAt: null, lastFailureAt: null, lastError: null,
-      circuitOpenedAt: null, active: 0, queue: [], halfOpenProbe: false,
+      circuitOpenedAt: null, active: 0, queue: [], halfOpenProbe: false, retryNotBefore: 0,
       totalRequests: 0, totalAttempts: 0, totalSuccesses: 0, totalFailures: 0,
       totalRetries: 0, circuitRejections: 0,
     }
@@ -250,18 +252,31 @@ export class FetchJsonTransport implements JsonHttpTransport {
   private async withOriginSlot<T>(runtime: OriginRuntime, operation: () => Promise<T>): Promise<T> {
     const concurrency = this.policy(runtime.origin).concurrency
     if (runtime.active >= concurrency) await new Promise<void>((resolve) => runtime.queue.push(resolve))
-    runtime.active += 1
+    else runtime.active += 1
     try { return await operation() } finally {
-      runtime.active -= 1
-      runtime.queue.shift()?.()
+      const next = runtime.queue.shift()
+      if (next) next()
+      else runtime.active -= 1
     }
   }
 
-  private async enforceInterval(runtime: OriginRuntime): Promise<void> {
+  private async enforceInterval(runtime: OriginRuntime, attempt: number): Promise<void> {
     const interval = this.policy(runtime.origin).minIntervalMs
-    if (runtime.lastRequestAt !== null) {
-      const wait = interval - (this.dependencies.now() - runtime.lastRequestAt)
-      if (wait > 0) await this.dependencies.sleep(wait)
+    // Reserve starts atomically. Other requests can extend a ban while this one sleeps.
+    for (;;) {
+      const now = this.dependencies.now()
+      if (runtime.retryNotBefore - now > this.retryMaxMs) {
+        runtime.circuitRejections += 1
+        throw new VenueCircuitOpenError(runtime.origin, runtime.retryNotBefore)
+      }
+      const nextStart = runtime.lastRequestAt === null ? now : runtime.lastRequestAt + interval
+      const wait = Math.max(nextStart, runtime.retryNotBefore) - now
+      if (wait <= 0) {
+        if (attempt === 0 || runtime.circuit === 'OPEN') this.assertCircuit(runtime)
+        runtime.lastRequestAt = now
+        return
+      }
+      await this.dependencies.sleep(wait)
     }
   }
 
@@ -309,6 +324,6 @@ export class FetchJsonTransport implements JsonHttpTransport {
   private backoff(attempt: number): number {
     const base = Math.min(this.retryMaxMs, this.retryBaseMs * 2 ** attempt)
     const jitter = base * this.jitterRatio * (this.dependencies.random() * 2 - 1)
-    return Math.max(0, Math.round(base + jitter))
+    return Math.min(this.retryMaxMs, Math.max(0, Math.round(base + jitter)))
   }
 }

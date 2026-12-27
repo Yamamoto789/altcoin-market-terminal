@@ -6,12 +6,11 @@
  * SUPPLIED by the repository. The chart draws them; it does not decide them.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
 import {
   Badge,
-  ErrorBanner,
   EmptyState,
   Label,
   MetricGroup,
@@ -21,18 +20,26 @@ import {
   StatCell,
 } from '@/components/primitives'
 import { Icon } from '@/components/primitives/Icon'
+import { EventScopeFallback, HistoricalEventRibbon } from '@/components/EventScopeNotice'
+import { SnapshotNotice } from '@/components/SnapshotNotice'
 import { MarkerLegend, PriceChart, type CrosshairBar } from '@/components/charts/PriceChart'
 import {
   RS_COLORS,
   RecoveryPathChart,
   RelativeStrengthChart,
 } from '@/components/charts/Statistical'
-import { useActiveEvent, usePollingSnapshot, useSymbolDetail, useWatchlist } from '@/data/hooks'
+import { useEventScope, useEventStructure, usePollingSnapshot, useSymbolDetail, type AsyncResult } from '@/data/hooks'
+import { isNotFound } from '@/data/errors'
 import { useRepository } from '@/data/repository'
+import { useEventVerdict } from '@/data/app-state'
+import { useWatchlist } from '@/data/watchlist'
+import { useHotkeys } from '@/lib/hotkeys'
+import { useBack } from '@/lib/navigation'
 import { useI18n } from '@/i18n'
 import { metricGroups } from '@/design/metricGroups'
 import {
   INK,
+  STRUCTURE_BADGE,
   crashClass,
   emaClass,
   emaDefinition,
@@ -45,13 +52,14 @@ import {
 import {
   DASH,
   hours,
+  imbalance,
   notional,
   pct,
   percentile,
   price as fmtPrice,
   signedPct,
   sigma,
-  utcTime,
+  snapshotStamp,
 } from '@/design/format'
 import type { RecoveryLevel, SymbolDetail } from '@contracts/types'
 import type { AlwaysOnSymbol, Opportunity, RelativeValueSnapshot, StructureDetail } from '@/data/terminal-types'
@@ -130,86 +138,141 @@ function StructureLevels({ detail }: { detail: SymbolDetail }) {
   )
 }
 
-function UnifiedSections({ symbol, current, structure, relative, opportunity, eventDetail, onWatch, watched }: {
+type SectionState = 'PRESENT' | 'STALE' | 'ABSENT' | 'LOADING' | 'ERROR'
+const SECTION_BADGE: Record<SectionState, string> = {
+  PRESENT: 'q-fresh', STALE: 'q-stale', ABSENT: 'b-none', LOADING: 'b-load', ERROR: 'b-err',
+}
+
+/** ABSENT is an answer from the backend; no answer at all is LOADING or ERROR. */
+function sectionState(result: AsyncResult<unknown>, present: boolean): SectionState {
+  if (present) return result.error || result.snapshot?.stale ? 'STALE' : 'PRESENT'
+  if (result.error && !isNotFound(result.error)) return 'ERROR'
+  return result.loading ? 'LOADING' : 'ABSENT'
+}
+
+function UnifiedSections({ symbol, current, structure, relative, opportunity, eventDetail, eventState, historical, onWatch, watched, watchLocked }: {
   symbol: string
-  current: AlwaysOnSymbol | null
-  structure: StructureDetail | null
-  relative: RelativeValueSnapshot | null
+  current: AsyncResult<AlwaysOnSymbol>
+  structure: AsyncResult<StructureDetail>
+  relative: AsyncResult<RelativeValueSnapshot>
   opportunity: Opportunity | null
   eventDetail: SymbolDetail | null
+  eventState: SectionState
+  historical: boolean
   onWatch: () => void
   watched: boolean
+  watchLocked: boolean
 }) {
   const { locale, t } = useI18n()
   const navigate = useNavigate()
   const zh = locale === 'zh-TW'
-  const state = structure?.state
-  const comparison = relative?.comparisons[0] ?? null
-  const sections = [
-    { key: zh ? '價格 / 恢復' : 'PRICE / RECOVERY', present: Boolean(current), color: '#C99A3A' },
-    { key: zh ? '市場結構' : 'MARKET STRUCTURE', present: Boolean(state), color: '#A98BE8' },
-    { key: zh ? '部位狀況' : 'POSITIONING', present: Boolean(state), color: '#5B93C4' },
-    { key: zh ? '事件脈絡' : 'EVENT CONTEXT', present: Boolean(eventDetail), color: '#C99A3A' },
-    { key: zh ? '相對價值' : 'RELATIVE VALUE', present: Boolean(relative && relative.coverage.perpetualFeeds >= 2 && comparison), color: '#74ADDA' },
+  const market = current.data
+  const state = structure.data?.state ?? null
+  const comparison = relative.data?.comparisons[0] ?? null
+  const marketState = sectionState(current, market !== null)
+  const structureState = sectionState(structure, state !== null)
+  const relativeState = sectionState(relative, Boolean(relative.data && relative.data.coverage.perpetualFeeds >= 2 && comparison))
+  const eventLabel = historical ? 'HISTORICAL_EVENT' : 'ACTIVE_EVENT'
+  const note = (value: SectionState, present: string) => (value === 'PRESENT' ? present : enumLabel(value, locale))
+  const missing: Record<Exclude<SectionState, 'PRESENT' | 'STALE'>, string> = {
+    ABSENT: zh ? '後端沒有此標的的資料。' : 'The backend has no data for this symbol.',
+    LOADING: zh ? '載入中…' : 'Loading…',
+    ERROR: zh ? '資料讀取失敗，無法判定是否存在。' : 'The read failed, so whether data exists is unknown.',
+  }
+  const explain = (value: SectionState, absent = missing.ABSENT) =>
+    value === 'ABSENT' ? absent : value === 'LOADING' || value === 'ERROR' ? missing[value] : ''
+  const sections: { key: string; state: SectionState }[] = [
+    { key: zh ? '價格 / 恢復' : 'PRICE / RECOVERY', state: marketState },
+    { key: zh ? '市場結構' : 'MARKET STRUCTURE', state: structureState },
+    { key: zh ? '部位狀況' : 'POSITIONING', state: structureState },
+    { key: zh ? '事件脈絡' : 'EVENT CONTEXT', state: eventState },
+    { key: zh ? '相對價值' : 'RELATIVE VALUE', state: relativeState },
   ]
   return <>
-    <div className="flex h-[30px] shrink-0 border-b border-rule-2 bg-panel-2">{sections.map((section) => <div className="flex flex-1 items-center gap-2 border-r border-rule px-3 last:border-r-0" key={section.key}><span className="n text-[9px] text-ink-2">{section.key}</span><Badge variant={section.present ? 'q-fresh' : 'b-none'}>{enumLabel(section.present ? 'PRESENT' : 'ABSENT', locale)}</Badge></div>)}</div>
-    <SectionBand title={zh ? '價格 / 恢復' : 'Price / Recovery'} rail="#C99A3A" note={current ? t('symbol.currentMarket') : 'ABSENT'} />
-    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-6"><div><Label>{t('symbol.currentMarket')}</Label><div className="mt-2 n text-[18px] text-ink-hi">{fmtPrice(current?.lastClose)}</div></div><div className="n text-[10px] text-ink-2">24H {signedPct(current?.returnsPct.h24)} · 6H {signedPct(current?.returnsPct.h6)}</div><div className="text-[9.5px] text-ink-3">{eventDetail ? `${zh ? '事件恢復' : 'Event recovery'} ${pct(eventDetail.asset.recovery.recoveryPct)}` : (zh ? '沒有事件恢復基準' : 'No event-recovery baseline')}</div><button type="button" className="btn ml-auto" onClick={onWatch}>{watched ? t('symbol.watching') : t('symbol.watch')}</button></div></SectionRegion>
-    <SectionBand title={zh ? '市場結構' : 'Market Structure'} rail="#A98BE8" note={state ? enumLabel(state.state, locale) : 'ABSENT'} />
-    <SectionRegion rail="#A98BE8" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-4">{state ? <Badge variant={`ms-${state.state.toLowerCase().replace('_', '-')}`}>{enumLabel(state.state, locale)}</Badge> : <Badge variant="q-missing">{enumLabel('MISSING', locale)}</Badge>}<span className="n text-[9px] text-ink-3">{state?.reasonCodes.join(' · ') || DASH}</span><button type="button" className="btn ml-auto" onClick={() => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)}>{zh ? '證據' : 'Evidence'}</button></div></SectionRegion>
-    <SectionBand title={zh ? '部位狀況' : 'Positioning'} rail="#5B93C4" note={state ? t('symbol.backendFields') : 'ABSENT'} />
-    <SectionRegion rail="#5B93C4" className="grid shrink-0 grid-cols-4 bg-panel">{[['OI Δ', signedPct(state?.openInterest.changePct)], [t('symbol.funding'), state?.funding.rate == null ? DASH : pct(state.funding.rate * 100, 4)], [t('symbol.taker'), signedPct(state?.takerFlow.imbalance)], [t('symbol.liquidationCoverage'), state?.liquidations.coverage ?? DASH]].map(([key, value]) => <div className="border-r border-rule p-3 last:border-r-0" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</SectionRegion>
-    <SectionBand title={zh ? '事件脈絡' : 'Event Context'} rail="#C99A3A" note={eventDetail ? 'ACTIVE EVENT' : 'ABSENT'} />
-    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3">{eventDetail ? <div className="grid grid-cols-4 gap-px">{[['Drawdown', signedPct(eventDetail.asset.crash.drawdownPct)], ['Recovery', pct(eventDetail.asset.recovery.recoveryPct)], ['Alpha', signedPct(eventDetail.asset.relative.deleveragingAlphaPct)], ['Rank', `#${eventDetail.asset.recovery.recoveryRank}`]].map(([key, value]) => <div className="border-r border-rule px-3" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</div> : <div className="inact">{zh ? '目前沒有活動事件；本區塊按合約省略。' : 'No active event; this section is contractually absent.'}</div>}</SectionRegion>
-    <SectionBand title={zh ? '相對價值' : 'Relative Value'} rail="#74ADDA" note={comparison ? `${comparison.venueA} ↔ ${comparison.venueB}` : 'ABSENT'} />
-    <SectionRegion rail="#74ADDA" className="shrink-0 bg-panel p-3">{comparison ? <div className="flex items-center gap-5 text-[10px]"><span className="n text-ink-hi">{comparison.venueA} ↔ {comparison.venueB}</span><span className="n text-ink-2">Raw {pct(comparison.rawMidSpreadPct, 3)}</span><span className="n text-ink-2">Exec {pct(comparison.bestDirection?.executableSpreadPct, 3)}</span><Badge variant={comparison.quality.status === 'GOOD' ? 'q-fresh' : 'q-partial'}>{enumLabel(comparison.quality.status, locale)}</Badge>{opportunity ? <button type="button" className="btn ml-auto" onClick={() => navigate(`/arbitrage/cross-exchange/${encodeURIComponent(opportunity.id)}`)}><Badge variant={opportunity.classification === 'ACTIONABLE' ? 'cls-act' : 'cls-theo'}>{enumLabel(opportunity.classification, locale)}</Badge></button> : null}</div> : <div className="inact">{zh ? '少於兩個交易所列出此資產。' : 'Fewer than two venues list this asset.'}</div>}</SectionRegion>
+    <div className="flex h-[30px] shrink-0 border-b border-rule-2 bg-panel-2">{sections.map((section) => <div className="flex flex-1 items-center gap-2 border-r border-rule px-3 last:border-r-0" key={section.key}><span className="n text-[9.5px] text-ink-2">{section.key}</span><Badge variant={SECTION_BADGE[section.state]}>{enumLabel(section.state, locale)}</Badge></div>)}</div>
+    <SectionBand title={zh ? '價格 / 恢復' : 'Price / Recovery'} rail="#C99A3A" note={note(marketState, t('symbol.currentMarket'))} />
+    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-6"><div><Label>{t('symbol.currentMarket')}</Label><div className="mt-2 n text-[18px] text-ink-hi">{fmtPrice(market?.lastClose)}</div></div><div className="n text-[10px] text-ink-2">24H {signedPct(market?.returnsPct.h24)} · 6H {signedPct(market?.returnsPct.h6)}</div><div className="text-[9.5px] text-ink-3">{eventDetail ? `${zh ? '事件恢復' : 'Event recovery'} ${pct(eventDetail.asset.recovery.recoveryPct)}` : (zh ? '沒有事件恢復基準' : 'No event-recovery baseline')}</div><button type="button" className="btn ml-auto" disabled={watchLocked} onClick={onWatch}>{watched ? t('symbol.watching') : t('symbol.watch')}</button></div></SectionRegion>
+    <SectionBand title={zh ? '市場結構' : 'Market Structure'} rail="#A98BE8" note={state ? enumLabel(state.state, locale) : enumLabel(structureState, locale)} />
+    <SectionRegion rail="#A98BE8" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-4">{state ? <Badge variant={STRUCTURE_BADGE[state.state]}>{enumLabel(state.state, locale)}</Badge> : <Badge variant={SECTION_BADGE[structureState]}>{enumLabel(structureState, locale)}</Badge>}<span className="n text-[9.5px] text-ink-3">{state ? state.reasonCodes.join(' · ') || DASH : explain(structureState)}</span><button type="button" className="btn ml-auto" onClick={() => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)}>{zh ? '證據' : 'Evidence'}</button></div></SectionRegion>
+    <SectionBand title={zh ? '部位狀況' : 'Positioning'} rail="#5B93C4" note={note(structureState, t('symbol.backendFields'))} />
+    <SectionRegion rail="#5B93C4" className="grid shrink-0 grid-cols-4 bg-panel">{[['OI Δ', signedPct(state?.openInterest.changePct)], [t('symbol.funding'), state?.funding.rate == null ? DASH : pct(state.funding.rate * 100, 4)], [t('symbol.taker'), imbalance(state?.takerFlow.imbalance)], [t('symbol.liquidationCoverage'), state?.liquidations.coverage ?? DASH]].map(([key, value]) => <div className="border-r border-rule p-3 last:border-r-0" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</SectionRegion>
+    <SectionBand title={zh ? '事件脈絡' : 'Event Context'} rail="#C99A3A" note={eventDetail ? enumLabel(eventLabel, locale) : enumLabel(eventState, locale)} />
+    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3">{eventDetail ? <div className="grid grid-cols-4 gap-px">{[['Drawdown', signedPct(eventDetail.asset.crash.drawdownPct)], ['Recovery', pct(eventDetail.asset.recovery.recoveryPct)], ['Alpha', signedPct(eventDetail.asset.relative.deleveragingAlphaPct)], ['Rank', `#${eventDetail.asset.recovery.recoveryRank}`]].map(([key, value]) => <div className="border-r border-rule px-3" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</div> : <div className="inact">{explain(eventState, zh ? '目前沒有活動事件，或此標的不在事件樣本中。' : 'No active event, or this symbol is outside the event sample.')}</div>}</SectionRegion>
+    <SectionBand title={zh ? '相對價值' : 'Relative Value'} rail="#74ADDA" note={comparison ? `${comparison.venueA} ↔ ${comparison.venueB}` : enumLabel(relativeState, locale)} />
+    <SectionRegion rail="#74ADDA" className="shrink-0 bg-panel p-3">{comparison ? <div className="flex items-center gap-5 text-[10px]"><span className="n text-ink-hi">{comparison.venueA} ↔ {comparison.venueB}</span><span className="n text-ink-2">Raw {pct(comparison.rawMidSpreadPct, 3)}</span><span className="n text-ink-2">Exec {pct(comparison.bestDirection?.executableSpreadPct, 3)}</span><Badge variant={comparison.quality.status === 'GOOD' ? 'q-fresh' : 'q-partial'}>{enumLabel(comparison.quality.status, locale)}</Badge>{opportunity ? <button type="button" className="btn ml-auto" onClick={() => navigate(`/arbitrage/cross-exchange/${encodeURIComponent(opportunity.id)}`)}><Badge variant={opportunity.classification === 'ACTIONABLE' ? 'cls-act' : 'cls-theo'}>{enumLabel(opportunity.classification, locale)}</Badge></button> : null}</div> : <div className="inact">{explain(relativeState, zh ? '少於兩個交易所列出此資產。' : 'Fewer than two venues list this asset.')}</div>}</SectionRegion>
   </>
 }
 
+/** Keyed by symbol: no crosshair, scroll or view state carries over to another one. */
 export default function SymbolDetailPage() {
-  const { symbol = '' } = useParams()
+  const symbol = (useParams().symbol ?? '').toUpperCase()
   const [params] = useSearchParams()
+  return <SymbolDetailView key={JSON.stringify([symbol, params.get('event')])} symbol={symbol} />
+}
+
+const ORIGINS: Record<string, string> = { map: '/map', watchlist: '/watchlist', overview: '/overview', rotation: '/rotation' }
+
+function SymbolDetailView({ symbol }: { symbol: string }) {
+  const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { t, locale } = useI18n()
+  const zh = locale === 'zh-TW'
   const repo = useRepository()
-  const { data: event } = useActiveEvent()
-  const { data: detail, loading, error } = useSymbolDetail(event?.id, symbol)
-  const currentResult = usePollingSnapshot(repo.getMarketSymbol ? () => repo.getMarketSymbol!(symbol) : undefined, `symbol-current:${symbol}`, 60_000, Boolean(symbol))
-  const structureResult = usePollingSnapshot(repo.getMarketStructureSymbol ? () => repo.getMarketStructureSymbol!(symbol) : undefined, `symbol-structure:${symbol}`, 30_000, Boolean(symbol))
+  const scope = useEventScope(params.get('event'))
+  const { event, historical } = scope
+  const archive = useEventStructure(scope)
+  const detailResult = useSymbolDetail(event?.id, symbol, scope.revision, historical)
+  const { data: detail, loading, error } = detailResult
+  const archivedState = archive.data && archive.data.barCloseAt === detailResult.snapshot?.computedAt
+    ? archive.data.rows.find(row => row.symbol === symbol) : undefined
+  const currentResult = usePollingSnapshot(repo.getMarketSymbol ? () => repo.getMarketSymbol!(symbol) : undefined, `symbol-current:${symbol}`, 60_000, !historical && Boolean(repo.getMarketSymbol))
+  const structureResult = usePollingSnapshot(repo.getMarketStructureSymbol ? () => repo.getMarketStructureSymbol!(symbol) : undefined, `symbol-structure:${symbol}`, 30_000, !historical && Boolean(repo.getMarketStructureSymbol))
   const assetKey = currentResult.data?.base ?? symbol.replace(/(?:USDT|USDC|USD)$/i, '')
-  const relativeResult = usePollingSnapshot(repo.getRelativeValueAsset ? () => repo.getRelativeValueAsset!(assetKey) : undefined, `symbol-relative:${assetKey}`, 30_000, Boolean(assetKey))
-  const opportunities = usePollingSnapshot(repo.getOpportunities ? () => repo.getOpportunities!('CROSS_EXCHANGE') : undefined, 'symbol-opportunities', 1_000)
+  const relativeResult = usePollingSnapshot(repo.getRelativeValueAsset ? () => repo.getRelativeValueAsset!(assetKey) : undefined, `symbol-relative:${assetKey}`, 30_000, !historical && Boolean(repo.getRelativeValueAsset))
+  // Only the classification badge is shown here; the scanner page has its own cadence.
+  const opportunities = usePollingSnapshot(repo.getOpportunities ? () => repo.getOpportunities!('CROSS_EXCHANGE') : undefined, 'symbol-opportunities', 10_000, !historical && Boolean(repo.getOpportunities))
   const opportunity = opportunities.data?.find((row) => row.asset === assetKey) ?? null
-  const { symbols: watchlist, toggle: toggleWatch } = useWatchlist()
+  const watchlist = useWatchlist()
+  const verdict = useEventVerdict()
+  const eventText = event?.id ?? t(historical || verdict === 'UNKNOWN' ? 'shell.unknown' : verdict === 'PENDING' ? 'shell.pending' : 'shell.none')
   const [bar, setBar] = useState<CrosshairBar | null>(null)
 
-  const back = params.get('from') === 'map' ? '/map' : params.get('from') === 'watchlist' ? '/watchlist' : '/rotation'
+  const origin = ORIGINS[params.get('from') ?? ''] ?? '/rotation'
+  const back = useBack(`${origin}?${new URLSearchParams({ symbol, ...(historical && event ? { event: event.id } : {}) })}`)
+  const returnToCurrent = () => setParams((prev) => {
+    const next = new URLSearchParams(prev)
+    next.delete('event')
+    return next
+  }, { replace: true })
+  const toggleWatch = () => watchlist.toggle(symbol)
+  const openAlert = () => navigate(`/alerts?symbol=${encodeURIComponent(symbol)}`)
+  useHotkeys({ Escape: back, w: toggleWatch })
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null
-      if (t?.tagName === 'INPUT' || t?.isContentEditable) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        navigate(`${back}?symbol=${symbol}`)
-      }
-      if (e.key === 'w' || e.key === 'W') {
-        e.preventDefault()
-        toggleWatch(symbol)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [navigate, back, symbol, toggleWatch])
+  // A symbol outside the event sample is a valid answer; a failed read is not.
+  const outsideEvent = isNotFound(error)
+  const sections = (eventDetail: SymbolDetail | null) => (
+    <UnifiedSections
+      symbol={symbol}
+      current={currentResult}
+      structure={structureResult}
+      relative={relativeResult}
+      opportunity={opportunity}
+      eventDetail={eventDetail}
+      eventState={event ? sectionState(detailResult, eventDetail !== null) : scope.error ? 'ERROR' : scope.loading ? 'LOADING' : 'ABSENT'}
+      historical={historical}
+      onWatch={toggleWatch}
+      watched={watchlist.has(symbol)}
+      watchLocked={watchlist.locked(symbol)}
+    />
+  )
 
   const asset = detail?.asset
   const groups = useMemo(() => (asset ? metricGroups(asset) : []), [asset])
   const recInk = asset ? recoveryColor(asset.recovery.recoveryPct) : INK.base
 
   const readout = useMemo(() => {
-    if (!detail) return null
-    const i = detail.series.candles.length - 1
+    const i = (detail?.series.candles.length ?? 0) - 1
+    if (!detail || i < 0) return null
     const last = detail.series.candles[i]
     return (
       bar ?? {
@@ -226,7 +289,6 @@ export default function SymbolDetailPage() {
   return (
     <AppShell
       module={t('symbol.detail')}
-      watchCount={watchlist.length}
       navFooter={
         detail ? (
           <div className="border-t border-rule px-3 py-[11px]">
@@ -242,7 +304,7 @@ export default function SymbolDetailPage() {
               <div key={l.k} className="flex items-center gap-[7px] py-[3.5px]">
                 <span className="block h-[2px] w-3 shrink-0" style={{ background: l.c }} />
                 <span className="n flex-1 text-[9.5px] text-ink-2">{l.k}</span>
-                <span className="n text-[9px] text-ink-3">{l.v}</span>
+                <span className="n text-[9.5px] text-ink-3">{l.v}</span>
               </div>
             ))}
           </div>
@@ -252,28 +314,63 @@ export default function SymbolDetailPage() {
         { key: t('common.symbol'), value: symbol },
         { key: t('common.interval'), value: detail?.series.interval ?? '15m' },
         { key: t('symbol.bars'), value: detail ? String(detail.series.candles.length) : currentResult.data ? t('symbol.current') : DASH },
-        { key: t('shell.event'), value: event?.id ?? t('shell.none') },
+        { key: t('shell.event'), value: eventText },
+        { key: t('common.lastCalc'), value: snapshotStamp((detailResult.snapshot ?? currentResult.snapshot)?.computedAt) },
       ]}
       keys={[
         { key: 'Esc', action: t('common.back') },
         { key: 'W', action: t('shell.watchlist') },
-        { key: 'J K', action: t('symbol.nextSymbol') },
       ]}
     >
-      {error && event && !currentResult.data ? (
-        <ErrorBanner
-          title={`Could not load ${symbol}`}
-          detail={error.message}
-          action={
-            <button type="button" className="btn" onClick={() => navigate(back)}>
-              Back to Rotation
-            </button>
-          }
-        />
-      ) : null}
+      <HistoricalEventRibbon scope={scope} onReturn={returnToCurrent} />
+      <SnapshotNotice
+        title={zh ? `${symbol} 部分資料無法更新` : `Some ${symbol} data could not be refreshed`}
+        results={(historical ? [detailResult, archive] : [detailResult, currentResult, structureResult, relativeResult, opportunities]).filter((result) => !isNotFound(result.error))}
+      />
 
-      {!event || (error && Boolean(currentResult.data)) ? (
-        currentResult.loading ? <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div> : currentResult.error || !currentResult.data ? <div className="flex flex-1 flex-col"><EmptyState title={locale === 'zh-TW' ? '標的不存在或不可用' : 'SYMBOL NOT FOUND / UNAVAILABLE'} body={locale === 'zh-TW' ? `${symbol} 不在目前追蹤範圍。事件狀態仍為「無」，這不是系統錯誤。` : `${symbol} is outside the tracked universe. Event state remains NONE; this is not a system error.`} icon="search" /></div> : <div className="flex min-h-0 flex-1 flex-col"><div className="flex h-[92px] shrink-0 items-center border-b border-rule-2 bg-panel px-[18px]"><button type="button" onClick={() => navigate(back)} className="mr-4"><Icon name="arrowLeft" size={12} color={INK.dim}/></button><div><div className="n text-[23px] text-ink-hi">{symbol}</div><div className="mt-2 n text-[10px] text-ink-3">{currentResult.data.base} · USDT-M PERP · {event ? event.id : t('shell.none')}</div></div><div className="ml-auto n text-[21px] text-ink-hi">{fmtPrice(currentResult.data.lastClose)}</div></div><UnifiedSections symbol={symbol} current={currentResult.data} structure={structureResult.data} relative={relativeResult.data} opportunity={opportunity} eventDetail={null} onWatch={() => toggleWatch(symbol)} watched={watchlist.includes(symbol)}/><div className="flex flex-1 items-center justify-center bg-[#090C10] text-[10px] text-ink-3">{event ? (locale === 'zh-TW' ? '此標的不在目前事件樣本中；當前市場資料仍可使用。' : 'This symbol is outside the active event sample; current-market data remains available.') : t('symbol.noEventBody')}</div></div>
+      {historical && !event ? (
+        <EventScopeFallback scope={scope} onReturn={returnToCurrent} />
+      ) : historical && error && !detail ? (
+        <EmptyState
+          title={zh ? '沒有可顯示的事件資料' : 'EVENT DATA UNAVAILABLE'}
+          body={outsideEvent
+            ? (zh ? `這個事件沒有 ${symbol} 的存檔。` : `No archived record for ${symbol} in this event.`)
+            : (zh ? '暫時無法讀取事件存檔。' : 'Could not load this event archive.')}
+          actions={<button type="button" className="btn" onClick={back}>{t('common.back')}</button>}
+        />
+      ) : !event || (error && !detail) ? (
+        currentResult.data ? (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex h-[92px] shrink-0 items-center border-b border-rule-2 bg-panel px-[18px]">
+              <button type="button" onClick={back} className="mr-4 cursor-pointer" aria-label={t('common.back')}><Icon name="arrowLeft" size={12} color={INK.dim} /></button>
+              <div><div className="n text-[23px] text-ink-hi">{symbol}</div><div className="mt-2 n text-[10px] text-ink-3">{currentResult.data.base} · USDT-M PERP · {eventText}</div></div>
+              <button type="button" className="btn ml-auto" onClick={openAlert}>{t('symbol.alert')}</button>
+              <div className="ml-5 n text-[21px] text-ink-hi">{fmtPrice(currentResult.data.lastClose)}</div>
+            </div>
+            {sections(null)}
+            <div className="flex flex-1 items-center justify-center bg-[#090C10] text-[10px] text-ink-3">
+              {event
+                ? outsideEvent
+                  ? (zh ? '此標的不在這個事件的樣本中；當前市場資料仍可使用。' : 'This symbol is outside the event sample; current-market data remains available.')
+                  : (zh ? '無法讀取此標的的事件詳情；當前市場資料仍可使用。' : 'Event detail for this symbol could not be read; current-market data remains available.')
+                : t(verdict === 'PENDING' ? 'overview.pendingBody' : verdict === 'UNKNOWN' ? 'overview.unknownBody' : 'symbol.noEventBody')}
+            </div>
+          </div>
+        ) : currentResult.loading ? (
+          <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div>
+        ) : isNotFound(currentResult.error) ? (
+          <EmptyState
+            title={zh ? '標的不存在或不在追蹤範圍' : 'SYMBOL NOT FOUND'}
+            body={zh ? `後端目前的市場範圍沒有 ${symbol}。` : `${symbol} is not in the backend's current market universe.`}
+            actions={<button type="button" className="btn" onClick={back}>{t('common.back')}</button>}
+          />
+        ) : (
+          <EmptyState
+            title={zh ? '無法讀取標的資料' : 'SYMBOL DATA UNAVAILABLE'}
+            body={zh ? `讀取失敗，無法判定 ${symbol} 是否存在。` : `The read failed, so whether ${symbol} exists is unknown.`}
+            actions={<button type="button" className="btn" onClick={back}>{t('common.back')}</button>}
+          />
+        )
       ) : loading || !detail || !asset || !readout ? (
         <div className="flex flex-1 items-center justify-center">
           <span className="n text-[10.5px] text-ink-3">{t('symbol.loading')}</span>
@@ -286,7 +383,7 @@ export default function SymbolDetailPage() {
               <div className="flex items-baseline gap-[10px]">
                 <button
                   type="button"
-                  onClick={() => navigate(back)}
+                  onClick={back}
                   className="mr-1 cursor-pointer"
                   aria-label="Back"
                 >
@@ -378,18 +475,34 @@ export default function SymbolDetailPage() {
                 <button
                   type="button"
                   className="btn pri flex-1"
-                  onClick={() => toggleWatch(asset.symbol)}
+                  disabled={watchlist.locked(symbol)}
+                  onClick={toggleWatch}
                 >
-                  {watchlist.includes(asset.symbol) ? t('symbol.watching') : t('symbol.watchlistAction')}
+                  {watchlist.has(symbol) ? t('symbol.watching') : t('symbol.watchlistAction')}
                 </button>
-                <button type="button" className="btn">
+                <button type="button" className="btn" onClick={openAlert}>
                   {t('symbol.alert')}
                 </button>
               </div>
             </div>
           </div>
 
-          <UnifiedSections symbol={symbol} current={currentResult.data} structure={structureResult.data} relative={relativeResult.data} opportunity={opportunity} eventDetail={detail} onWatch={() => toggleWatch(symbol)} watched={watchlist.includes(symbol)}/>
+          {historical ? (
+            <section className="shrink-0 border-b border-rule bg-panel px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-center gap-4">
+                <Label>{zh ? '存檔市場結構' : 'Archived market structure'}</Label>
+                {archivedState ? <>
+                  <Badge variant={STRUCTURE_BADGE[archivedState.state]}>{enumLabel(archivedState.state, locale)}</Badge>
+                  <span>OI Δ {signedPct(archivedState.openInterest.changePct)}</span>
+                  <span>{t('symbol.funding')} {archivedState.funding.rate == null ? DASH : pct(archivedState.funding.rate * 100, 4)}</span>
+                  <span>{t('symbol.taker')} {imbalance(archivedState.takerFlow.imbalance)}</span>
+                  <span>{t('symbol.liquidationCoverage')} {archivedState.liquidations.coverage}</span>
+                  <span>{zh ? '觀測時間' : 'Observed'} {snapshotStamp(archivedState.evaluatedAt)}</span>
+                </> : <span>{archive.loading ? t('scope.loading') : archive.error ? DASH :
+                  (zh ? '此快照沒有該幣種的同期結構資料。' : 'No matching structure was recorded for this symbol.')}</span>}
+              </div>
+            </section>
+          ) : sections(detail)}
 
           <div className="flex min-h-0 flex-1">
             {/* ── chart column ────────────────────────────────────── */}
@@ -397,21 +510,7 @@ export default function SymbolDetailPage() {
               <div className="ph" style={{ height: 30 }}>
                 <div className="flex items-center gap-[14px]">
                   <span className="n text-[11px] font-medium text-ink-hi">{asset.symbol}</span>
-                  <div className="flex gap-px">
-                    {(['5m', '15m', '1h', '4h', '1d'] as const).map((iv) => (
-                      <span
-                        key={iv}
-                        className={`iv ${iv === detail.series.interval ? 'on' : ''}`}
-                        title={
-                          iv === detail.series.interval
-                            ? undefined
-                            : 'The MVP model runs on 15m; other intervals arrive with the live backend.'
-                        }
-                      >
-                        {iv}
-                      </span>
-                    ))}
-                  </div>
+                  <span className="iv on cursor-default">{detail.series.interval}</span>
                   <span className="n text-[10px] text-ink-2">
                     O {fmtPrice(readout.o)} H {fmtPrice(readout.h)} L {fmtPrice(readout.l)} C{' '}
                     {fmtPrice(readout.c)}
@@ -533,7 +632,7 @@ export default function SymbolDetailPage() {
                             >
                               {s.level === 0 ? '0.0h' : hours(s.t)}
                             </span>
-                            <span className="n w-11 text-right text-[9px] text-ink-3">
+                            <span className="n w-11 text-right text-[9.5px] text-ink-3">
                               {delta}
                             </span>
                           </div>
@@ -570,8 +669,8 @@ export default function SymbolDetailPage() {
                 />
               ))}
               <div className="border-t border-rule px-3 py-[10px]">
-                <span className="n text-[9px] leading-[1.5] text-ink-3">
-                  Last computed {utcTime(detail.asset.updatedAt)} UTC · all states supplied by the
+                <span className="n text-[9.5px] leading-[1.5] text-ink-3">
+                  Last computed {snapshotStamp(detail.asset.updatedAt)} · all states supplied by the
                   repository, none derived in the client.
                 </span>
               </div>

@@ -52,6 +52,7 @@ export class StorageDatabase {
   }
 
   transaction<T>(operation: () => T): T {
+    if (this.database.isTransaction) return operation()
     this.database.exec('BEGIN IMMEDIATE')
     try {
       const result = operation()

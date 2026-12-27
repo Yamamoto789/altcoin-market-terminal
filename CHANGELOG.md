@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.5.0 — Recovery, data quality and reliability
+
+- Add keyboard navigation, clearer data freshness, bilingual table layouts
+  and explicit unavailable states for archived data.
+- Verify changes in GitHub Actions. Publish a web bundle, Linux amd64 API
+  image and SHA-256 checksums for validated version tags.
+- Archive aligned market-structure observations with each event snapshot.
+- Use estimated round-trip costs for cross-exchange net edge and alerts.
+  Report single-leg unwind stress separately.
+- Add an offline research preflight and an isolated public-feed soak test.
+- Keep event identity through low confirmation, rolling history and restart. Run
+  recovery analysis in a worker, recover missing candle ranges and publish
+  readiness from aligned market coverage.
+- Load live data by default, label demo data, retain snapshot timestamps and use
+  independent watchlist updates per symbol. Validate alert rules and crossings.
+- Persist quote-side taker volume with SQLite migration 5. Require continuous
+  market-structure windows and track WebSocket silence and reconnects.
+- Align order-book fills by base quantity, check quote timing and report missing
+  fees, incompatible funding windows and depth limitations.
+- Rebuild historical universes with pre-event data and count only observed
+  outcomes. Keep the original Frozen V1 results separate from diagnostic runs.
+- Run bounded retention hourly and include always-on market snapshots in the
+  candle retention window. Event archives and research outputs stay separate.
+
+### Upgrade notes
+
+- Back up the SQLite database before upgrading. Migration 5 runs at startup.
+- Review cross-exchange alert thresholds. Net edge now includes modeled exit
+  and funding costs. The default holding period is 60 minutes.
+- Historical structure remains unavailable for events without aligned records.
+  The original Frozen V1 research results are unchanged.
+- Use `docker load -i api-linux-amd64.tar.gz` for the API image. Extract
+  `web.tar.gz` into the static web root and proxy `/api` to the API server.
+
 ## v0.4.0 — Full Research & Market Structure Terminal
 
 ### Added

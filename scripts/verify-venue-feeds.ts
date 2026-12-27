@@ -41,6 +41,10 @@ const instrument = (venue: VenueId, venueSymbol: string): NormalizedInstrument =
 })
 
 function verifyProtocols(): void {
+  const binance = new BinanceStreamProtocol()
+  assert.equal(binance.url, 'wss://fstream.binance.com/public/stream')
+  assert.equal(binance.parse({ stream: 'btcusdt@bookTicker', data: { s: 'BTCUSDT', b: '100', a: '101' } },
+    new Map([['BTCUSDT', instrument('BINANCE', 'BTCUSDT')]]), Date.now())[0].ask, 101)
   const fixtures: { protocol: VenueStreamProtocol; instrument: NormalizedInstrument; message: unknown }[] = [
     { protocol: new BinanceStreamProtocol(), instrument: instrument('BINANCE', 'BTCUSDT'), message: JSON.stringify({ s: 'BTCUSDT', b: '100', B: '2', a: '101', A: '3' }) },
     { protocol: new OkxStreamProtocol(), instrument: instrument('OKX', 'BTC-USDT-SWAP'), message: JSON.stringify({ arg: { channel: 'tickers', instId: 'BTC-USDT-SWAP' }, data: [{ bidPx: '100', bidSz: '2', askPx: '101', askSz: '3', ts: '1700000000000' }] }) },
@@ -56,12 +60,13 @@ function verifyProtocols(): void {
 }
 
 async function verifyReconnectStaleAndShutdown(): Promise<void> {
+  let now = 1_700_000_000_000
   const sockets: FakeSocket[] = []
   const snapshots: ReturnType<ResilientVenueStream['snapshot']>[] = []
   const stream = new ResilientVenueStream(
     new OkxStreamProtocol(), [instrument('OKX', 'BTC-USDT-SWAP')],
     () => { const socket = new FakeSocket(); sockets.push(socket); return socket },
-    { staleAfterMs: 20, heartbeatMs: 10, reconnectBaseMs: 5, reconnectMaxMs: 10 }, Date.now,
+    { staleAfterMs: 20, heartbeatMs: 10, reconnectBaseMs: 5, reconnectMaxMs: 10 }, () => now,
     (snapshot) => snapshots.push(snapshot),
   )
   stream.start()
@@ -76,6 +81,7 @@ async function verifyReconnectStaleAndShutdown(): Promise<void> {
     { bid: 100.5, ask: 101, askSize: 3 },
     'partial deltas must preserve the unchanged side',
   )
+  now += 25
   await pause(25)
   assert.equal(stream.snapshot().health.state, 'STALE')
   sockets[0].disconnect()
@@ -89,6 +95,46 @@ async function verifyReconnectStaleAndShutdown(): Promise<void> {
   assert.equal(sockets.length, beforeStop, 'graceful stop must cancel reconnects')
   assert.equal(stream.snapshot().health.state, 'DISCONNECTED')
   assert.ok(snapshots.some((snapshot) => snapshot.health.state === 'STALE'))
+}
+
+async function verifyPartialAndSilentStream(): Promise<void> {
+  const sockets: FakeSocket[] = []
+  let now = 1_700_000_000_000
+  const stream = new ResilientVenueStream(new BybitStreamProtocol(), [instrument('BYBIT', 'BTCUSDT')],
+    () => { const socket = new FakeSocket(); sockets.push(socket); return socket },
+    { staleAfterMs: 10, heartbeatMs: 0, reconnectBaseMs: 1, reconnectMaxMs: 1 }, () => now)
+  const tick = (ts: number, data: object) => ({ topic: 'tickers.BTCUSDT', ts, data })
+  stream.start()
+  try {
+    sockets[0].open()
+    sockets[0].message(tick(now, { bid1Price: '100', bid1Size: '1', ask1Price: '102', ask1Size: '2' }))
+    now += 15
+    sockets[0].message(tick(now, { bid1Price: '101' }))
+    sockets[0].message(tick(now - 16, { bid1Price: '99', ask1Price: '100' }))
+    const partial = stream.snapshot()
+    assert.equal(partial.quotes[0].observedAt, now - 15)
+    assert.equal(partial.quotes[0].bid, 101)
+    assert.equal(partial.quotes[0].bidSize, null)
+    assert.equal(partial.quotes[0].ask, 102)
+    assert.equal(partial.health.state, 'STALE')
+    now += 10
+    sockets[0].message({ op: 'pong' })
+    await pause(30)
+    assert.equal(sockets.length, 2, 'heartbeat-only connections must reconnect')
+    sockets[1].open()
+    sockets[0].message(tick(now, { bid1Price: '98', ask1Price: '99' }))
+    assert.equal(stream.snapshot().quotes.length, 0)
+    sockets[1].message(tick(now, { bid1Price: '101' }))
+    assert.equal(stream.snapshot().quotes[0].ask, null)
+    assert.equal(stream.snapshot().health.state, 'DEGRADED')
+    sockets[1].fail()
+    sockets[1].disconnect()
+    await pause(10)
+    assert.equal(sockets.length, 3, 'error followed by close must schedule only one reconnect')
+    now += 25
+    await pause(30)
+    assert.equal(sockets.length, 4, 'a socket stuck connecting must time out')
+  } finally { stream.stop() }
 }
 
 const capabilities = Object.fromEntries([
@@ -129,7 +175,46 @@ async function verifyVenueIsolation(): Promise<void> {
   manager.stop()
 }
 
+async function verifyRestFailureAndRestart(): Promise<void> {
+  let failures = false
+  const adapter = new Proxy(new FixtureAdapter('BINANCE', false), {
+    get(target, key, receiver) {
+      if (failures && typeof key === 'string' && key.startsWith('get') && key !== 'getInstruments') {
+        return async () => { throw new Error('REST unavailable') }
+      }
+      return Reflect.get(target, key, receiver)
+    },
+  })
+  let now = 1_700_000_000_000
+  const sockets: FakeSocket[] = []
+  const manager = new MultiVenueFeedManager([adapter], null, {},
+    () => { const socket = new FakeSocket(); sockets.push(socket); return socket }, [new BinanceStreamProtocol()], () => now)
+  await manager.start()
+  try {
+    sockets[0].open()
+    sockets[0].message({ s: 'BTCUSDT', b: '100', a: '101' })
+    assert.equal(manager.snapshot().venues[0].health.state, 'CONNECTED')
+    failures = true
+    now += 100
+    await manager.refresh()
+    const snapshot = manager.snapshot()
+    assert.equal(snapshot.venues[0].restLastSuccessfulAt, now - 100)
+    assert.equal(snapshot.venues[0].failureCount, 1)
+    assert.equal(snapshot.venues[0].health.state, 'DEGRADED')
+    assert.equal(snapshot.feeds[0].errors.length, 6)
+    assert.equal(snapshot.feeds[0].depth, null)
+    assert.equal(snapshot.feeds[0].funding, null)
+    manager.stop()
+    failures = false
+    await manager.start()
+    assert.equal(sockets.length, 2)
+    assert.equal(manager.snapshot().venues[0].restLastSuccessfulAt, now)
+  } finally { manager.stop() }
+}
+
 verifyProtocols()
+await verifyPartialAndSilentStream()
+await verifyRestFailureAndRestart()
 await verifyReconnectStaleAndShutdown()
 await verifyVenueIsolation()
 console.log('Venue feed verification passed: protocols, reconnect, resubscribe, stale state, shutdown, and venue isolation.')

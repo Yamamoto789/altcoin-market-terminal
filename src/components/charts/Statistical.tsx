@@ -5,7 +5,7 @@
  * product.
  */
 
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import {
   Area,
   AreaChart,
@@ -34,11 +34,26 @@ import type {
   RelativeStrengthSeries,
 } from '@contracts/types'
 import { INK, quadrantMeta, recoveryColor, sectorColor } from '@/design/state'
-import { utcTime } from '@/design/format'
+import { hours, pct, ratio, signedPct, utcDate, utcTime } from '@/design/format'
 import { useI18n } from '@/i18n'
 
-const AXIS_TICK = { fill: INK.faint, fontSize: 9, fontFamily: 'IBM Plex Mono, monospace' } as const
+const AXIS_TICK = { fill: INK.faint, fontSize: 9.5, fontFamily: 'IBM Plex Mono, monospace' } as const
 const AXIS_LINE = { stroke: INK.rule2 } as const
+
+/**
+ * A chart is one image to a screen reader, described by the figures it draws.
+ * Recharts' own keyboard layer only drives tooltips, which these charts do not
+ * have, so it is switched off rather than left as an empty tab stop.
+ */
+function Figure({ label, height, children }: { label: string; height: number | '100%'; children: ReactNode }) {
+  return (
+    <div role="img" aria-label={label} style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        {children}
+      </ResponsiveContainer>
+    </div>
+  )
+}
 
 /* ══════════════════════════════════════════════════════════════════════
    Distribution histogram — recovery and crash severity
@@ -87,8 +102,11 @@ export function DistributionHistogram({
   }, [buckets, distribution.median])
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 22, right: 4, bottom: 30, left: 4 }} barCategoryGap={0}>
+    <Figure
+      label={`${medianLabel}. ${buckets.map((b) => `${b.key}: ${b.count}`).join(', ')}`}
+      height={height}
+    >
+      <BarChart accessibilityLayer={false} data={data} margin={{ top: 22, right: 4, bottom: 30, left: 4 }} barCategoryGap={0}>
         <XAxis
           type="number"
           dataKey="i"
@@ -116,7 +134,7 @@ export function DistributionHistogram({
                   y={26}
                   textAnchor="middle"
                   fill={INK.faint}
-                  fontSize={9}
+                  fontSize={9.5}
                   fontFamily="IBM Plex Mono, monospace"
                 >
                   {kind === 'crash' ? tr(d.severity ?? '') : `${d.pct.toFixed(1)}%`}
@@ -160,7 +178,7 @@ export function DistributionHistogram({
           />
         ) : null}
       </BarChart>
-    </ResponsiveContainer>
+    </Figure>
   )
 }
 
@@ -209,10 +227,14 @@ export function BreadthTimeline({
   }, [t0, t1])
 
   const visible = phases.filter((p) => (p.endedAt ?? t1) > t0 && p.startedAt < t1)
+  const latest = points.at(-1)
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={points} margin={{ top: 14, right: 8, bottom: 8, left: 0 }}>
+    <Figure
+      label={`${tr('Breadth Timeline · 48h')}. ${tr('NOW')}: > EMA20 ${pct(latest?.aboveEma20Pct, 1)}, > EMA200 ${pct(latest?.aboveEma200Pct, 1)}, ${tr('Recovery')} > 50% ${pct(latest?.recoveryGt50Pct, 1)}`}
+      height={height}
+    >
+      <LineChart accessibilityLayer={false} data={points} margin={{ top: 14, right: 8, bottom: 8, left: 0 }}>
         {visible.map((p) => (
           <ReferenceArea
             key={p.regime + p.startedAt}
@@ -224,7 +246,7 @@ export function BreadthTimeline({
               value: tr(PHASE_SHORT[p.regime] ?? p.regime),
               position: 'insideTopLeft',
               fill: INK.faint,
-              fontSize: 8.5,
+              fontSize: 9.5,
               fontFamily: 'IBM Plex Mono, monospace',
               offset: 6,
             }}
@@ -241,11 +263,11 @@ export function BreadthTimeline({
           axisLine={AXIS_LINE}
           tickLine={false}
           tick={AXIS_TICK}
-          tickFormatter={(t: number) =>
-            new Date(t).getUTCHours() === 0
-              ? locale === 'zh-TW' ? `8月${new Date(t).getUTCDate()}日` : `${new Date(t).getUTCDate()} Aug`
-              : utcTime(t)
-          }
+          tickFormatter={(t: number) => {
+            const day = new Date(t)
+            if (day.getUTCHours() !== 0) return utcTime(t)
+            return locale === 'zh-TW' ? `${day.getUTCMonth() + 1}月${day.getUTCDate()}日` : utcDate(t)
+          }}
           height={22}
         />
         <YAxis
@@ -288,12 +310,12 @@ export function BreadthTimeline({
             value: tr('NOW'),
             position: 'insideTopRight',
             fill: INK.amber,
-            fontSize: 9,
+            fontSize: 9.5,
             fontFamily: 'IBM Plex Mono, monospace',
           }}
         />
       </LineChart>
-    </ResponsiveContainer>
+    </Figure>
   )
 }
 
@@ -314,6 +336,7 @@ export function RelativeStrengthChart({
   height?: number
   showAxis?: boolean
 }) {
+  const { tr } = useI18n()
   const data = useMemo(
     () =>
       series.t.map((t, i) => ({
@@ -325,20 +348,26 @@ export function RelativeStrengthChart({
       })),
     [series],
   )
+  // A null is an unmeasured bar: it leaves a gap in its line and must not drag
+  // the axis to zero.
   const all = [...series.symbol, ...series.btc, ...series.eth, ...series.sectorMedian, 100]
+    .filter((value): value is number => value !== null)
   const lo = Math.min(...all) - 2
   const hi = Math.max(...all) + 2
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data} margin={{ top: 8, right: 6, bottom: 4, left: 0 }}>
+    <Figure
+      label={`${tr('Relative Strength · from crash low = 100')}: ${ratio(series.symbol.at(-1), 1)}, BTC ${ratio(series.btc.at(-1), 1)}, ETH ${ratio(series.eth.at(-1), 1)}, ${tr('Sector')} ${ratio(series.sectorMedian.at(-1), 1)}`}
+      height={height}
+    >
+      <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 6, bottom: 4, left: 0 }}>
         <ReferenceLine y={100} stroke="#3A434F" strokeDasharray="3 3" />
         <XAxis type="number" dataKey="t" domain={['dataMin', 'dataMax']} hide />
         <YAxis
           domain={[lo, hi]}
           axisLine={false}
           tickLine={false}
-          tick={showAxis ? { ...AXIS_TICK, fontSize: 8.5 } : false}
+          tick={showAxis ? { ...AXIS_TICK, fontSize: 9.5 } : false}
           width={showAxis ? 30 : 4}
           tickFormatter={(v: number) => v.toFixed(0)}
         />
@@ -347,7 +376,7 @@ export function RelativeStrengthChart({
         <Line dataKey="btc" stroke={RS_COLORS.btc} strokeWidth={1.3} dot={false} isAnimationActive={false} />
         <Line dataKey="symbol" stroke={symbolColor} strokeWidth={2} dot={false} isAnimationActive={false} />
       </LineChart>
-    </ResponsiveContainer>
+    </Figure>
   )
 }
 
@@ -366,14 +395,18 @@ export function RecoveryPathChart({
   recoveryPct: number
   height?: number
 }) {
+  const { tr } = useI18n()
   const color = recoveryColor(recoveryPct)
   const peak = Math.max(115, ...path.map((p) => p.recoveryPct)) + 6
   const maxH = path.length ? path[path.length - 1].hoursSinceLow : 24
   const ticks = [0, 6, 12, 18, 24].filter((h) => h <= maxH)
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={path} margin={{ top: 8, right: 8, bottom: 2, left: 0 }}>
+    <Figure
+      label={`${tr('Recovery Path')}: ${pct(recoveryPct)}. ${milestones.map((m) => `T${m.level} ${hours(m.hours)}`).join(', ')}`}
+      height={height}
+    >
+      <AreaChart accessibilityLayer={false} data={path} margin={{ top: 8, right: 8, bottom: 2, left: 0 }}>
         <defs>
           <linearGradient id="ari-recovery-fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={color} stopOpacity={0.16} />
@@ -390,7 +423,7 @@ export function RecoveryPathChart({
               value: `R${v}`,
               position: 'left',
               fill: recoveryPct >= v ? INK.dim : INK.off,
-              fontSize: 8.5,
+              fontSize: 9.5,
               fontFamily: 'IBM Plex Mono, monospace',
             }}
           />
@@ -402,7 +435,7 @@ export function RecoveryPathChart({
           ticks={ticks}
           axisLine={AXIS_LINE}
           tickLine={false}
-          tick={{ ...AXIS_TICK, fontSize: 8.5 }}
+          tick={{ ...AXIS_TICK, fontSize: 9.5 }}
           tickFormatter={(h: number) => `${h}h`}
           height={18}
         />
@@ -430,13 +463,13 @@ export function RecoveryPathChart({
                 value: `T${m.level}`,
                 position: 'top',
                 fill: recoveryColor(m.level),
-                fontSize: 8.5,
+                fontSize: 9.5,
                 fontFamily: 'IBM Plex Mono, monospace',
               }}
             />
           ))}
       </AreaChart>
-    </ResponsiveContainer>
+    </Figure>
   )
 }
 
@@ -460,10 +493,10 @@ const QUADRANT_BOX: Record<Quadrant, { x1: number; x2: number; y1: number; y2: n
 
 const QUADRANT_LABEL: Record<Quadrant, { x: number; y: number; anchor: 'start' | 'end'; ink: string }> =
   {
-    EARLY_TURN: { x: 2, y: 18.4, anchor: 'start', ink: '#2E4E68' },
-    LEADER: { x: 98, y: 18.4, anchor: 'end', ink: '#256B52' },
-    LAGGARD: { x: 2, y: -18.4, anchor: 'start', ink: '#6B322E' },
-    MARKET_BETA: { x: 98, y: -18.4, anchor: 'end', ink: '#6B5423' },
+    EARLY_TURN: { x: 2, y: 18.4, anchor: 'start', ink: '#5B86A8' },
+    LEADER: { x: 98, y: 18.4, anchor: 'end', ink: '#3F9474' },
+    LAGGARD: { x: 2, y: -18.4, anchor: 'start', ink: '#B56A64' },
+    MARKET_BETA: { x: 98, y: -18.4, anchor: 'end', ink: '#9A7D3C' },
   }
 
 export function MarketMapScatter({
@@ -477,6 +510,7 @@ export function MarketMapScatter({
   colorBy: 'EMA State' | 'Sector'
   onSelect: (symbol: string) => void
 }) {
+  const { tr } = useI18n()
   const emaInk: Record<string, string> = {
     LEADER: '#5FE2B0',
     TREND_RECOVERED: '#3EB88C',
@@ -502,10 +536,14 @@ export function MarketMapScatter({
   )
 
   const maxSize = Math.max(...points.map((p) => p.size), 1)
+  const chosen = points.find((p) => p.symbol === selected)
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <ScatterChart margin={{ top: 22, right: 24, bottom: 34, left: 8 }}>
+    <Figure
+      label={`${tr('Recovery × Alpha Cross-Section')}: ${points.length}. ${chosen ? `${tr('Selected')} ${chosen.symbol}, P${chosen.x.toFixed(0)}, ${signedPct(chosen.y)}` : ''}`}
+      height="100%"
+    >
+      <ScatterChart accessibilityLayer={false} margin={{ top: 22, right: 24, bottom: 34, left: 8 }}>
         {(Object.keys(QUADRANT_BOX) as Quadrant[]).map((q) => {
           const box = QUADRANT_BOX[q]
           return (
@@ -598,12 +636,7 @@ export function MarketMapScatter({
             const d = p.payload
             const r = 5 + Math.sqrt(d.size / maxSize) * 15
             return (
-              <g
-                className="dot"
-                onClick={() => onSelect(d.symbol)}
-                role="button"
-                aria-label={d.base}
-              >
+              <g className="dot" onClick={() => onSelect(d.symbol)}>
                 <circle
                   cx={p.cx}
                   cy={p.cy}
@@ -616,10 +649,10 @@ export function MarketMapScatter({
                   x={p.cx}
                   y={p.cy - r - 5}
                   textAnchor="middle"
-                  fill={d.selected ? INK.hi : '#7E8794'}
+                  fill={d.selected ? INK.hi : INK.dim}
                   fontSize={d.selected ? 11 : 9.5}
                   fontFamily="IBM Plex Mono, monospace"
-                  opacity={d.labelled ? 1 : 0.45}
+                  opacity={d.labelled ? 1 : 0.75}
                   pointerEvents="none"
                 >
                   {d.base}
@@ -629,6 +662,6 @@ export function MarketMapScatter({
           }}
         />
       </ScatterChart>
-    </ResponsiveContainer>
+    </Figure>
   )
 }

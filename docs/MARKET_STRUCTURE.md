@@ -3,6 +3,15 @@
 This module is descriptive. It explains whether price recovery is accompanied by
 leverage, funding, liquidations, or taker flow; it is not a composite Alpha score.
 
+The evaluation clock is the observation time. The price window ends at the latest
+available closed candle. A gap in that window prevents a complete classification.
+Cross-symbol taker totals use USDT quote amounts from 96 consecutive bars. The
+legacy cross-symbol base totals are null. Per-symbol base amounts remain available.
+
+The liquidation stream reconnects after 120 seconds without valid messages
+(`BINANCE_LIQUIDATION_SILENCE_MS`). Coverage ends at the last confirmed observation.
+A quiet market can therefore produce a conservative gap in coverage.
+
 ## Official sources and coverage
 
 - OI: `/futures/data/openInterestHist`, 15m period, latest one month available.

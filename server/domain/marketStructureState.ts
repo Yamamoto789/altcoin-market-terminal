@@ -4,7 +4,7 @@ import {
   type NormalizedFunding,
   type NormalizedLiquidation,
   type NormalizedOpenInterest,
-  takerFlowFromCandles,
+  completeCandleWindow, takerFlowFromCandles,
 } from './marketStructure.ts'
 
 export type MarketStructureState =
@@ -127,6 +127,7 @@ export interface MarketStructureStateBuildInput {
   openInterest: NormalizedOpenInterest[]
   fundingHistory: NormalizedFunding[]
   currentFunding: CurrentFundingState | null
+  currentFundingStaleAfterMs?: number
   liquidations: NormalizedLiquidation[]
   liquidationCoverageFrom: number | null
   liquidationCoverageTo?: number | null
@@ -247,45 +248,53 @@ export function buildMarketStructureState(
   input: MarketStructureStateBuildInput,
   thresholds: MarketStructureThresholds = defaultMarketStructureThresholds,
 ): MarketStructureStateResult {
-  const windowTargetStart = input.evaluationAt - thresholds.windowMs
   const currentCandle = latestAtOrBefore(input.candles, (row) => row.closeTime, input.evaluationAt)
-  const startCandle = currentCandle
-    ? alignedBaseline(input.candles, (row) => row.closeTime, currentCandle.closeTime - thresholds.windowMs, thresholds.maximumAlignmentGapMs)
-    : null
-  const windowStart = startCandle?.closeTime ?? windowTargetStart
   const windowEnd = currentCandle?.closeTime ?? input.evaluationAt
+  const windowStart = windowEnd - thresholds.windowMs
+  const startCandle = input.candles.find((row) => row.closeTime === windowStart && Number.isFinite(row.c) && row.c > 0)
   const windowCandles = input.candles.filter((row) => row.closeTime > windowStart && row.closeTime <= windowEnd)
   const priceChangePct = percentChange(startCandle?.c ?? null, currentCandle?.c ?? null)
   const priceStale = currentCandle !== null && input.evaluationAt - currentCandle.closeTime > thresholds.priceStaleAfterMs
 
-  const currentOi = latestAtOrBefore(input.openInterest, (row) => row.knownAt, input.evaluationAt)
+  // Historical REST rows use exchange publication time. A live premium snapshot is known only on receipt.
+  const knownOi = input.openInterest.filter((row) => row.knownAt <= input.evaluationAt && Number.isFinite(row.openInterest))
+  const currentOi = latestAtOrBefore(knownOi, (row) => row.exchangeTimestamp, input.evaluationAt)
   const startOi = currentOi
-    ? alignedBaseline(input.openInterest, (row) => row.knownAt, currentOi.knownAt - thresholds.windowMs, thresholds.maximumAlignmentGapMs)
+    ? alignedBaseline(knownOi, (row) => row.exchangeTimestamp, currentOi.exchangeTimestamp - thresholds.windowMs, thresholds.maximumAlignmentGapMs)
     : null
   const oiChange = currentOi !== null && startOi !== null ? currentOi.openInterest - startOi.openInterest : null
   const oiChangePct = percentChange(startOi?.openInterest ?? null, currentOi?.openInterest ?? null)
-  const oiStale = currentOi !== null && input.evaluationAt - currentOi.knownAt > thresholds.oiStaleAfterMs
+  const oiStale = currentOi !== null && (input.evaluationAt - currentOi.exchangeTimestamp > thresholds.oiStaleAfterMs
+    || Math.abs(currentOi.exchangeTimestamp - windowEnd) > thresholds.maximumAlignmentGapMs
+    || (startOi !== null && Math.abs(startOi.exchangeTimestamp - windowStart) > thresholds.maximumAlignmentGapMs))
 
-  const historicalFunding = input.fundingHistory.filter((row) => row.knownAt <= input.evaluationAt)
+  const historicalFunding = input.fundingHistory.filter((row) => row.knownAt <= input.evaluationAt
+    && row.exchangeTimestamp <= input.evaluationAt && Number.isFinite(row.fundingRate))
   const latestHistory = latestAtOrBefore(historicalFunding, (row) => row.knownAt, input.evaluationAt)
   const currentFunding = input.currentFunding?.knownAt !== undefined && input.currentFunding.knownAt <= input.evaluationAt
-    ? input.currentFunding : null
-  const useCurrent = currentFunding !== null && (latestHistory === null || currentFunding.knownAt >= latestHistory.knownAt)
+    && input.currentFunding.exchangeTimestamp <= input.evaluationAt && input.currentFunding.ingestedAt <= input.evaluationAt
+    && Number.isFinite(input.currentFunding.lastFundingRate) ? input.currentFunding : null
+  const useCurrent = currentFunding !== null && (latestHistory === null || currentFunding.exchangeTimestamp >= latestHistory.exchangeTimestamp)
   const fundingRate = useCurrent ? currentFunding.lastFundingRate : latestHistory?.fundingRate ?? null
   const fundingKnownAt = useCurrent ? currentFunding.knownAt : latestHistory?.knownAt ?? null
   const previousFunding = fundingKnownAt === null
     ? null
     : latestAtOrBefore(historicalFunding.filter((row) => row.knownAt < fundingKnownAt), (row) => row.knownAt, fundingKnownAt - 1)
   const fundingChange = fundingRate !== null && previousFunding !== null ? fundingRate - previousFunding.fundingRate : null
-  const fundingStale = fundingKnownAt !== null && input.evaluationAt - fundingKnownAt > thresholds.fundingStaleAfterMs
+  const fundingStale = useCurrent
+    ? input.evaluationAt - currentFunding.exchangeTimestamp > Math.min(thresholds.fundingStaleAfterMs,
+      input.currentFundingStaleAfterMs ?? thresholds.fundingStaleAfterMs)
+    : fundingKnownAt !== null && input.evaluationAt - fundingKnownAt > thresholds.fundingStaleAfterMs
 
-  const flow = takerFlowFromCandles(windowCandles)
+  const fullWindow = completeCandleWindow(windowCandles, thresholds.windowMs)
+  const flow = takerFlowFromCandles(fullWindow ? windowCandles : [])
   const takerKnownAt = currentCandle?.closeTime ?? null
   const takerStale = takerKnownAt !== null && input.evaluationAt - takerKnownAt > thresholds.takerStaleAfterMs
   const liquidationCoverageTo = input.liquidationCoverageTo ?? null
   const liquidationCoverage: LiquidationCoverage = input.liquidationCoverageFrom === null
-    || input.liquidationCoverageFrom > windowEnd
-    || (liquidationCoverageTo !== null && liquidationCoverageTo < windowStart)
+    || input.liquidationCoverageFrom >= windowEnd
+    || (liquidationCoverageTo !== null && liquidationCoverageTo <= input.liquidationCoverageFrom)
+    || (liquidationCoverageTo !== null && liquidationCoverageTo <= windowStart)
     ? 'NONE'
     : input.liquidationCoverageFrom <= windowStart
       && (liquidationCoverageTo === null || liquidationCoverageTo >= windowEnd) ? 'FULL' : 'PARTIAL'
@@ -294,10 +303,13 @@ export function buildMarketStructureState(
     ? null : Math.min(windowEnd, liquidationCoverageTo ?? windowEnd)
   const observedVolumeCandles = liquidationObservedFrom === null
     ? [] : windowCandles.filter((row) => row.closeTime > liquidationObservedFrom && row.closeTime <= liquidationObservedTo!)
-  const observedQuoteVolume = liquidationCoverage === 'NONE' || !observedVolumeCandles.length
+  // A partial candle's volume cannot be matched to only the observed fraction of that candle.
+  const observedQuoteVolume = !fullWindow || !observedVolumeCandles.length
+    || observedVolumeCandles[0].t !== liquidationObservedFrom! + 1
+    || observedVolumeCandles.at(-1)!.closeTime !== liquidationObservedTo
     ? null : observedVolumeCandles.reduce((sum, candle) => sum + candle.quoteVolume, 0)
   const liquidationRows = input.liquidations.filter((row) =>
-    liquidationObservedFrom !== null && row.knownAt <= input.evaluationAt
+    liquidationObservedFrom !== null && row.knownAt <= input.evaluationAt && row.ingestedAt <= input.evaluationAt
     && row.exchangeTimestamp > liquidationObservedFrom && row.exchangeTimestamp <= liquidationObservedTo!)
   const observedLongNotional = liquidationCoverage === 'NONE'
     ? null : liquidationRows.filter((row) => row.side === 'LONG').reduce((sum, row) => sum + row.notional, 0)
@@ -319,6 +331,7 @@ export function buildMarketStructureState(
   if (oiChangePct === null) missingFields.push('openInterest.changePct')
   if (fundingRate === null) missingFields.push('funding.rate')
   if (fundingChange === null) missingFields.push('funding.change')
+  if (!fullWindow) missingFields.push('takerFlow.window')
   if (flow.takerImbalance === null) missingFields.push('takerFlow.imbalance')
   if (liquidationCoverage === 'NONE') missingFields.push('liquidations.window')
   if (liquidationCoverage === 'PARTIAL') missingFields.push('liquidations.fullWindow')
@@ -421,7 +434,7 @@ export function buildMarketStructureState(
       coverageTo: liquidationCoverageTo,
       observedFrom: liquidationObservedFrom,
       observedTo: liquidationObservedTo,
-      latestKnownAt: liquidationRows.length ? Math.max(...liquidationRows.map((row) => row.knownAt)) : null,
+      latestKnownAt: liquidationRows.length ? liquidationRows.reduce((max, row) => Math.max(max, row.knownAt), 0) : null,
     },
     takerFlow: {
       buyBase: flow.takerBuyBase, sellBase: flow.takerSellBase, buyRatio: flow.takerBuyRatio,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import Fastify from 'fastify'
 import type { BinanceSymbol, BinanceTicker, MarketCandle } from '../server/binance/types.ts'
+import { discoverUniverse } from '../server/binance/universe.ts'
 import { modelConfig } from '../server/config/model.ts'
 import { registerRoutes } from '../server/api/routes.ts'
 import { buildAlwaysOnMarketSnapshot } from '../server/domain/marketState.ts'
@@ -18,7 +19,7 @@ function candles(drift: number, takerRatio: number): MarketCandle[] {
     return {
       t, o: open, h: Math.max(open, close) * 1.001, l: Math.min(open, close) * 0.999,
       c: close, v: volume, closeTime: t + intervalMs - 1,
-      quoteVolume: volume * close, takerBuyBase: volume * takerRatio, tradeCount: 100 + index,
+      quoteVolume: volume * close, takerBuyQuote: volume * close * takerRatio, takerBuyBase: volume * takerRatio, tradeCount: 100 + index,
     }
   })
 }
@@ -28,6 +29,14 @@ const instruments: BinanceSymbol[] = [
   { symbol: 'DOWNUSDT', baseAsset: 'DOWN', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'TRADING' },
   { symbol: 'MISSINGUSDT', baseAsset: 'MISSING', quoteAsset: 'USDT', contractType: 'PERPETUAL', status: 'TRADING' },
 ]
+const universe = discoverUniverse({ symbols: [
+  ...instruments,
+  { ...instruments[0], symbol: 'NEWINDEXUSDT', underlyingType: 'INDEX' },
+  { ...instruments[0], symbol: 'ALLUSDT' },
+  { ...instruments[0], symbol: 'BTCUSDT' },
+] }, [])
+assert.deepEqual(universe.ranking, instruments)
+assert.equal(universe.benchmarks[0]?.symbol, 'BTCUSDT')
 const series = new Map<string, MarketCandle[]>([
   ['UPUSDT', candles(0.1, 0.6)],
   ['DOWNUSDT', candles(-0.1, 0.4)],
@@ -53,8 +62,45 @@ assert.equal(snapshot.status.ema.aboveEma20Pct, 50)
 assert.equal(snapshot.status.ema.aboveEma200Pct, 50)
 assert.equal(snapshot.status.ema.ema20AboveEma200Pct, 50)
 assert.equal(snapshot.status.volume.aggregateQuoteVolume24h, 1_500_000)
-assert(Math.abs(snapshot.status.takerFlow.aggregateTakerBuyRatio24h! - 0.5) < 1e-12)
-assert(Math.abs(snapshot.status.takerFlow.aggregateTakerImbalance24h!) < 1e-12)
+assert.equal(snapshot.status.stress.status, 'UNAVAILABLE')
+const allBars = [...series.values()].flatMap((bars) => bars.slice(-96))
+const expected = allBars.reduce((sum, bar) => sum + bar.takerBuyQuote!, 0)
+  / allBars.reduce((sum, bar) => sum + bar.quoteVolume, 0)
+assert(Math.abs(snapshot.status.takerFlow.aggregateTakerBuyRatio24h! - expected) < 1e-12)
+assert(Math.abs(snapshot.status.takerFlow.aggregateTakerImbalance24h! - (2 * expected - 1)) < 1e-12)
+assert.equal(snapshot.status.takerFlow.aggregateTakerBuyBase24h, null)
+assert.equal(snapshot.status.takerFlow.aggregateTakerSellBase24h, null)
+
+function marketFor(candles: Map<string, MarketCandle[]>) {
+  return buildAlwaysOnMarketSnapshot({
+    ranking: instruments.slice(0, 2), candles, tickers: new Map(), failures: new Map(),
+  }, modelConfig)
+}
+const cheap = candles(0, 1).slice(-96).map((bar) => ({
+  ...bar, o: 1, h: 1, l: 1, c: 1, v: 100, quoteVolume: 100, takerBuyBase: 100, takerBuyQuote: 100,
+}))
+const expensive = cheap.map((bar) => ({
+  ...bar, o: 100, h: 100, l: 100, c: 100, v: 1, takerBuyBase: 0, takerBuyQuote: 0,
+}))
+const equalNotional = marketFor(new Map([['UPUSDT', cheap], ['DOWNUSDT', expensive]]))
+assert.equal(equalNotional.status.takerFlow.aggregateTakerBuyQuote24h, 9600)
+assert.equal(equalNotional.status.takerFlow.aggregateTakerSellQuote24h, 9600)
+assert.equal(equalNotional.status.takerFlow.aggregateTakerBuyRatio24h, 0.5)
+const noQuote = marketFor(new Map([['UPUSDT', cheap.map((bar) => ({ ...bar, takerBuyQuote: undefined }))]]))
+assert.equal(noQuote.status.takerFlow.coverage, 0)
+assert.equal(noQuote.status.takerFlow.aggregateTakerBuyRatio24h, null)
+assert.equal(noQuote.symbols[0].takerBuyRatio24h, 1)
+const short = marketFor(new Map([['UPUSDT', cheap.slice(-1)]]))
+assert.equal(short.status.stress.status, 'UNAVAILABLE')
+assert.equal(short.symbols[0].takerBuyRatio24h, null)
+assert.equal(short.symbols[0].closedCandleQuoteVolume24h, null)
+assert.equal(short.symbols[0].drawdown6hPct, null)
+assert.equal(short.breadth.belowDrawdownThresholds[0].pct, null)
+assert.equal(short.breadth.belowReturnThresholds[0].universeSize, 0)
+assert.equal(marketFor(new Map()).computedAt, 0)
+const malformed = marketFor(new Map([['UPUSDT', [{ ...cheap[0], closeTime: NaN }]]]))
+assert.equal(malformed.coverage.computed, 0)
+assert.equal(malformed.computedAt, 0)
 assert.equal(snapshot.status.stress.candidate?.knownAt, snapshot.computedAt)
 assert.equal(snapshot.stress.current?.knownAt, snapshot.computedAt)
 assert(snapshot.breadth.belowDrawdownThresholds.some((item) => item.thresholdPct === -10))

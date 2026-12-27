@@ -41,7 +41,9 @@ exchanges or recompute the full universe per request. See [API.md](API.md).
 
 ### Snapshot service
 
-`server/services/snapshotService.ts` coordinates the model cadence. A completed rebuild replaces the previous state atomically. Partial symbol failures remain coverage metadata rather than blanking the terminal.
+`server/services/snapshotService.ts` coordinates the model cadence. It sends aligned closed candles to `snapshotWorker.ts` for breadth, event detection, recovery and cross-sectional calculations. The API keeps serving the last completed snapshot while the worker runs. A failed discovery or inadequate coverage triggers a retry within one minute. The original timestamp stays visible, and health reports the failure.
+
+A pressure episode may have a pending ID while the model waits for a confirmed low or fetches missing pre-onset history. Once confirmed, the event and its related views persist in a single transaction. The cache retains the pre-onset baseline beyond its normal rolling window and restores pending and active events from SQLite on restart. The default live event window, including the baseline, is bounded at 2,880 bars (30 days). Increase `MAX_EVENT_HISTORY_BARS` for longer windows. When the baseline is outside that window, health reports `eventHistoryLimited`, and the model withholds recovery metrics rather than fabricating a new anchor.
 
 ### Durable storage
 
@@ -114,11 +116,19 @@ Bybit, and Hyperliquid use the same injectable HTTP transport while retaining th
 source-specific symbol, contract, multiplier, funding-interval, and unit semantics.
 See [VENUES.md](VENUES.md).
 
+### Event structure history
+
+The snapshot transaction stores aligned market-structure rows alongside event
+rotation and symbol details. Readers compare bar timestamps before joining
+these resources. Observations reflect publication time and must not be used
+as information available at the earlier event onset.
+
 ### Multi-venue feeds and opportunities
 
 `MultiVenueFeedManager` owns isolated REST/stream runtimes and publishes one cached
 venue snapshot. `relativeValue.ts` performs same-unit fair-value and bid/ask pair
 math. `depthModel.ts` walks bounded normalized books using explicit contract units.
+`roundTrip.ts` models exit liquidity, fees, funding and single-leg unwind risk.
 `OpportunityService` recomputes scanner rows from memory, persists changed states,
 and feeds threshold-crossing alerts. Unknown fees or missing/stale inputs remain
 theoretical. No module contains order placement or private account operations. See

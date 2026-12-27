@@ -4,27 +4,26 @@
  * takes whatever is left.
  */
 
-import { useCallback, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { BrandMark } from '@/components/primitives/Icon'
-import { Label } from '@/components/primitives'
-import { Badge } from '@/components/primitives'
-import { useClock, useFeedStatus } from '@/data/repository'
-import { useRepository } from '@/data/repository'
+import { Badge, ErrorBanner, Label } from '@/components/primitives'
+import { RetryButton } from '@/components/SnapshotNotice'
+import { useClock, useDataSource, useFeedStatus, useRepository } from '@/data/repository'
 import { usePollingSnapshot } from '@/data/hooks'
-import { useAppData } from '@/data/app-state'
-import { useI18n, type Locale } from '@/i18n'
+import { useAppData, useEventVerdict, useFeedHealth } from '@/data/app-state'
+import type { FeedHealth } from '@/data/freshness'
+import { useWatchlist } from '@/data/watchlist'
+import { useI18n, type Locale, type TranslationKey } from '@/i18n'
 import { regimeClass, regimeLabel, INK } from '@/design/state'
-import { duration, utcClock } from '@/design/format'
+import { DASH, duration, snapshotStamp, utcClock } from '@/design/format'
 
 /* ── nav rail ──────────────────────────────────────────────────────── */
 
 interface NavItem {
-  label: 'shell.overview' | 'shell.marketStructure' | 'shell.rotation' | 'shell.marketMap' | 'shell.basis' | 'shell.funding' | 'shell.arbitrage' | 'shell.watchlist' | 'shell.alerts' | 'shell.venueHealth' | 'shell.operations'
+  label: 'shell.overview' | 'shell.marketStructure' | 'shell.rotation' | 'shell.marketMap' | 'shell.eventHistory' | 'shell.basis' | 'shell.funding' | 'shell.arbitrage' | 'shell.watchlist' | 'shell.alerts' | 'shell.venueHealth' | 'shell.operations'
   to: string
-  hint?: string
-  soon?: boolean
 }
 
 const NAV_GROUPS: { group: 'shell.market' | 'shell.relativeValue' | 'shell.workspace' | 'shell.system'; items: NavItem[] }[] = [
@@ -35,6 +34,7 @@ const NAV_GROUPS: { group: 'shell.market' | 'shell.relativeValue' | 'shell.works
       { label: 'shell.marketStructure', to: '/market-structure' },
       { label: 'shell.rotation', to: '/rotation' },
       { label: 'shell.marketMap', to: '/map' },
+      { label: 'shell.eventHistory', to: '/events' },
     ],
   },
   {
@@ -58,41 +58,30 @@ const NAV_GROUPS: { group: 'shell.market' | 'shell.relativeValue' | 'shell.works
   ] },
 ]
 
-function NavRail({
-  universeSize,
-  watchCount,
-  footer,
-}: {
-  universeSize?: number
-  watchCount: number
-  footer?: ReactNode
-}) {
+function NavRail({ universeSize, footer }: { universeSize?: number; footer?: ReactNode }) {
   const { t } = useI18n()
+  const watchlist = useWatchlist()
   const counts: Partial<Record<NavItem['label'], string>> = {
     'shell.rotation': universeSize ? String(universeSize) : undefined,
-    'shell.watchlist': String(watchCount),
+    'shell.watchlist': watchlist.ready ? String(watchlist.symbols.length) : DASH,
   }
   return (
-    <nav className="flex w-[176px] shrink-0 flex-col border-r border-rule-2 bg-panel">
+    <nav aria-label={t('shell.navigation')} className="flex w-[176px] shrink-0 flex-col border-r border-rule-2 bg-panel">
       {NAV_GROUPS.map(({ group, items }, gi) => (
-        <div key={group}>
-          <div className="grp" style={gi === 0 ? { paddingTop: 10 } : undefined}>
+        <div key={group} role="group" aria-label={t(group)}>
+          <div className="grp" aria-hidden="true" style={gi === 0 ? { paddingTop: 10 } : undefined}>
             {t(group)}
           </div>
           {items.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              className={({ isActive }) => cn('nav', isActive && 'on', item.soon && 'soon')}
+              className={({ isActive }) => cn('nav', isActive && 'on')}
             >
               <span className="block h-[3px] w-[3px] bg-current opacity-60" />
               <span className="flex-1">{t(item.label)}</span>
-              {item.soon ? (
-                <Badge variant="b-mild" style={{ fontSize: 7.5, padding: '2px 3px' }}>
-                  {item.hint}
-                </Badge>
-              ) : counts[item.label] ? (
-                <span className="n text-[9px] text-ink-3">{counts[item.label]}</span>
+              {counts[item.label] ? (
+                <span className="n text-[10px] text-ink-3">{counts[item.label]}</span>
               ) : null}
             </NavLink>
           ))}
@@ -133,7 +122,7 @@ function LanguageSelector() {
     event.preventDefault()
     const next = current === 'en' ? 'zh-TW' : 'en'
     setLocale(next)
-    event.currentTarget.parentElement
+    event.currentTarget.closest('[role="group"]')
       ?.querySelector<HTMLButtonElement>(`button[data-locale="${next}"]`)
       ?.focus()
   }
@@ -145,7 +134,7 @@ function LanguageSelector() {
     >
       {locales.map((item, index) => (
         <span key={item} className="contents">
-          {index ? <span className="n text-[10px] text-[#2F3742]">|</span> : null}
+          {index ? <span className="n text-[10px] text-rule-2" aria-hidden="true">|</span> : null}
           <button
             type="button"
             className={`lang ${locale === item ? 'on' : ''}`}
@@ -162,42 +151,62 @@ function LanguageSelector() {
   )
 }
 
+/** Word and colour both carry the verdict; only a verified feed is green. */
+const FEED_FACE: Record<FeedHealth, { label: TranslationKey; ink: string }> = {
+  DEMO: { label: 'shell.demo', ink: INK.purple },
+  CONNECTING: { label: 'shell.connecting', ink: INK.blue },
+  LIVE: { label: 'shell.live', ink: INK.up },
+  STALE: { label: 'shell.stale', ink: INK.amber },
+  DEGRADED: { label: 'shell.degraded', ink: INK.orange },
+  DISCONNECTED: { label: 'shell.disconnected', ink: INK.down },
+}
+
 function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
   const { state, event, eventSnapshot, health, lastPolledAt } = useAppData()
   const { t, tr } = useI18n()
   const feed = useFeedStatus()
+  const feedHealth = useFeedHealth()
   const repository = useRepository()
-  const venueRun = useCallback(() => repository.getVenueStatus!(), [repository])
-  const venues = usePollingSnapshot(venueRun, 'shell:venues', 30_000, Boolean(repository.getVenueStatus))
+  const venues = usePollingSnapshot(
+    repository.getVenueStatus ? () => repository.getVenueStatus!() : undefined,
+    'shell:venues',
+    30_000,
+    Boolean(repository.getVenueStatus),
+  )
   const venueRows = venues.data ?? []
   const healthyVenues = venueRows.filter((row) => row.health.state === 'CONNECTED').length
-  // The clock advances from the repository's own compute time, not from wall
-  // clock — otherwise the header drifts away from the data it labels.
-  const anchor = eventSnapshot?.computedAt ?? health?.computedAt ?? lastPolledAt
-  const now = useClock(anchor)
+  const dataAt = eventSnapshot?.computedAt ?? health?.computedAt ?? null
+  const now = useClock(dataAt ?? lastPolledAt)
 
-  const feedInk =
-    feed.state === 'CONNECTED' ? INK.up : feed.state === 'STALE' ? INK.amber : INK.down
-  const feedText =
-    feed.state === 'CONNECTED'
-      ? `binance-futures · ${t('shell.live')} · ${feed.latencyMs}ms`
-      : feed.state === 'STALE'
-        ? `${t('shell.stale')} · ${Math.round(feed.ageMs / 1000)}s`
-        : `${t('shell.disconnected')} · ${t('common.retry')} ${feed.attempt}/${feed.maxAttempts}`
+  // Each verdict carries the one number that explains it. The latency is the
+  // backend's, so it is labelled as such and never as the exchange's.
+  const feedDetail =
+    feedHealth === 'LIVE' && feed?.state === 'CONNECTED'
+      ? `API ${feed.latencyMs}ms`
+      : feedHealth === 'STALE' && health?.computedAt != null && now !== null
+        ? duration(now - health.computedAt)
+        : feedHealth === 'DISCONNECTED' && feed?.state === 'DISCONNECTED'
+          ? `${t('common.retry')} #${feed.attempt}`
+          : null
+  const feedInk = FEED_FACE[feedHealth].ink
+  const feedText = [t(FEED_FACE[feedHealth].label), feedDetail].filter(Boolean).join(' · ')
 
-  const eventText = state === 'ACTIVE_EVENT'
+  const verdict = useEventVerdict()
+  const eventText = verdict === 'ACTIVE'
     ? event?.id ?? t('shell.unknown')
-    : state === 'NO_ACTIVE_EVENT'
-      ? t('shell.none')
-      : t('shell.unknown')
-  const modelText = state === 'ACTIVE_EVENT'
-    ? t('shell.active')
-    : state === 'NO_ACTIVE_EVENT'
+    : verdict === 'PENDING'
+      ? health?.pendingEventId
+      : verdict === 'NONE'
+        ? t('shell.none')
+        : t('shell.unknown')
+  const modelText = verdict === 'PENDING'
+    ? t('shell.pending')
+    : verdict === 'NONE'
       ? t('shell.inactive')
       : state === 'INITIALIZING'
         ? t('shell.initializing')
         : t('shell.unknown')
-  const statusBadge = state === 'ACTIVE_EVENT' ? 'b-trend' : state === 'INITIALIZING' ? 'b-load' : state === 'ERROR' ? 'b-err' : 'b-none'
+  const statusBadge = verdict === 'PENDING' ? 'b-delev' : state === 'INITIALIZING' ? 'b-load' : state === 'ERROR' ? 'b-err' : verdict === 'UNKNOWN' ? 'b-warn' : 'b-none'
 
   return (
     <header className="flex h-10 shrink-0 items-center border-b border-rule-2 bg-panel-2">
@@ -207,14 +216,14 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
           <div className="n text-[11px] leading-none font-semibold tracking-[0.16em] text-ink-hi">
             ARI
           </div>
-          <div className="mt-[2px] font-sans text-[7.5px] leading-[1.3] tracking-[0.09em] text-ink-3">
+          <div className="mt-[2px] font-sans text-[9.5px] leading-[1.2] text-ink-3">
             ROTATION INTEL
           </div>
         </div>
       </div>
-      <div className="px-4 font-sans text-[11px] leading-none font-semibold tracking-[0.18em] text-ink-hi uppercase">
+      <h1 className="px-4 font-sans text-[11px] leading-none font-semibold tracking-[0.18em] text-ink-hi uppercase">
         {module}
-      </div>
+      </h1>
       <div className="h-4 w-px bg-rule-2" />
       <div className="flex items-center gap-[7px] px-[14px]">
         <Label>{t('shell.event')}</Label>
@@ -227,7 +236,7 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
       <div className="h-4 w-px bg-rule-2" />
       <div className="flex items-center gap-2 px-[14px]">
         <Label>{t('shell.venues')}</Label>
-        <Badge variant={healthyVenues === venueRows.length && venueRows.length ? 'b-monitor' : 'b-mild'}>
+        <Badge variant={venues.error || healthyVenues < venueRows.length ? 'b-warn' : 'b-monitor'} title={venues.error?.message}>
           {venueRows.length ? `${healthyVenues} / ${venueRows.length}` : '—'}
         </Badge>
       </div>
@@ -248,9 +257,14 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
       {extra}
       <div className="flex-1" />
       <LanguageSelector />
-      <div className="flex h-full items-center gap-[7px] border-l border-rule px-4">
+      <div
+        className="flex h-full items-center gap-[7px] border-l border-rule px-4 whitespace-nowrap"
+        title={`${t('common.lastCalc')} ${snapshotStamp(dataAt)}`}
+      >
         <span className="block h-[5px] w-[5px] rounded-full" style={{ background: feedInk }} />
         <span className="n text-[10.5px] text-ink-2">{feedText}</span>
+        {/* Only a change of verdict is announced, not every latency reading. */}
+        <span className="sr-only" role="status">{t('common.feed')}: {t(FEED_FACE[feedHealth].label)}</span>
       </div>
       <div className="flex h-full items-center border-l border-rule px-4">
         <span className="n text-[11px] text-ink-hi">{now === null ? '—' : utcClock(now)}</span>
@@ -292,7 +306,52 @@ function StatusBar({ fields, keys }: { fields: StatusField[]; keys: KeyHint[] })
   )
 }
 
+/* ── app-wide notices ──────────────────────────────────────────────── */
+
+/** Conditions that qualify every figure on the page, whichever page it is. */
+function ShellNotices() {
+  const { state, error, eventSnapshot, health, refreshing, reload } = useAppData()
+  const watchlist = useWatchlist()
+  const source = useDataSource()
+  const { t } = useI18n()
+  const dataAt = eventSnapshot?.computedAt ?? health?.computedAt ?? null
+  const watchlistError = watchlist.writeError ?? (watchlist.ready ? null : watchlist.readError)
+  return (
+    <>
+      {source === 'mock' ? (
+        <div role="note" className="flex shrink-0 items-center gap-[11px] border-b border-[#3b2e5c] bg-[#120e1d] px-3 py-[7px]">
+          <Badge variant="b-fomo">{t('shell.demoTitle')}</Badge>
+          <span className="text-[10.5px] text-ink">{t('shell.demoBody')}</span>
+        </div>
+      ) : null}
+      {state === 'ERROR' ? (
+        <ErrorBanner
+          title={t('shell.appErrorTitle')}
+          detail={[
+            error?.message,
+            dataAt === null ? t('shell.nothingCached') : `${t('shell.frozenAt')} ${snapshotStamp(dataAt)}`,
+          ].filter(Boolean).join(' · ')}
+          action={<RetryButton busy={refreshing} onClick={reload} />}
+        />
+      ) : null}
+      {watchlistError ? (
+        <ErrorBanner
+          title={t(watchlist.writeError ? 'shell.watchlistWriteError' : 'shell.watchlistReadError')}
+          detail={watchlistError.message}
+          action={<RetryButton busy={false} onClick={watchlist.reload} />}
+        />
+      ) : null}
+    </>
+  )
+}
+
 /* ── shell ─────────────────────────────────────────────────────────── */
+
+/** Moves focus without leaving `#main` in the address of a shareable view. */
+function skipToMain(event: MouseEvent) {
+  event.preventDefault()
+  document.getElementById('main')?.focus()
+}
 
 export function AppShell({
   module,
@@ -300,7 +359,6 @@ export function AppShell({
   navFooter,
   status,
   keys,
-  watchCount,
   children,
 }: {
   module: string
@@ -308,21 +366,23 @@ export function AppShell({
   navFooter?: ReactNode
   status: StatusField[]
   keys: KeyHint[]
-  watchCount: number
   children: ReactNode
 }) {
   const { event, health } = useAppData()
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
+  useEffect(() => {
+    document.title = `${module} · Altcoin Rotation Intelligence`
+  }, [module])
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-bg" data-locale={locale}>
+      <a className="btn pri sr-only focus:not-sr-only focus:absolute focus:top-1.5 focus:left-2 focus:z-50 focus:px-[11px]" href="#main" onClick={skipToMain}>
+        {t('shell.skipToMain')}
+      </a>
       <TopBar module={module} extra={topExtra} />
+      <ShellNotices />
       <div className="flex min-h-0 flex-1">
-        <NavRail
-          universeSize={event?.universeSize ?? health?.universe.discovered}
-          watchCount={watchCount}
-          footer={navFooter}
-        />
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">{children}</main>
+        <NavRail universeSize={event?.universeSize ?? health?.universe.discovered} footer={navFooter} />
+        <main id="main" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">{children}</main>
       </div>
       <StatusBar fields={status} keys={keys} />
     </div>

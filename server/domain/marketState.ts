@@ -4,7 +4,7 @@ import type { RecoveryModelConfig } from '../config/model.ts'
 import { ema } from './ema.ts'
 import { marketStressDiagnostics, type MarketStressDiagnostic } from './eventDetector.ts'
 import { median, percentile } from './statistics.ts'
-import { validateCandles } from './validation.ts'
+import { validClosedSeries } from './marketStructure.ts'
 
 export interface NullableDistribution {
   median: number | null
@@ -28,6 +28,7 @@ export interface AlwaysOnSymbolState {
   distanceFromEma200Pct: number | null
   quoteVolume24h: number | null
   closedCandleQuoteVolume24h: number | null
+  takerBuyQuote24h: number | null
   takerBuyBase24h: number | null
   takerSellBase24h: number | null
   takerBuyRatio24h: number | null
@@ -72,8 +73,10 @@ export interface AlwaysOnMarketSnapshot {
     }
     takerFlow: {
       coverage: number
-      aggregateTakerBuyBase24h: number | null
-      aggregateTakerSellBase24h: number | null
+      aggregateTakerBuyQuote24h: number | null
+      aggregateTakerSellQuote24h: number | null
+      aggregateTakerBuyBase24h: null
+      aggregateTakerSellBase24h: null
       aggregateTakerBuyRatio24h: number | null
       aggregateTakerImbalance24h: number | null
     }
@@ -85,8 +88,8 @@ export interface AlwaysOnMarketSnapshot {
     }
   }
   breadth: {
-    belowReturnThresholds: { thresholdPct: number; count: number; pct: number }[]
-    belowDrawdownThresholds: { thresholdPct: number; count: number; pct: number }[]
+    belowReturnThresholds: { thresholdPct: number; count: number; pct: number | null; universeSize: number }[]
+    belowDrawdownThresholds: { thresholdPct: number; count: number; pct: number | null; universeSize: number }[]
     aboveEma20: { count: number; universeSize: number; pct: number | null }
     aboveEma200: { count: number; universeSize: number; pct: number | null }
     ema20AboveEma200: { count: number; universeSize: number; pct: number | null }
@@ -137,16 +140,23 @@ function symbolState(instrument: BinanceSymbol, candles: MarketCandle[], ticker:
   const latest = candles.at(-1)!
   const e20 = ema(candles.map((candle) => candle.c), 20).at(-1) ?? null
   const e200 = ema(candles.map((candle) => candle.c), 200).at(-1) ?? null
-  const last24h = candles.slice(-96)
+  const last24h = candles.length >= 96 ? candles.slice(-96) : []
+  const quoteBuy = last24h.length && last24h.every((bar) => typeof bar.takerBuyQuote === 'number'
+    && bar.takerBuyQuote >= 0 && bar.takerBuyQuote <= bar.quoteVolume)
+    ? last24h.reduce((sum, bar) => sum + bar.takerBuyQuote!, 0) : null
   const closedQuoteVolume = last24h.length ? last24h.reduce((sum, candle) => sum + candle.quoteVolume, 0) : null
   const takerBuy = last24h.length ? last24h.reduce((sum, candle) => sum + candle.takerBuyBase, 0) : null
   const totalBase = last24h.length ? last24h.reduce((sum, candle) => sum + candle.v, 0) : null
   const takerSell = takerBuy !== null && totalBase !== null ? Math.max(0, totalBase - takerBuy) : null
   const takerBuyRatio = takerBuy !== null && totalBase !== null ? ratio(takerBuy, totalBase) : null
   const window = candles.slice(-Math.round(6 * 60 / 15))
-  const high = window.length ? Math.max(...window.map((candle) => candle.h)) : null
-  const tickerVolume = Number(ticker?.quoteVolume)
+  const high = window.length === 24 ? Math.max(...window.map((candle) => candle.h)) : null
+  const tickerVolume = typeof ticker?.quoteVolume === 'string' && ticker.quoteVolume.trim() && Number(ticker.quoteVolume) >= 0
+    ? Number(ticker.quoteVolume) : NaN
   const missing: string[] = []
+  if (!last24h.length) missing.push('CANDLES_24H')
+  if (high === null) missing.push('DRAWDOWN_6H')
+  if (quoteBuy === null) missing.push('TAKER_QUOTE_24H')
   if (e20 === null) missing.push('EMA20')
   if (e200 === null) missing.push('EMA200')
   if (!Number.isFinite(tickerVolume)) missing.push('TICKER_24H_VOLUME')
@@ -160,7 +170,7 @@ function symbolState(instrument: BinanceSymbol, candles: MarketCandle[], ticker:
     distanceFromEma20Pct: e20 === null || e20 === 0 ? null : (latest.c - e20) / e20 * 100,
     distanceFromEma200Pct: e200 === null || e200 === 0 ? null : (latest.c - e200) / e200 * 100,
     quoteVolume24h: Number.isFinite(tickerVolume) ? tickerVolume : null,
-    closedCandleQuoteVolume24h: closedQuoteVolume, takerBuyBase24h: takerBuy, takerSellBase24h: takerSell,
+    closedCandleQuoteVolume24h: closedQuoteVolume, takerBuyQuote24h: quoteBuy, takerBuyBase24h: takerBuy, takerSellBase24h: takerSell,
     takerBuyRatio24h: takerBuyRatio,
     takerImbalance24h: takerBuyRatio === null ? null : takerBuyRatio * 2 - 1,
     dataQuality: {
@@ -189,7 +199,7 @@ export function buildAlwaysOnMarketSnapshot(input: AlwaysOnMarketInput, config: 
   const states: AlwaysOnSymbolState[] = []
   for (const instrument of input.ranking) {
     const candles = input.candles.get(instrument.symbol)
-    if (!candles?.length || validateCandles(candles, config.intervalMs)) continue
+    if (!candles?.length || !validClosedSeries(candles, config.intervalMs)) continue
     usableSeries.set(instrument.symbol, candles)
     states.push(symbolState(instrument, candles, input.tickers.get(instrument.symbol)))
   }
@@ -199,28 +209,29 @@ export function buildAlwaysOnMarketSnapshot(input: AlwaysOnMarketInput, config: 
     usableSeries, Math.round(config.eventDrawdownWindowHours * 60 / 15), config.eventStress,
     config.eventMinCoveragePct, input.ranking.length, config.intervalMs,
   )
-  const latestStress = diagnostics.at(-1) ?? null
+  const computedAt = states.length ? Math.max(...states.map((state) => state.lastClosedAt)) : 0
+  const latestStress = diagnostics.at(-1)?.knownAt === computedAt ? diagnostics.at(-1)! : null
   const above20 = countMetric(states, (state) => state.aboveEma20)
   const above200 = countMetric(states, (state) => state.aboveEma200)
   const emaAlignment = countMetric(states, (state) => state.ema20AboveEma200)
   const tickerVolumes = finite(states.map((state) => state.quoteVolume24h))
   const candleVolumes = finite(states.map((state) => state.closedCandleQuoteVolume24h))
-  const takerBuy = finite(states.map((state) => state.takerBuyBase24h))
-  const takerSell = finite(states.map((state) => state.takerSellBase24h))
-  const aggregateTakerBuy = takerBuy.length ? takerBuy.reduce((sum, value) => sum + value, 0) : null
-  const aggregateTakerSell = takerSell.length ? takerSell.reduce((sum, value) => sum + value, 0) : null
-  const totalTaker = aggregateTakerBuy !== null && aggregateTakerSell !== null ? aggregateTakerBuy + aggregateTakerSell : null
+  // A base unit of one symbol cannot be added to a base unit of another symbol.
+  // Use the exchange's actual quote-side taker volume, excluding incomplete windows.
+  const flows = states.filter((s) => s.takerBuyQuote24h !== null && s.closedCandleQuoteVolume24h !== null)
+  const aggregateTakerBuy = flows.length ? flows.reduce((sum, s) => sum + s.takerBuyQuote24h!, 0) : null
+  const totalTaker = flows.length ? flows.reduce((sum, s) => sum + s.closedCandleQuoteVolume24h!, 0) : null
+  const aggregateTakerSell = aggregateTakerBuy !== null && totalTaker !== null ? totalTaker - aggregateTakerBuy : null
   const breadth = (field: 'h1' | 'h6' | 'h24', thresholds: number[]) => thresholds.map((thresholdPct) => {
     const values = finite(states.map((state) => state.returnsPct[field]))
     const count = values.filter((value) => value <= thresholdPct).length
-    return { thresholdPct, count, pct: values.length ? count / values.length * 100 : 0 }
+    return { thresholdPct, count, universeSize: values.length, pct: values.length ? count / values.length * 100 : null }
   })
   const drawdownBreadth = [-5, -10, -15, -20, -30].map((thresholdPct) => {
     const values = finite(states.map((state) => state.drawdown6hPct))
     const count = values.filter((value) => value <= thresholdPct).length
-    return { thresholdPct, count, pct: values.length ? count / values.length * 100 : 0 }
+    return { thresholdPct, count, universeSize: values.length, pct: values.length ? count / values.length * 100 : null }
   })
-  const computedAt = states.length ? Math.max(...states.map((state) => state.lastClosedAt)) : Date.now()
   return {
     computedAt, coverage,
     status: {
@@ -246,15 +257,15 @@ export function buildAlwaysOnMarketSnapshot(input: AlwaysOnMarketInput, config: 
         aggregateClosedCandleQuoteVolume24h: candleVolumes.length ? candleVolumes.reduce((sum, value) => sum + value, 0) : null,
       },
       takerFlow: {
-        coverage: Math.min(takerBuy.length, takerSell.length), aggregateTakerBuyBase24h: aggregateTakerBuy,
-        aggregateTakerSellBase24h: aggregateTakerSell,
+        coverage: flows.length, aggregateTakerBuyBase24h: null, aggregateTakerSellBase24h: null,
+        aggregateTakerBuyQuote24h: aggregateTakerBuy, aggregateTakerSellQuote24h: aggregateTakerSell,
         aggregateTakerBuyRatio24h: aggregateTakerBuy !== null && totalTaker !== null ? ratio(aggregateTakerBuy, totalTaker) : null,
         aggregateTakerImbalance24h: aggregateTakerBuy !== null && aggregateTakerSell !== null && totalTaker !== null && totalTaker > 0
           ? (aggregateTakerBuy - aggregateTakerSell) / totalTaker : null,
       },
       stress: {
-        status: latestStress === null ? 'UNAVAILABLE' : latestStress.stressActive ? 'ACTIVE' : 'INACTIVE',
-        conditionCount: latestStress?.conditionsMet ?? null, minimumConditions: config.eventStress.minimumConditions,
+        status: !latestStress?.sufficientCoverage ? 'UNAVAILABLE' : latestStress.stressActive ? 'ACTIVE' : 'INACTIVE',
+        conditionCount: latestStress?.sufficientCoverage ? latestStress.conditionsMet : null, minimumConditions: config.eventStress.minimumConditions,
         candidate: latestStress,
       },
     },

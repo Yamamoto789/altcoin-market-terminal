@@ -23,7 +23,7 @@ export interface ResearchV2EventUniverse extends ResearchV2EventAnchor {
   sample: ResearchV2Sample
   universeKnownAt: number
   evaluationAt: number
-  universeSource: 'HISTORICAL_POINT_IN_TIME' | 'PERSISTED_EVENT_SNAPSHOT'
+  universeSource: 'HISTORICAL_POINT_IN_TIME' | 'DECLARED_PRE_ONSET_CSV'
   symbols: string[]
 }
 
@@ -95,6 +95,8 @@ export interface ResearchV2EventCoverageRow extends Record<string, unknown> {
   eventId: string
   sample: ResearchV2Sample
   evaluationAt: number
+  universeSource: ResearchV2EventUniverse['universeSource']
+  universeKnownAt: number
   eligibleSymbols: number
   usableOi: number
   usableFunding: number
@@ -177,6 +179,9 @@ export function buildResearchV2Feature(
   series: ResearchV2SymbolSeries,
   thresholds: MarketStructureThresholds = defaultMarketStructureThresholds,
 ): { feature: ResearchV2FeatureRow; state: MarketStructureStateResult } {
+  if (!(event.universeKnownAt < event.eventDetectedAt && event.eventDetectedAt <= event.evaluationAt)) {
+    throw new Error(`Invalid universe or evaluation time for ${event.eventId}`)
+  }
   const targetFrom = event.evaluationAt - thresholds.windowMs
   const intervals = series.liquidationCoverageIntervals ?? []
   const candidates = intervals.filter((interval) =>
@@ -240,6 +245,7 @@ export function buildResearchV2CoverageReport(input: {
   events: ResearchV2EventUniverse[]
   series: Map<string, ResearchV2SymbolSeries>
   thresholds?: MarketStructureThresholds
+  sample?: ResearchV2Sample
   generatedAt?: number
 }): { report: ResearchV2CoverageReport; features: ResearchV2FeatureRow[] } {
   const thresholds = input.thresholds ?? defaultMarketStructureThresholds
@@ -256,6 +262,7 @@ export function buildResearchV2CoverageReport(input: {
     features.push(...rows)
     eventCoverage.push({
       eventId: event.eventId, sample: event.sample, evaluationAt: event.evaluationAt,
+      universeSource: event.universeSource, universeKnownAt: event.universeKnownAt,
       eligibleSymbols: rows.length,
       usableOi: rows.filter((row) => row.oiDeltaPct !== null && !row.oiStale).length,
       usableFunding: rows.filter((row) => row.fundingRate !== null && row.fundingDelta !== null && !row.fundingStale).length,
@@ -274,9 +281,10 @@ export function buildResearchV2CoverageReport(input: {
   const coverageStarts = allSeries.flatMap((item) => item.liquidationCoverageIntervals?.map((interval) => interval.startedAt)
     ?? (item.liquidationCoverageFrom === null ? [] : [item.liquidationCoverageFrom]))
   const samples = new Set(input.events.map((event) => event.sample))
+  if (input.sample) samples.add(input.sample)
   if (samples.size > 1) throw new Error('Research V2 coverage report cannot mix DEVELOPMENT and OOS events')
-  const sample = input.events[0]?.sample ?? 'DEVELOPMENT'
-  const any = (field: keyof Omit<ResearchV2EventCoverageRow, 'eventId' | 'sample' | 'evaluationAt'>) =>
+  const sample = input.events[0]?.sample ?? input.sample ?? 'DEVELOPMENT'
+  const any = (field: keyof Omit<ResearchV2EventCoverageRow, 'eventId' | 'sample' | 'evaluationAt' | 'universeSource' | 'universeKnownAt'>) =>
     eventCoverage.filter((row) => Number(row[field]) > 0).length
   const report: ResearchV2CoverageReport = {
     namespace: 'RESEARCH_V2', reportType: 'COVERAGE_ONLY', generatedAt: input.generatedAt ?? Date.now(),

@@ -6,7 +6,8 @@ A Binance USDT-M Futures research terminal for detecting broad altcoin deleverag
 
 The application may still use the original product name, **Altcoin Rotation Intelligence**, in parts of the interface. This repository is a research and monitoring system, not a validated trading strategy and not an execution engine.
 
-**v0.4.0 is the completed Full Research & Market Structure Terminal release.**
+**v0.5.0** improves recovery tracking, historical data integrity and scanner costs.
+See the [upgrade notes](CHANGELOG.md) and [build and release process](docs/DEPLOYMENT.md#ci-and-release).
 
 ## What it does
 
@@ -16,7 +17,7 @@ The application may still use the original product name, **Altcoin Rotation Inte
 - Measures FOMO high, wick low, confirmed structural low, recovery, milestones, and recovery speed.
 - Tracks EMA20/EMA200 structure, including tests, reclaims, holds, and rejections.
 - Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.
-- Presents the complete v0.4 monitoring terminal across current market, event
+- Presents the monitoring terminal across current market, event
   recovery, market structure, relative value, alerts, and operations workspaces.
 - Supports historical event replay, point-in-time universe construction, event-equal factor validation, and frozen out-of-sample research.
 - Persists instruments, closed candles, events, snapshots, diagnostics, watchlists,
@@ -133,7 +134,7 @@ Market-structure coverage methodology is documented separately in
 
 ## Installation
 
-Requires a current Node.js release compatible with the lockfile.
+Use Node.js 26 for the built-in SQLite runtime and TypeScript analysis worker.
 
 ```bash
 npm ci
@@ -149,10 +150,11 @@ Run the API and web application together:
 npm run dev
 ```
 
-To connect the terminal to the live cached backend explicitly:
+The live API is the default. The backend loads the project-root `.env` at startup.
+Explicit process variables take precedence. To run a labelled offline demo, use
 
 ```bash
-VITE_DATA_SOURCE=live npm run dev
+VITE_DATA_SOURCE=mock npm run dev:web
 ```
 
 Or separately:
@@ -196,7 +198,9 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - The system does not execute trades. Scanner fee inputs are operator-configured,
   and book-walk slippage is a bounded snapshot estimate rather than a fill guarantee.
 - Stablecoin/quote conversion, authenticated fee tiers, private account state,
-  hedge execution, exit modeling, and historical multi-venue books are unavailable.
+  hedge execution and historical multi-venue books are unavailable. Cross-exchange
+  exit estimates assume convergence and unchanged relative book depth. See
+  [the round-trip model](docs/ARBITRAGE.md).
 - Recovery-derived factors are descriptive unless independently validated; Frozen V1 did not validate Recovery Slope 2h as Alpha.
 - Research results do not include execution costs unless an artifact explicitly states otherwise.
 
@@ -207,5 +211,6 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - **v0.3** — Multi-exchange research.
 - **v0.4 — COMPLETE** — Full monitoring terminal across market structure, relative
   value, workspaces, venue health, and operations.
+- **v0.5** — Worker-based recovery analysis, archived structure and automated releases.
 
 No profitability claim is implied by this roadmap.

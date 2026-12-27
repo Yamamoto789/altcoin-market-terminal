@@ -59,3 +59,27 @@ new operational fields are additive.
 - `GET /api/system/operations` exposes process-local counters, timings, coverage,
   sanitized request/circuit state, storage writes, retention, and graceful-shutdown
   state. Reading it never calls an exchange. See `docs/OBSERVABILITY.md`.
+
+## Event availability and watchlist updates
+
+`GET /api/events/active` returns 503 before the first usable market snapshot.
+A successful response can contain `data: null` with a non-null `pendingEventId`
+while samples await confirmation. Health reports market readiness and event
+snapshot availability separately. An older snapshot retains its original timestamp.
+
+`PUT /api/watchlist/:symbol` adds one symbol and `DELETE /api/watchlist/:symbol`
+removes one. Both are idempotent and return the full updated list in a snapshot
+envelope. The legacy `PUT /api/watchlist` replaces the full list and returns 204.
+Invalid symbol, alert threshold, and pagination inputs return 400.
+
+`GET /api/events/:id/structure` returns the latest aligned event structure with
+`barCloseAt`, `capturedAt` and per-symbol rows. Each row includes its observation
+time (`evaluatedAt`), which can be later than the candle close. A legacy or
+mismatched archive returns `data: null`. Empty rows indicate no aligned symbols.
+An unknown event returns 404 and disabled storage returns 503. The endpoint
+never combines the event with live readings.
+
+The event map accepts an optional `minLiquidityUsd` query in whole dollars.
+With a positive floor, symbols without 24-hour quote volume are excluded.
+The points and quadrant statistics use the same filtered sample. Omit the
+parameter or use zero to show all available points in the selected sector.

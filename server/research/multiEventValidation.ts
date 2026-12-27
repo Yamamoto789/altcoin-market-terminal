@@ -1,9 +1,9 @@
+import { observationGroups, numeric, observedHitRate, observedMedian } from './observationStats.ts'
 import { median } from '../domain/statistics.ts'
 import type { EmaStateSummary, FactorObservation, FactorSummary } from './factorValidation.ts'
 
 const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0
 const pct = (count: number, total: number) => total ? count / total * 100 : 0
-const numeric = <T extends Record<string, unknown>>(rows: T[], key: keyof T) => rows.flatMap((row) => typeof row[key] === 'number' ? [row[key] as number] : [])
 
 export interface FactorEventAggregate extends Record<string, unknown> {
   evaluationHours: number
@@ -49,15 +49,15 @@ export interface EmaEventAggregate extends Record<string, unknown> {
   forwardHours: number
   emaCategory: string
   eventCount: number
-  medianEventForwardVsBtcPct: number
-  positiveMedianVsBtcEventPct: number
+  medianEventForwardVsBtcPct: number | null
+  positiveMedianVsBtcEventPct: number | null
   medianHitRateVsEventEligiblePct: number
-  medianHitRateVsPointInTimeUniversePct: number
+  medianHitRateVsPointInTimeUniversePct: number | null
   /** @deprecated Compatibility alias for medianHitRateVsEventEligiblePct. */
   medianHitRateVsUniversePct: number
-  medianHitRateVsBtcPct: number
-  medianHitRateVsEthPct: number
-  medianHitRateVsSectorPct: number
+  medianHitRateVsBtcPct: number | null
+  medianHitRateVsEthPct: number | null
+  medianHitRateVsSectorPct: number | null
   medianEventMAEPct: number
   medianEventMaxDrawdownPct: number
   medianSampleCount: number
@@ -70,12 +70,12 @@ export function aggregateEmaEvents(rows: EmaStateSummary[]): EmaEventAggregate[]
     const members = rows.filter((row) => row.evaluationHours === Number(evaluationText) && row.forwardHours === Number(forwardText) && row.emaCategory === emaCategory)
     return {
       evaluationHours: Number(evaluationText), forwardHours: Number(forwardText), emaCategory, eventCount: new Set(members.map((row) => row.eventId)).size,
-      medianEventForwardVsBtcPct: median(members.map((row) => row.medianForwardVsBtcPct)),
-      positiveMedianVsBtcEventPct: pct(members.filter((row) => row.medianForwardVsBtcPct > 0).length, members.length),
+      medianEventForwardVsBtcPct: observedMedian(numeric(members, 'medianForwardVsBtcPct')),
+      positiveMedianVsBtcEventPct: observedHitRate(numeric(members, 'medianForwardVsBtcPct')),
       medianHitRateVsEventEligiblePct: median(members.map((row) => row.hitRateVsEventEligiblePct)),
-      medianHitRateVsPointInTimeUniversePct: median(members.map((row) => row.hitRateVsPointInTimeUniversePct)),
-      medianHitRateVsUniversePct: median(members.map((row) => row.hitRateVsEventEligiblePct)), medianHitRateVsBtcPct: median(members.map((row) => row.hitRateVsBtcPct)),
-      medianHitRateVsEthPct: median(members.map((row) => row.hitRateVsEthPct)), medianHitRateVsSectorPct: median(members.map((row) => row.hitRateVsSectorPct)),
+      medianHitRateVsPointInTimeUniversePct: observedMedian(numeric(members, 'hitRateVsPointInTimeUniversePct')),
+      medianHitRateVsUniversePct: median(members.map((row) => row.hitRateVsEventEligiblePct)), medianHitRateVsBtcPct: observedMedian(numeric(members, 'hitRateVsBtcPct')),
+      medianHitRateVsEthPct: observedMedian(numeric(members, 'hitRateVsEthPct')), medianHitRateVsSectorPct: observedMedian(numeric(members, 'hitRateVsSectorPct')),
       medianEventMAEPct: median(members.map((row) => row.medianForwardMAEPct)), medianEventMaxDrawdownPct: median(members.map((row) => row.medianForwardMaxDrawdownPct)),
       medianSampleCount: median(members.map((row) => row.sampleCount)),
     }
@@ -90,46 +90,44 @@ const RETENTION_BUCKETS = [
 ]
 
 export function retentionBuckets(observations: FactorObservation[]): Record<string, unknown>[] {
-  const groups = [...new Set(observations.map((row) => `${row.eventId}:${row.evaluationHours}:${row.forwardHours}`))]
-  return groups.flatMap((group) => {
-    const [eventId, evaluationText, forwardText] = group.split(':')
-    const rows = observations.filter((row) => row.eventId === eventId && row.evaluationHours === Number(evaluationText) && row.forwardHours === Number(forwardText) && row.recoveryRetention !== null && row.forwardReturnPct !== null)
+  return observationGroups(observations).flatMap((group) => {
+    const { eventId, evaluationHours, forwardHours } = group[0]
+    const rows = group.filter((row) => row.recoveryRetention !== null && row.forwardReturnPct !== null)
     const eventEligibleMedian = rows.find((row) => typeof row.eventEligibleMedianForwardReturn === 'number')?.eventEligibleMedianForwardReturn
       ?? median(numeric(rows, 'forwardReturnPct'))
     const pointInTimeUniverseMedian = rows.find((row) => typeof row.pointInTimeUniverseMedianForwardReturn === 'number')?.pointInTimeUniverseMedianForwardReturn ?? null
     return RETENTION_BUCKETS.map((bucket) => {
       const members = rows.filter((row) => bucket.test(row.recoveryRetention!))
       return {
-        eventId, evaluationHours: Number(evaluationText), forwardHours: Number(forwardText), retentionBucket: bucket.label, sampleCount: members.length,
-        medianForwardVsBtcPct: median(numeric(members, 'forwardVsBtcPct')), medianForwardVsSectorPct: median(numeric(members, 'forwardVsSectorPct')),
-        hitRateVsEventEligiblePct: pct(members.filter((row) => row.forwardReturnPct! > eventEligibleMedian).length, members.length),
+        eventId, evaluationHours, forwardHours, retentionBucket: bucket.label, sampleCount: members.length,
+        medianForwardVsBtcPct: observedMedian(numeric(members, 'forwardVsBtcPct')), medianForwardVsSectorPct: observedMedian(numeric(members, 'forwardVsSectorPct')),
+        hitRateVsEventEligiblePct: observedHitRate(numeric(members, 'forwardReturnPct'), eventEligibleMedian),
         hitRateVsPointInTimeUniversePct: pointInTimeUniverseMedian === null ? null
-          : pct(members.filter((row) => row.forwardReturnPct! > pointInTimeUniverseMedian).length, members.length),
-        hitRateVsUniversePct: pct(members.filter((row) => row.forwardReturnPct! > eventEligibleMedian).length, members.length),
-        hitRateVsBtcPct: pct(members.filter((row) => (row.forwardVsBtcPct ?? Number.NEGATIVE_INFINITY) > 0).length, members.length),
-        hitRateVsSectorPct: pct(members.filter((row) => (row.forwardVsSectorPct ?? Number.NEGATIVE_INFINITY) > 0).length, members.length),
-        medianForwardCloseMAEPct: median(numeric(members, 'forwardCloseMAEPct')),
-        medianForwardIntrabarMAEPct: median(numeric(members, 'forwardIntrabarMAEPct')),
-        medianForwardMAEPct: median(numeric(members, 'forwardCloseMAEPct')),
+          : observedHitRate(numeric(members, 'forwardReturnPct'), pointInTimeUniverseMedian),
+        hitRateVsUniversePct: observedHitRate(numeric(members, 'forwardReturnPct'), eventEligibleMedian),
+        hitRateVsBtcPct: observedHitRate(numeric(members, 'forwardVsBtcPct')),
+        hitRateVsSectorPct: observedHitRate(numeric(members, 'forwardVsSectorPct')),
+        medianForwardCloseMAEPct: observedMedian(numeric(members, 'forwardCloseMAEPct')),
+        medianForwardIntrabarMAEPct: observedMedian(numeric(members, 'forwardIntrabarMAEPct')),
+        medianForwardMAEPct: observedMedian(numeric(members, 'forwardCloseMAEPct')),
       }
     })
   })
 }
 
 export function milestoneAttainment(observations: FactorObservation[]): Record<string, unknown>[] {
-  const groups = [...new Set(observations.map((row) => `${row.eventId}:${row.evaluationHours}:${row.forwardHours}`))]
-  return groups.flatMap((group) => {
-    const [eventId, evaluationText, forwardText] = group.split(':')
-    const rows = observations.filter((row) => row.eventId === eventId && row.evaluationHours === Number(evaluationText) && row.forwardHours === Number(forwardText) && row.forwardVsBtcPct !== null)
+  return observationGroups(observations).flatMap((group) => {
+    const { eventId, evaluationHours, forwardHours } = group[0]
+    const rows = group.filter((row) => row.forwardVsBtcPct !== null)
     return ([25, 50, 80] as const).map((milestone) => {
       const key = `reachedT${milestone}` as 'reachedT25' | 'reachedT50' | 'reachedT80'
       const reached = rows.filter((row) => row[key]), notReached = rows.filter((row) => !row[key])
-      const reachedMedian = median(numeric(reached, 'forwardVsBtcPct')), notReachedMedian = median(numeric(notReached, 'forwardVsBtcPct'))
+      const reachedMedian = observedMedian(numeric(reached, 'forwardVsBtcPct')), notReachedMedian = observedMedian(numeric(notReached, 'forwardVsBtcPct'))
       return {
-        eventId, evaluationHours: Number(evaluationText), forwardHours: Number(forwardText), milestone: `T${milestone}`,
+        eventId, evaluationHours, forwardHours, milestone: `T${milestone}`,
         reachedCount: reached.length, notReachedCount: notReached.length, reachedMedianForwardVsBtcPct: reachedMedian,
-        notReachedMedianForwardVsBtcPct: notReachedMedian, medianSpread: reached.length && notReached.length ? reachedMedian - notReachedMedian : null,
-        reachedHitRateVsBtcPct: pct(reached.filter((row) => row.forwardVsBtcPct! > 0).length, reached.length),
+        notReachedMedianForwardVsBtcPct: notReachedMedian, medianSpread: reachedMedian !== null && notReachedMedian !== null ? reachedMedian - notReachedMedian : null,
+        reachedHitRateVsBtcPct: observedHitRate(numeric(reached, 'forwardVsBtcPct')),
       }
     })
   })
@@ -144,19 +142,18 @@ const HYPOTHESES = [
 interface GroupMedians { giveBack: number; path: number }
 
 export function interactionTests(observations: FactorObservation[]): Record<string, unknown>[] {
-  const groups = [...new Set(observations.map((row) => `${row.eventId}:${row.evaluationHours}:${row.forwardHours}`))]
-  const eventRows = groups.flatMap((group) => {
-    const [eventId, evaluationText, forwardText] = group.split(':')
-    const rows = observations.filter((row) => row.eventId === eventId && row.evaluationHours === Number(evaluationText) && row.forwardHours === Number(forwardText) && row.forwardVsBtcPct !== null)
+  const eventRows = observationGroups(observations).flatMap((group) => {
+    const { eventId, evaluationHours, forwardHours } = group[0]
+    const rows = group.filter((row) => row.forwardVsBtcPct !== null)
     const medians = { giveBack: median(rows.map((row) => row.giveBackPct)), path: median(rows.map((row) => row.pathEfficiency)) }
     return HYPOTHESES.map((hypothesis) => {
       const selected = rows.filter((row) => hypothesis.test(row, medians)), comparison = rows.filter((row) => !hypothesis.test(row, medians))
-      const selectedMedian = median(numeric(selected, 'forwardVsBtcPct')), comparisonMedian = median(numeric(comparison, 'forwardVsBtcPct'))
+      const selectedMedian = observedMedian(numeric(selected, 'forwardVsBtcPct')), comparisonMedian = observedMedian(numeric(comparison, 'forwardVsBtcPct'))
       return {
-        scope: 'EVENT', eventId, evaluationHours: Number(evaluationText), forwardHours: Number(forwardText), hypothesis: hypothesis.id,
+        scope: 'EVENT', eventId, evaluationHours, forwardHours, hypothesis: hypothesis.id,
         selectedCount: selected.length, comparisonCount: comparison.length, selectedMedianForwardVsBtcPct: selectedMedian,
-        comparisonMedianForwardVsBtcPct: comparisonMedian, medianSpread: selected.length && comparison.length ? selectedMedian - comparisonMedian : null,
-        selectedHitRateVsBtcPct: pct(selected.filter((row) => row.forwardVsBtcPct! > 0).length, selected.length),
+        comparisonMedianForwardVsBtcPct: comparisonMedian, medianSpread: selectedMedian !== null && comparisonMedian !== null ? selectedMedian - comparisonMedian : null,
+        selectedHitRateVsBtcPct: observedHitRate(numeric(selected, 'forwardVsBtcPct')),
       }
     })
   })
@@ -166,8 +163,8 @@ export function interactionTests(observations: FactorObservation[]): Record<stri
     const members = eventRows.filter((row) => row.evaluationHours === Number(evaluationText) && row.forwardHours === Number(forwardText) && row.hypothesis === hypothesis && row.medianSpread !== null)
     return {
       scope: 'EVENT_EQUAL', eventId: '', evaluationHours: Number(evaluationText), forwardHours: Number(forwardText), hypothesis,
-      eventCount: members.length, medianEventSpread: median(numeric(members, 'medianSpread')),
-      positiveSpreadEventPct: pct(members.filter((row) => (row.medianSpread as number) > 0).length, members.length),
+      eventCount: members.length, medianEventSpread: observedMedian(numeric(members, 'medianSpread')),
+      positiveSpreadEventPct: observedHitRate(numeric(members, 'medianSpread')),
     }
   })
   return [...eventRows, ...aggregateRows]

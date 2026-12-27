@@ -23,6 +23,14 @@ The 2026-08-24 pre-retention baseline on the active development database was:
 These are local measurements, not production capacity guarantees. Use the profile
 command on the deployment volume when sizing a host.
 
+## Recovery profile
+
+Run `npm run profile:recovery` for a synthetic 500-symbol, 500-bar workload with
+315 qualifying assets in one sector. It uses a temporary SQLite database and
+reports initial ingestion, direct analysis, and worker plus persistence separately.
+A 10 ms timer measures delays on the main event loop during the worker run.
+The fixture omits exchange latency, UI rendering and concurrent scanners.
+
 ## Growth and request budgets
 
 At 527 instruments and 96 closed 15-minute bars per day, candles can add about
@@ -36,14 +44,14 @@ books and does not issue requests.
 
 ## Retention policy
 
-Maintenance starts after the API is listening, runs immediately and then every six
-hours by default. Every table family is deleted in bounded batches (10,000 rows by
+Maintenance starts after the API is listening, runs immediately and then hourly
+by default. Every table family is deleted in bounded batches (10,000 rows by
 default), followed by `PRAGMA optimize` and a passive WAL checkpoint. A failure is
 contained and reported in service status; it does not stop collection or the API.
 
 | Data family | Default live retention |
 |---|---:|
-| Closed 15m candles | 30 days |
+| Closed 15m candles and always-on market snapshots | 30 days |
 | Non-liquidation market structure | 30 days |
 | Raw liquidation observations | 7 days |
 | Venue health history | 30 days |
@@ -62,3 +70,16 @@ SQLite does not automatically shrink its main file after row deletion. Reusable
 free pages are expected and prevent equivalent regrowth. An operator may schedule
 an offline, backed-up `VACUUM` if physical file reclamation is required; the live
 service intentionally avoids that blocking operation.
+
+## Long events
+
+A synthetic 500-symbol run with 2,880 bars per symbol peaked near 1.5 GB
+of process memory and paused the main thread for up to 1.6 seconds. Budget
+additional space for SQLite and the operating system. In this workload the
+event snapshots alone added about 43 MB per day before structure archives.
+These are sizing observations, not hard limits. Monitor volume growth.
+
+When an automatic event's pre-crash baseline no longer fits in the configured
+history window, tracking ends at its last observation. The archive shows
+Expired (`HISTORY_LIMIT`), which does not imply recovery. With the defaults,
+this happens about 27 days after onset. A restart skips the obsolete backfill.

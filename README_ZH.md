@@ -6,7 +6,7 @@
 
 部分介面仍可能使用原始產品名稱 **Altcoin Rotation Intelligence**。本 repository 是研究與監控系統，不是已驗證的交易策略，也不是交易執行引擎。
 
-**v0.4.0 是已完成的 Full Research & Market Structure Terminal 發佈版本。**
+**v0.5.0** 改善復甦追蹤、歷史資料完整性和跨所成本估算。升級前請參閱[版本紀錄](CHANGELOG.md)和[自動驗證與發版流程](docs/DEPLOYMENT.md#ci-and-release)。
 
 ## 功能
 
@@ -16,13 +16,13 @@
 - 測量 FOMO High、Wick Low、已確認的 Structural Low、恢復幅度、里程碑與恢復速度。
 - 追蹤 EMA20／EMA200 結構，包括測試、收復、守穩與跌回。
 - 比較相對 BTC、ETH 與維護中 sector taxonomy 的恢復強度。
-- 提供完整 v0.4 監控終端，涵蓋 current market、event recovery、market
+- 提供監控終端，涵蓋 current market、event recovery、market
   structure、relative value、alerts 與 operations 工作區。
 - 支援歷史事件重播、point-in-time universe、event-equal factor validation 與 frozen out-of-sample research。
 - 使用本機 SQLite 保存 instruments、已收盤 K 線、events、snapshots、diagnostics、
   watchlists、market-structure observations、venue health、alerts 與 opportunity states。
 - Backend restart 後仍可讀取 durable event archive，以及各 event 最新的 overview、
-  rotation、map 與 symbol snapshots。
+  rotation、map 與 symbol snapshots。新事件會一併保存同一根 K 線的市場結構和實際觀測時間。舊事件若無存檔，畫面保留缺值。
 - 保存 watchlists 與 deterministic alert rules/events，並支援 acknowledgement。
 - 收集 Binance 官方 OI、Funding、live liquidation snapshots 與 closed-kline
   taker flow，並提供明確的 point-in-time／coverage semantics。
@@ -34,7 +34,8 @@
 - 統一 Binance、OKX、Bybit 與 Hyperliquid 的公開 instruments／market-data
   capabilities，涵蓋 spot、perpetual 與官方支援的 dated futures。
 - 維護彼此隔離的公開 WebSocket／REST venue feeds、同單位 relative value、
-  bounded order-book walking，以及包含 fee／slippage／depth 的 opportunity scanner。
+  bounded order-book walking。跨所掃描按相同數量估算進出場成本和資金費，預設持有 60 分鐘，另列單腿失敗損失。收斂價格和未來深度為假設，詳見[試算方法](docs/ARBITRAGE.md)。
+- 執行 `npm run research:oos -- --preflight` 可離線檢查研究輸入。執行 `npm run soak` 可啟動 24 小時公開行情測試，會使用獨立暫存資料庫，詳見[長測說明](docs/SOAK.md)。
 - 清楚區分 theoretical 與 actionable-quality；未知費率、stale／misaligned
   data、單位不符或 depth 不足時不得標為 actionable。
   `ACTIONABLE` 只表示所需 inputs 與 modeled costs 已具備；不代表保證獲利，
@@ -130,7 +131,7 @@ Market-structure coverage 方法另見 [docs/RESEARCH_V2.md](docs/RESEARCH_V2.md
 
 ## 安裝
 
-需要與 lockfile 相容的目前版 Node.js。
+請使用 Node.js 26。後端使用內建 SQLite 和 Worker Threads。
 
 ```bash
 npm ci
@@ -146,10 +147,12 @@ npm ci
 npm run dev
 ```
 
-若要明確將終端連接至 live cached backend：
+前端預設讀取本機 API。API 會在啟動時載入專案根目錄的 `.env`，同名的程序環境變數優先。行情連線失敗時，前端會顯示狀態並保留上次的資料時間。
+
+只想使用固定的示範資料時，執行以下命令。
 
 ```bash
-VITE_DATA_SOURCE=live npm run dev
+VITE_DATA_SOURCE=mock npm run dev:web
 ```
 
 或分開啟動：
@@ -165,6 +168,13 @@ npm run dev:api
 healthcheck 部署時，請參閱 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 Public-data credential 與禁止 execution 的邊界請參閱
 [docs/SECURITY.md](docs/SECURITY.md)。
+
+## 如何判讀事件狀態
+
+- `/api/health` 的 `ready` 表示市場資料符合時間與覆蓋率要求。`modelReady` 表示已有可讀取的復甦快照。
+- 偵測到壓力但尚無符合條件的結構低點時，`pendingEventId` 會保留事件編號。此時市場總覽仍可使用，復甦排名暫時留空。
+- 活動事件會保留起跌前 72 小時的基準。含基準在內的即時運算窗口預設上限為 30 天，超過時會標示 `eventHistoryLimited` 並暫停缺少基準的復甦排名。可用 `MAX_EVENT_HISTORY_BARS` 調整。
+- SQLite 第 5 版遷移新增主動買入報價金額。升級前可依 [部署文件](docs/DEPLOYMENT.md) 備份資料庫。
 
 ## 驗證
 
@@ -193,7 +203,7 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - 系統不執行交易。Scanner fee 由 operator 明確設定，而 book-walk slippage
   只是有界 snapshot estimate，不是成交保證。
 - Stablecoin／quote conversion、authenticated fee tier、private account state、
-  hedge execution、exit modeling 與 historical multi-venue books 目前不可用。
+  hedge execution 與 historical multi-venue books 目前不可用。跨所平倉試算假設價格收斂且相對深度不變。
 - Recovery-derived factors 在獨立驗證前都屬描述性指標；Frozen V1 並未將 Recovery Slope 2h 驗證為 Alpha。
 - 除非 artifact 明確說明，研究結果不包含 execution cost。
 
@@ -204,6 +214,7 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - **v0.3** — Multi-exchange research。
 - **v0.4 — 已完成** — 涵蓋 market structure、relative value、個人工作區、
   venue health 與 operations 的完整監控終端。
+- **v0.5** — 背景復甦分析、事件同期結構存檔與自動化發版。
 
 此 roadmap 不代表任何獲利承諾。
 

@@ -1,56 +1,59 @@
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
-import { Badge, ErrorBanner, Panel } from '@/components/primitives'
+import { Badge, Panel } from '@/components/primitives'
+import { EmptyRow, SnapshotNotice } from '@/components/SnapshotNotice'
 import { usePollingSnapshot } from '@/data/hooks'
 import { useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
-import { DASH, pct, utcTime } from '@/design/format'
+import { DASH, pct, snapshotStamp, utcFull } from '@/design/format'
+import { regimeClass, regimeLabel } from '@/design/state'
 import { enumLabel } from '@/i18n/display'
 
 export default function EventArchivePage() {
   const repo = useRepository()
   const navigate = useNavigate()
-  const { locale } = useI18n()
-  const result = usePollingSnapshot(repo.listEventArchive ? () => repo.listEventArchive!(100) : undefined, 'event-archive', 60_000)
+  const { locale, tr } = useI18n()
+  const result = usePollingSnapshot(() => repo.listEvents(100), 'event-archive', 60_000)
   const events = result.data ?? []
   const zh = locale === 'zh-TW'
+  const count = (value: number) => (result.data ? String(value) : DASH)
 
   return (
     <AppShell
       module={zh ? '事件歷史' : 'Event History'}
-      watchCount={0}
       keys={[]}
       status={[
-        { key: zh ? '已保存事件' : 'Stored events', value: String(events.length) },
-        { key: zh ? '活動中' : 'Active', value: String(events.filter((event) => event.status === 'ACTIVE').length) },
-        { key: zh ? '已關閉' : 'Closed', value: String(events.filter((event) => event.status === 'CLOSED').length) },
-        { key: zh ? '最近計算' : 'Last calc', value: result.snapshot ? `${utcTime(result.snapshot.computedAt)} UTC` : DASH },
+        { key: zh ? '已保存事件' : 'Stored events', value: count(events.length) },
+        { key: zh ? '活動中' : 'Active', value: count(events.filter((event) => event.status === 'ACTIVE').length) },
+        { key: zh ? '已關閉' : 'Closed', value: count(events.filter((event) => event.status === 'CLOSED').length) },
+        { key: zh ? '最近計算' : 'Last calc', value: snapshotStamp(result.snapshot?.computedAt) },
       ]}
     >
-      {result.error ? <ErrorBanner title={zh ? '無法載入事件歷史' : 'Event history unavailable'} detail={result.error.message} /> : null}
+      <SnapshotNotice title={zh ? '無法載入事件歷史' : 'Event history unavailable'} results={[result]} />
       <Panel title={zh ? '保存的市場壓力事件' : 'Stored Market Stress Events'} note={zh ? '後端持久化快照；選取事件可重開輪動與地圖' : 'Backend-persisted snapshots; open an event in Rotation or Market Map'}>
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full border-collapse">
+          <table className="rt w-full">
+            <colgroup>{[128,76,124,122,122,122,64,80,86,168].map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
             <thead><tr>{(zh
-              ? ['事件', '狀態', '機制', '開始', '偵測', '結束', '標的', '跌幅中位數', '恢復中位數', '操作']
-              : ['Event', 'Status', 'Regime', 'Started', 'Detected', 'Closed', 'Universe', 'Median DD', 'Median Recovery', 'Actions']
-            ).map((label) => <th key={label}>{label}</th>)}</tr></thead>
+              ? ['事件', '狀態', '型態', '開始 (UTC)', '偵測 (UTC)', '結束 (UTC)', '標的', '跌幅中位數', '恢復中位數', '操作']
+              : ['Event', 'Status', 'Regime', 'Started (UTC)', 'Detected (UTC)', 'Closed (UTC)', 'Universe', 'Median DD', 'Median Rec', 'Actions']
+            ).map((label, index) => <th key={label} className={index === 0 ? 'l' : undefined}>{label}</th>)}</tr></thead>
             <tbody>
               {events.map((event) => (
                 <tr key={event.id}>
-                  <td className="n text-ink-hi">{event.id}</td>
-                  <td><Badge variant={event.status === 'ACTIVE' ? 'b-up' : 'b-none'}>{enumLabel(event.status, locale)}</Badge></td>
-                  <td>{event.regime}</td>
-                  <td className="n">{utcTime(event.startedAt)} UTC</td>
-                  <td className="n">{utcTime(event.eventDetectedAt)} UTC</td>
-                  <td className="n">{event.closedAt ? `${utcTime(event.closedAt)} UTC` : DASH}</td>
+                  <td className="l text-ink-hi" title={event.id}>{event.id}</td>
+                  <td><Badge variant={event.status === 'ACTIVE' ? 'b-rot' : 'b-none'}>{event.closeReason === 'HISTORY_LIMIT' ? (zh ? '已過期' : 'Expired') : enumLabel(event.status, locale)}</Badge></td>
+                  <td><Badge variant={regimeClass(event.regime)}>{tr(regimeLabel(event.regime))}</Badge></td>
+                  <td className="n">{utcFull(event.startedAt)}</td>
+                  <td className="n">{utcFull(event.eventDetectedAt)}</td>
+                  <td className="n">{utcFull(event.closedAt)}</td>
                   <td className="n">{event.universeSize}</td>
-                  <td className="n">{pct(event.medianDrawdownPct)}</td>
+                  <td className="n">{pct(event.medianDrawdownPct, 1)}</td>
                   <td className="n">{pct(event.medianRecoveryPct)}</td>
-                  <td><div className="flex gap-1"><button className="btn" type="button" onClick={() => navigate(`/rotation?event=${encodeURIComponent(event.id)}`)}>{zh ? '輪動' : 'Rotation'}</button><button className="btn" type="button" onClick={() => navigate(`/map?event=${encodeURIComponent(event.id)}`)}>{zh ? '地圖' : 'Map'}</button></div></td>
+                  <td className="!py-[2px]"><div className="flex justify-end gap-1"><button className="btn !h-6" type="button" aria-label={`${zh ? '輪動' : 'Rotation'} ${event.id}`} onClick={() => navigate(`/rotation?event=${encodeURIComponent(event.id)}`)}>{zh ? '輪動' : 'Rotation'}</button><button className="btn !h-6" type="button" aria-label={`${zh ? '地圖' : 'Map'} ${event.id}`} onClick={() => navigate(`/map?event=${encodeURIComponent(event.id)}`)}>{zh ? '地圖' : 'Map'}</button></div></td>
                 </tr>
               ))}
-              {!result.loading && events.length === 0 ? <tr><td colSpan={10} className="p-8 text-center text-ink-3">{zh ? '尚無保存事件。' : 'No stored events.'}</td></tr> : null}
+              {events.length === 0 ? <EmptyRow colSpan={10} result={result} empty={zh ? '尚無保存事件。' : 'No stored events.'} /> : null}
             </tbody>
           </table>
         </div>

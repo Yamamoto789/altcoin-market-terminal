@@ -2,6 +2,7 @@ export interface RecoveryModelConfig {
   interval: '15m'
   intervalMs: number
   historyBars: number
+  maxEventHistoryBars: number
   incrementalBars: number
   eventDrawdownWindowHours: number
   eventStress: EventStressConfig
@@ -59,6 +60,7 @@ export const modelConfig: RecoveryModelConfig = {
   interval: '15m',
   intervalMs: 15 * 60_000,
   historyBars: Number(process.env.HISTORY_BARS ?? 500),
+  maxEventHistoryBars: Number(process.env.MAX_EVENT_HISTORY_BARS ?? 30 * 96),
   incrementalBars: Number(process.env.INCREMENTAL_BARS ?? 5),
   eventDrawdownWindowHours: Number(process.env.EVENT_DRAWDOWN_WINDOW_HOURS ?? 6),
   eventStress: {
@@ -94,4 +96,13 @@ export const modelConfig: RecoveryModelConfig = {
   excludedSymbols: parseList(process.env.EXCLUDED_SYMBOLS),
   eventStartAt: parseTimestamp(process.env.EVENT_START_AT, 'EVENT_START_AT'),
   eventStressPeakAt: parseTimestamp(process.env.EVENT_STRESS_PEAK_AT, 'EVENT_STRESS_PEAK_AT'),
+}
+
+for (const key of ['historyBars', 'maxEventHistoryBars', 'incrementalBars', 'requestConcurrency',
+  'structuralLowConfirmBars', 'eventCloseHoldBars', 'eventStressExitBars', 'tickerRefreshMs', 'exchangeInfoRefreshMs'] as const) {
+  if (!Number.isSafeInteger(modelConfig[key]) || modelConfig[key] < 1) throw new Error(`Invalid model setting: ${key}`)
+}
+if (!(modelConfig.eventMinCoveragePct > 0 && modelConfig.eventMinCoveragePct <= 100) ||
+    !(modelConfig.preCrashLookbackHours > 0 && Number.isSafeInteger(modelConfig.preCrashLookbackHours * 4))) {
+  throw new Error('Invalid coverage or pre-crash lookback. Use a percentage in (0, 100] and whole 15m bars.')
 }

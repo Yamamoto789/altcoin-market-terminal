@@ -1,5 +1,7 @@
 # Binance Deleveraging Monitor — 中文開發交接文檔
 
+> 這是 v0.1.0 的歷史紀錄。版本、倉庫狀態與啟動方式可能已變更。請先查看 [目前說明](README_ZH.md)、[更新紀錄](CHANGELOG.md) 和 [系統架構](docs/ARCHITECTURE.md)。
+
 **Repository：** `Yamamoto789/binance-deleveraging-monitor`  
 **目前版本：** `v0.1.0 — Research MVP`  
 **Repository 可見性：** Private  

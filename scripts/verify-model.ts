@@ -131,6 +131,10 @@ const onsetEpisode = detectEventEpisodes(onsetFixture, 2, { maxLookbackBars: 4, 
 ok(onsetEpisode.eventOnsetAt === T0 && onsetEpisode.eventDetectedAt === T0 + 2 * BAR - 1, 'retrospective onset may precede closed-bar detection')
 ok(onsetEpisode.eventDetectedAt > onsetEpisode.eventOnsetAt, 'trading evaluation cannot begin at retrospective onset')
 
+for (const gap of [[], [diagnostic(2, false, -5, false)]]) {
+  const interrupted = detectEventEpisodes([diagnostic(0, true, -20), diagnostic(1, false, -5), ...gap, diagnostic(3, false, -4)], 2)
+  ok(interrupted[0].recoveredAt === null, 'missing coverage must break the consecutive exit run')
+}
 const peakFixture = [diagnostic(0, true, -20), diagnostic(1, true, -15), diagnostic(2, false, -8), diagnostic(3, false, -7)]
 peakFixture[0].breadthDown20Pct = 10; peakFixture[1].breadthDown20Pct = 30
 const splitPeak = detectEventEpisodes(peakFixture, 2)[0]
@@ -141,6 +145,8 @@ ok(splitPeak.breadthStressPeak.at === T0 + 2 * BAR - 1, 'breadth component peak 
 ok(validateCandles([candle(0, 10), candle(2, 10)], BAR) === 'kline gap', 'candle gap rejection')
 const nanCandle = candle(0, 10); nanCandle.c = Number.NaN
 ok(validateCandles([nanCandle], BAR) === 'invalid candle data', 'NaN rejection')
+ok(validateCandles([{ ...candle(0, 10), closeTime: T0 }], BAR) === 'invalid candle data', 'incorrect close timestamp')
+ok(validateCandles([{ ...candle(0, 10), takerBuyBase: -1 }], BAR) === 'invalid candle data', 'negative taker quantity')
 
 // Research factor helpers preserve explicit null and units.
 closeTo(recoveryRetention(90, 100)!, 0.9, '90/100 recovery retention')
@@ -253,6 +259,25 @@ ok(analyzed.coverage.requested === 2 && analyzed.coverage.computed === 1, 'parti
 ok(analyzed.coverage.excluded.some((group) => group.symbols.includes('BADUSDT')), 'partial failure appears in coverage')
 
 // Aggregates share exact asset values and filtered summaries use filtered rows.
+const rising = fixtureSeries('alt').map((bar, index) => {
+  const price = index < 300 ? 100 : 130 + index - 300
+  return { ...bar, o: price, h: price, l: price, c: price }
+})
+const rally = analyzeRecoveryUniverse({
+  ranking: [good], candles: new Map([[good.symbol, rising]]), tickers: new Map(), failures: new Map(),
+}, config)
+ok(!rally.assets.length, 'a positive price change must never qualify as a crash')
+const cohort = [good, bad, { ...good, symbol: 'THIRDUSDT', baseAsset: 'THIRD' }]
+const relative = analyzeRecoveryUniverse({
+  ranking: cohort, tickers: new Map(), failures: new Map(),
+  candles: new Map(cohort.map((item, index) => {
+    const bars = fixtureSeries('alt')
+    const last = bars.at(-1)!
+    last.c = last.h = 110 + index * 5
+    return [item.symbol, bars]
+  })),
+}, config)
+closeTo(relative.assets.find(asset => asset.symbol === good.symbol)!.relative.vsSectorPct!, -7.5 / 80 * 100, 'leave-one-out peer median')
 const event = buildEvent(eventStartAt, analyzed.stressPeakAt, analyzed.assets, analyzed.details, config)
 const map = buildMarketMap(analyzed.assets)
 ok(map.points[0].recoveryPct === analyzed.assets[0].recovery.recoveryPct, 'Rotation and Market Map share recovery value')

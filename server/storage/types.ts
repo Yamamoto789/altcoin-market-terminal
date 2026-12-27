@@ -36,6 +36,7 @@ export interface Candle15mRecord {
   baseVolume: number
   quoteVolume: number
   takerBuyBase: number
+  takerBuyQuote?: number
   tradeCount: number | null
   knownAt: number
   ingestedAt: number
@@ -118,6 +119,7 @@ export interface RetentionResult {
     liquidations: number
     venueHealth: number
     stressDiagnostics: number
+    marketSnapshots: number
   }
 }
 
@@ -155,6 +157,7 @@ export interface AlertEvent {
 }
 
 export interface StorageRepositories {
+  transaction<T>(operation: () => T): T
   instruments: import('./repositories/coreRepositories.ts').InstrumentRepository
   exchangeMetadata: import('./repositories/coreRepositories.ts').ExchangeMetadataRepository
   candles: import('./repositories/coreRepositories.ts').CandleRepository

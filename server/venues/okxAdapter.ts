@@ -34,8 +34,9 @@ export class OkxVenueAdapter implements VenueAdapter {
     const instruments = responses.flatMap((response) => response.rows.flatMap((row) => {
       const venueSymbol = text(row.instId), sourceType = text(row.instType)
       const marketType = sourceType === 'SPOT' ? 'SPOT' as const : sourceType === 'SWAP' ? 'PERPETUAL' as const : 'FUTURE' as const
-      const base = text(row.baseCcy) || text(row.ctValCcy) || text(row.uly).split('-')[0]
-      const quote = text(row.quoteCcy) || text(row.uly).split('-')[1]
+      const [underlyingBase, underlyingQuote] = (text(row.uly) || venueSymbol).split('-')
+      const base = text(row.baseCcy) || underlyingBase
+      const quote = text(row.quoteCcy) || underlyingQuote
       const settle = text(row.settleCcy) || quote
       if (!venueSymbol || !base || !quote) return []
       const contractType = marketType === 'SPOT' ? 'SPOT' as const : text(row.ctType) === 'INVERSE' ? 'INVERSE' as const : 'LINEAR' as const
@@ -46,7 +47,7 @@ export class OkxVenueAdapter implements VenueAdapter {
         id: instrumentId('OKX', venueSymbol, marketType), canonicalId: canonicalId(base, quote, settle, marketType, expiryAt),
         venue: 'OKX' as const, venueSymbol, base, quote, settle, marketType, contractType,
         contractMultiplier: multiplier,
-        contractMultiplierUnit: multiplier === null ? null : multiplierCurrency === base ? 'BASE' as const : 'QUOTE' as const,
+        contractMultiplierUnit: multiplier === null ? null : multiplierCurrency === base ? 'BASE' as const : multiplierCurrency === quote ? 'QUOTE' as const : null,
         tickSize: number(row.tickSz), quantityStep: number(row.lotSz),
         quantityUnit: marketType === 'SPOT' ? 'BASE' as const : 'CONTRACTS' as const,
         fundingIntervalHours: null, expiryAt,
@@ -91,11 +92,12 @@ export class OkxVenueAdapter implements VenueAdapter {
     const response = await this.get('/api/v5/public/funding-rate', { instId: instrument.venueSymbol })
     const row = response.rows[0], rate = number(row?.fundingRate)
     if (!row || rate === null) throw new Error(`OKX funding missing for ${instrument.venueSymbol}`)
-    const fundingAt = number(row.fundingTime), nextFundingAt = number(row.nextFundingTime)
+    // fundingRate applies at fundingTime. nextFundingTime is the subsequent settlement.
+    const nextFundingAt = number(row.fundingTime), following = number(row.nextFundingTime)
     return supported('FUNDING', {
       instrumentId: instrument.id, venue: this.venue, venueSymbol: instrument.venueSymbol,
-      rate, fundingAt, nextFundingAt,
-      intervalHours: fundingAt !== null && nextFundingAt !== null ? (nextFundingAt - fundingAt) / 3_600_000 : null,
+      rate, fundingAt: null, nextFundingAt,
+      intervalHours: following !== null && nextFundingAt !== null && following > nextFundingAt ? (following - nextFundingAt) / 3_600_000 : null,
       knownAt: response.receivedAt,
     }, '/api/v5/public/funding-rate', response.receivedAt)
   }

@@ -19,7 +19,7 @@ const positive = (value: string | undefined, fallback: number, minimum = 1) => {
 
 export function storageMaintenanceConfigFromEnv(env: NodeJS.ProcessEnv = process.env): StorageMaintenanceConfig {
   return {
-    intervalMs: positive(env.STORAGE_MAINTENANCE_INTERVAL_MS, 6 * 60 * 60_000, 60_000),
+    intervalMs: positive(env.STORAGE_MAINTENANCE_INTERVAL_MS, 60 * 60_000, 60_000),
     candleRetentionMs: positive(env.CANDLE_RETENTION_MS, 30 * day),
     marketStructureRetentionMs: positive(env.MARKET_STRUCTURE_RETENTION_MS, 30 * day),
     liquidationRetentionMs: positive(env.LIQUIDATION_RETENTION_MS, 7 * day),

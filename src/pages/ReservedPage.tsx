@@ -6,7 +6,6 @@
 import { AppShell } from '@/components/shell/AppShell'
 import { Badge, Label } from '@/components/primitives'
 import { Icon } from '@/components/primitives/Icon'
-import { useWatchlist } from '@/data/hooks'
 import { INK } from '@/design/state'
 
 const MODULES: Record<string, { title: string; blurb: string; needs: string[] }> = {
@@ -32,12 +31,10 @@ const MODULES: Record<string, { title: string; blurb: string; needs: string[] }>
 }
 
 export default function ReservedPage({ module }: { module: string }) {
-  const { symbols } = useWatchlist()
   const spec = MODULES[module] ?? MODULES['relative-value']
   return (
     <AppShell
       module={spec.title}
-      watchCount={symbols.length}
       status={[
         { key: 'Module', value: module },
         { key: 'State', value: 'contract-only' },
@@ -53,9 +50,9 @@ export default function ReservedPage({ module }: { module: string }) {
           <Badge variant="b-build" style={{ fontSize: 10, padding: '4px 7px' }}>
             PLANNED · Q4
           </Badge>
-          <h1 className="mt-4 font-sans text-[19px] leading-none font-semibold tracking-[0.03em] text-ink-2">
+          <h2 className="mt-4 font-sans text-[19px] leading-none font-semibold tracking-[0.03em] text-ink-2">
             {spec.title}
-          </h1>
+          </h2>
           <p className="mt-4 font-sans text-[11px] leading-[1.6] text-ink-3">{spec.blurb}</p>
           <div className="mt-7 border-t border-rule pt-5 text-left">
             <Label className="mb-3 block">Data this module needs</Label>

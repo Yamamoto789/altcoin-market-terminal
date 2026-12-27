@@ -1,3 +1,4 @@
+import { FetchJsonTransport, VenueHttpError, venueHttpConfigFromEnv, type JsonHttpTransport } from '../venues/http.ts'
 import type {
   BinanceExchangeInfo, BinanceFundingInfoRow, BinanceFundingRateRow, BinanceOpenInterestRow,
   BinancePremiumIndexRow, BinanceTicker, MarketCandle, RawKline,
@@ -7,6 +8,7 @@ export interface BinanceClientOptions {
   baseUrl?: string
   timeoutMs: number
   retryLimit: number
+  transport?: JsonHttpTransport
 }
 
 export class BinanceHttpError extends Error {
@@ -19,36 +21,21 @@ export class BinanceHttpError extends Error {
 export class BinanceClient {
   private readonly baseUrl: string
 
-  constructor(private readonly options: BinanceClientOptions) {
+  private readonly transport: JsonHttpTransport
+
+  constructor(options: BinanceClientOptions) {
     this.baseUrl = options.baseUrl ?? process.env.BINANCE_BASE_URL ?? 'https://fapi.binance.com'
+    this.transport = options.transport ?? new FetchJsonTransport(venueHttpConfigFromEnv(options))
   }
 
   private async request<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
-    const url = new URL(path, this.baseUrl)
-    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value))
-    let lastError: Error | null = null
-    for (let attempt = 0; attempt <= this.options.retryLimit; attempt += 1) {
-      const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), this.options.timeoutMs)
-      try {
-        const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } })
-        if (response.ok) return await response.json() as T
-        const body = (await response.text()).slice(0, 300)
-        const error = new BinanceHttpError(response.status, `Binance ${response.status} ${path}: ${body}`)
-        if (![418, 429].includes(response.status) && response.status < 500) throw error
-        lastError = error
-        const retryAfter = Number(response.headers.get('retry-after'))
-        const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : Math.min(8_000, 300 * 2 ** attempt)
-        await new Promise((resolve) => setTimeout(resolve, delay))
-      } catch (error) {
-        lastError = error instanceof Error ? error : new Error(String(error))
-        if (error instanceof BinanceHttpError && ![418, 429].includes(error.status) && error.status < 500) throw error
-        if (attempt < this.options.retryLimit) await new Promise((resolve) => setTimeout(resolve, Math.min(8_000, 300 * 2 ** attempt)))
-      } finally {
-        clearTimeout(timeout)
-      }
+    try {
+      const result = await this.transport.request<T>({ url: new URL(path, this.baseUrl).href, query: params })
+      return result.data
+    } catch (error) {
+      if (error instanceof VenueHttpError) throw new BinanceHttpError(error.status, `Binance ${error.status} ${path}`)
+      throw error
     }
-    throw lastError ?? new Error(`Binance request failed: ${path}`)
   }
 
   exchangeInfo(): Promise<BinanceExchangeInfo> {
@@ -89,9 +76,20 @@ export class BinanceClient {
     if (options.startTime !== undefined) params.startTime = options.startTime
     if (options.endTime !== undefined) params.endTime = options.endTime
     const rows = await this.request<RawKline[]>('/fapi/v1/klines', params)
-    return rows.map((row) => ({
-      t: row[0], o: Number(row[1]), h: Number(row[2]), l: Number(row[3]), c: Number(row[4]),
-      v: Number(row[5]), closeTime: row[6], quoteVolume: Number(row[7]), tradeCount: row[8], takerBuyBase: Number(row[9]),
-    }))
+    return rows.map((row) => {
+      const numbers = [row[1], row[2], row[3], row[4], row[5], row[7], row[9]]
+      if (!numbers.every((value) => typeof value === 'string' && value.trim() && Number.isFinite(Number(value)))
+        || !Number.isSafeInteger(row[0]) || row[6] !== row[0] + 15 * 60_000 - 1
+        || Math.min(...numbers.slice(0, 4).map(Number)) <= 0 || Number(row[5]) < 0 || Number(row[7]) < 0
+        || Number(row[9]) < 0 || Number(row[9]) > Number(row[5])) {
+        throw new Error(`Invalid 15m candle for ${symbol}`)
+      }
+      const quoteBuy = typeof row[10] === 'string' && row[10].trim() ? Number(row[10]) : NaN
+      return {
+        t: row[0], o: Number(row[1]), h: Number(row[2]), l: Number(row[3]), c: Number(row[4]),
+        v: Number(row[5]), closeTime: row[6], quoteVolume: Number(row[7]), tradeCount: row[8], takerBuyBase: Number(row[9]),
+        takerBuyQuote: quoteBuy >= 0 && quoteBuy <= Number(row[7]) ? quoteBuy : undefined,
+      }
+    })
   }
 }

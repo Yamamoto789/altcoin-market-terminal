@@ -20,6 +20,7 @@ export interface RelativeValueConfig {
   maxQuoteAgeMs: number
   maxQuoteSkewMs: number
   maxFundingTimeSkewMs: number
+  maxFundingAgeMs: number
   maxFutureTimestampMs: number
 }
 
@@ -27,6 +28,7 @@ const DEFAULT_CONFIG: RelativeValueConfig = {
   maxQuoteAgeMs: 10_000,
   maxQuoteSkewMs: 5_000,
   maxFundingTimeSkewMs: 5 * 60_000,
+  maxFundingAgeMs: 120_000,
   maxFutureTimestampMs: 5_000,
 }
 
@@ -110,7 +112,9 @@ export interface RelativeValueSnapshot {
 const midpoint = (feed: VenueInstrumentFeed): number | null => {
   const bid = feed.topOfBook?.bid
   const ask = feed.topOfBook?.ask
-  return bid !== null && bid !== undefined && ask !== null && ask !== undefined && bid > 0 && ask > 0 ? (bid + ask) / 2 : null
+  if (!feed.topOfBook || feed.topOfBook.instrumentId !== feed.instrument.id || feed.topOfBook.venue !== feed.instrument.venue
+    || !Number.isFinite(feed.topOfBook.observedAt) || feed.topOfBook.observedAt <= 0) return null
+  return bid !== null && bid !== undefined && ask !== null && ask !== undefined && bid > 0 && ask >= bid && Number.isFinite(bid + ask) ? (bid + ask) / 2 : null
 }
 
 const pct = (numerator: number, denominator: number): number | null => denominator > 0 ? numerator / denominator * 100 : null
@@ -134,8 +138,9 @@ function direction(buy: VenueInstrumentFeed, sell: VenueInstrumentFeed): Directi
 function fundingWindowMismatch(a: VenueInstrumentFeed, b: VenueInstrumentFeed, config: RelativeValueConfig): boolean | null {
   const left = a.funding, right = b.funding
   if (!left || !right || left.intervalHours === null || right.intervalHours === null) return null
+  if (![left.intervalHours, right.intervalHours].every(value => Number.isFinite(value) && value > 0)) return null
   if (left.intervalHours !== right.intervalHours) return true
-  if (left.nextFundingAt === null || right.nextFundingAt === null) return null
+  if (left.nextFundingAt === null || right.nextFundingAt === null || !Number.isFinite(left.nextFundingAt) || !Number.isFinite(right.nextFundingAt)) return null
   return Math.abs(left.nextFundingAt - right.nextFundingAt) > config.maxFundingTimeSkewMs
 }
 
@@ -146,7 +151,16 @@ export function buildRelativeValueSnapshot(
   const config = { ...DEFAULT_CONFIG, ...configInput }
   const computedAt = input.computedAt
   const health = new Map(input.venues.map((venue) => [venue.venue, venue.health.state]))
-  const perpetuals = input.feeds.filter((feed) => feed.instrument.marketType === 'PERPETUAL')
+  const perpetuals = input.feeds.filter(feed => feed.instrument.marketType === 'PERPETUAL' && feed.instrument.status === 'TRADING')
+    .map(feed => {
+      const funding = feed.funding
+      if (!funding) return feed
+      const age = computedAt - funding.knownAt
+      const valid = funding.instrumentId === feed.instrument.id && funding.venue === feed.instrument.venue
+        && Number.isFinite(funding.rate) && age >= 0 && age <= config.maxFundingAgeMs
+        && (funding.nextFundingAt === null || funding.nextFundingAt > computedAt)
+      return valid ? feed : { ...feed, funding: null }
+    })
   const byAsset = new Map<string, VenueInstrumentFeed[]>()
   for (const feed of perpetuals) {
     const entries = byAsset.get(feed.instrument.base) ?? []
@@ -165,8 +179,8 @@ export function buildRelativeValueSnapshot(
   for (const [key, feeds] of byMarket) {
     const [asset, quote, settle] = key.split('|')
     const included = feeds.filter((feed) => {
-      const age = feed.topOfBook ? Math.max(0, computedAt - feed.topOfBook.observedAt) : Number.POSITIVE_INFINITY
-      return midpoint(feed) !== null && age <= config.maxQuoteAgeMs && health.get(feed.instrument.venue) === 'CONNECTED'
+      const age = feed.topOfBook ? computedAt - feed.topOfBook.observedAt : Number.POSITIVE_INFINITY
+      return midpoint(feed) !== null && age >= 0 && age <= config.maxQuoteAgeMs && health.get(feed.instrument.venue) === 'CONNECTED'
     })
     const values = included.map(midpoint).filter((value): value is number => value !== null)
     const value = values.length > 0 ? median(values) : null
@@ -235,9 +249,9 @@ export function buildRelativeValueSnapshot(
           rateA, rateB,
           intervalHoursA: a.funding?.intervalHours ?? null, intervalHoursB: b.funding?.intervalHours ?? null,
           nextFundingAtA: a.funding?.nextFundingAt ?? null, nextFundingAtB: b.funding?.nextFundingAt ?? null,
-          differential: rateA !== null && rateB !== null ? rateB - rateA : null,
+          differential: comparable && mismatch === false && rateA !== null && rateB !== null ? rateB - rateA : null,
           annualizedPctA: annualizedA, annualizedPctB: annualizedB,
-          annualizedDifferentialPct: annualizedA !== null && annualizedB !== null ? annualizedB - annualizedA : null,
+          annualizedDifferentialPct: comparable && mismatch === false && annualizedA !== null && annualizedB !== null ? annualizedB - annualizedA : null,
           windowMismatch: mismatch,
         },
         quoteAgeMs: { venueA: quoteAgeA, venueB: quoteAgeB }, quoteTimeSkewMs,

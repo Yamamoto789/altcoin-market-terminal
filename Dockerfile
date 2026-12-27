@@ -18,4 +18,4 @@ USER node
 VOLUME ["/app/data"]
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 CMD node -e "fetch('http://127.0.0.1:'+(process.env.API_PORT||8787)+'/api/health').then(async r=>{const b=await r.json();if(!r.ok||!b.ready||!b.ok)process.exit(1)}).catch(()=>process.exit(1))"
-CMD ["./node_modules/.bin/tsx", "server/index.ts"]
+CMD ["node", "--import", "tsx", "server/index.ts"]
