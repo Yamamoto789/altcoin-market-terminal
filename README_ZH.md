@@ -2,26 +2,28 @@
 
 [English](README.md) | 繁體中文
 
-[**開啟線上 Demo ↗**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/overview) · [下載 v1.0.0](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0) · [安裝與升級](docs/OPERATIONS_ZH.md) · [相容性政策](docs/COMPATIBILITY.md)
+[**開啟即時行情 Demo ↗**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/overview) · [下載 v1.0.0](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0) · [安裝與升級](docs/OPERATIONS_ZH.md) · [相容性政策](docs/COMPATIBILITY.md)
 
 市場急跌之後，有多少幣種收復了一半跌幅？哪些只是跟著大盤反彈？這套研究終端從 Binance USDT-M 永續合約偵測去槓桿事件，讓你從整體市場一路查看單一幣種的復甦過程。
 
-[![事件總覽，包含市場廣度、恢復分布、跌幅與輪動排行](docs/screens/zh-TW-overview.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/overview)
+[![即時行情與已收盤的市場廣度、跌幅和資金流](docs/screens/zh-TW-overview.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/overview)
 
-**讀圖示例**　這組模擬行情中，284 個標的有 185 個收復超過一半跌幅，但只有 97 個站回 EMA200。兩項指標分別回答「反彈了多少」和「有多少標的回到長期均線上方」。
+**即時資料來源**　瀏覽器直接連接 Binance USDT-M 公開行情，免帳號與 API 金鑰。開啟時依 24 小時成交額選取最多 48 個合資格山寨幣永續合約，另取 BTC 與 ETH 作為基準。重新整理會重選樣本並重設自選清單。
 
 ## 互動導覽
 
-點圖即可開啟對應畫面。建議使用桌面瀏覽器。Demo 使用固定模擬資料，免登入，無需 API 金鑰。自選清單只保留到重新整理為止。
+點圖即可開啟對應畫面。圖片為實網截圖，實際價格與事件狀態會隨行情變化。頂部顯示報價時間與 15 分鐘 K 線收盤時間。WS 代表即時推送，REST 代表定時查詢。報價逾 30 秒留空，連線受限時不會切回模擬行情。
 
 | [輪動排行](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/rotation) | [市場地圖](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/map) |
 | --- | --- |
-| [![輪動排行可依復甦比例、Alpha 與流動性篩選](docs/screens/zh-TW-rotation.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/rotation) | [![市場地圖以恢復百分位與去槓桿 Alpha 比較幣種](docs/screens/zh-TW-map.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/map) |
-| 點欄名排序，比較回撤、恢復比例與相對強度。 | 橫軸是恢復百分位，縱軸是去槓桿 Alpha。按 `C` 可切換板塊與 EMA 配色。 |
+| [![永續合約最新成交價與多週期漲跌](docs/screens/zh-TW-rotation.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/rotation) | [![山寨幣 24 小時漲跌熱力圖](docs/screens/zh-TW-map.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/map) |
+| 平時依成交額或漲跌幅排序，點擊幣種開啟圖表。 | 平時以顏色顯示 24 小時漲跌。偵測到有效去槓桿事件後，排行與地圖切換為事件復甦分析。 |
 
-[**查看 ACEUSDT 的 15 分鐘走勢**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/symbol/ACEUSDT?from=rotation)　沿著圖上的標記，從急跌前高點、下影線低點與結構低點，追蹤價格何時收復 50%、80% 和 100% 的跌幅。
+[**查看 BTCUSDT 的 15 分鐘走勢**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/symbol/BTCUSDT)　上方為最新成交價，圖表只納入已收盤 K 線，兩者可能不同。
 
-[![ACEUSDT 模擬 K 線與復甦里程碑、EMA20 和 EMA200](docs/screens/zh-TW-symbol.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/symbol/ACEUSDT?from=rotation)
+[![BTCUSDT 已收盤 K 線、成交量、EMA20 與 EMA200](docs/screens/zh-TW-symbol.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/symbol/BTCUSDT)
+
+線上版使用最近 499 根已收盤 K 線，僅顯示近期樣本內可重建的最近一次事件。全市場監控、長期存檔與跨交易所功能請使用本機完整版本。
 
 **v1.0.0** 保留 v0.5.0 的設定與資料庫結構。升級前請先[停機備份](docs/OPERATIONS_ZH.md)。[版本紀錄](CHANGELOG.md) · [自動驗證與發版](docs/DEPLOYMENT.md#ci-and-release)
 

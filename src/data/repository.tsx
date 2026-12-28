@@ -12,9 +12,15 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 import type { FeedStatus, RotationRepository } from '@contracts/types'
 import type { TerminalRepositoryMethods } from './terminal-types'
 import type { DataSource } from './source'
+import type { PublicFeed } from './public-feed'
+import type { Candle } from '@contracts/types'
 import { sessionTime } from './freshness'
 
-export type TerminalRepository = RotationRepository & Partial<TerminalRepositoryMethods>
+export type TerminalRepository = RotationRepository & Partial<TerminalRepositoryMethods> & {
+  tape?: Pick<PublicFeed, 'read' | 'subscribe'>
+  hasDetail?: (symbol: string) => boolean
+  candles?: (symbol: string) => Candle[] | undefined
+}
 
 const RepositoryContext = createContext<TerminalRepository | null>(null)
 const DataSourceContext = createContext<DataSource>('live')

@@ -49,8 +49,8 @@ export default tseslint.config(
     },
   },
   {
-    // The contract layer is allowed to be the one place that knows about I/O.
-    files: ['handoff/**/*.ts'],
+    // Only repository adapters and contracts may depend on exchange modules.
+    files: ['handoff/**/*.ts', 'src/data/public-feed.ts', 'src/data/public-market.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
   {

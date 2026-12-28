@@ -118,18 +118,28 @@ the previous image, frontend and compatible database backup together.
 
 ## Standalone demo
 
-The [public demo](https://yamamoto789.github.io/binance-deleveraging-monitor/)
-uses the deterministic sample repository and hash routes. It runs entirely in
-the browser. In the upstream repository, enable GitHub Pages with **GitHub Actions**
-as its source. Verified pushes to main deploy only `demo-dist/`. Version tags
-package the separate live frontend from `dist/` and the API image.
+[GitHub Pages](https://yamamoto789.github.io/binance-deleveraging-monitor/) hosts
+only the files from `demo-dist/`. Enable GitHub Actions as the Pages source.
+Verified pushes to main deploy this directory. Release tags package the separate
+API-backed frontend in `dist/`. The Pages build excludes the mock repository.
 
-After `npm ci`, run the following with Google Chrome installed. The smoke test
-serves the static files through Playwright request interception, checks both
-locales, and rejects external requests. Add `--screenshots` to regenerate the
-eight PNG files in `docs/screens/` on a machine with Traditional Chinese fonts.
+The browser reads exchangeInfo, 24-hour tickers, time and 15-minute klines
+from `https://fapi.binance.com/fapi/v1/`. It subscribes to the Binance
+[all-market ticker stream](https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Tickers-Streams).
+When streaming fails it reconnects with backoff and polls tickers every 15 seconds.
+Access depends on the visitor's network, jurisdiction and IP rate limits.
+A full reload selects up to 48 liquid altcoins and two benchmarks. Subsequent
+bar updates fetch only missing closed bars under normal conditions. Event history
+is bounded by the current 499-bar sample. No server, secrets or database are used.
+
+After `npm ci`, install Google Chrome if needed. CI intercepts the exchange
+requests with test responses outside the application. The optional live checks
+require public Binance access and the screenshot command requires Chinese fonts.
 
 ```bash
 npm run build:demo
 node scripts/smoke-demo.mjs
+node scripts/smoke-demo.mjs --live
+node scripts/smoke-demo.mjs --screenshots
+node scripts/smoke-demo.mjs --published
 ```

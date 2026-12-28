@@ -2,26 +2,28 @@
 
 [繁體中文](README_ZH.md)
 
-[**Open interactive demo ↗**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview) · [Download v1.0.0](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
+[**Open live demo ↗**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview) · [Download v1.0.0](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
 
 After a market sell-off, how many altcoins have recovered half their losses? Which ones are outperforming the rebound? This research terminal detects broad deleveraging across Binance USDT-M perpetuals and follows the recovery from market breadth down to individual candles.
 
-[![Event overview with market breadth, recovery distribution, drawdowns and rotation leaders](docs/screens/en-overview.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview)
+[![Binance live ticker and closed-bar market breadth, drawdowns and flow](docs/screens/en-overview.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview)
 
-**Reading the sample** — Of 284 instruments, 185 recovered more than half their drawdown, yet only 97 traded above their 200-period EMA. The first measure describes how far prices bounced. The second shows how widely the market regained a longer-term trend level.
+**Live feed** — Your browser connects directly to public Binance USDT-M data without an account or API key. At startup it selects up to 48 eligible altcoin perpetuals by rolling 24-hour quote volume, plus BTC and ETH as benchmarks. Reloading resamples the market and resets the watchlist.
 
 ## Interactive tour
 
-Click any screenshot to open that view. The desktop demo uses generated data and needs no account or API keys. Watchlist edits reset on refresh.
+Click any screenshot to open the view. These are real captures, so prices and event status will change. The top strip shows separate quote and 15-minute close times. WS indicates streaming quotes, REST indicates polling. Quotes older than 30 seconds are hidden. Restricted access never triggers a switch to simulated prices.
 
 | [Rotation](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/rotation) | [Market map](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/map) |
 | --- | --- |
-| [![Sortable recovery rankings with liquidity and trend filters](docs/screens/en-rotation.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/rotation) | [![Recovery percentile versus deleveraging alpha by symbol](docs/screens/en-map.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/map) |
-| Sort by drawdown, recovery or relative strength to compare leaders and laggards. | Read recovery percentile horizontally and deleveraging alpha vertically. Press `C` to switch between sector and EMA colours. |
+| [![Latest trades and closed-bar returns](docs/screens/en-rotation.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/rotation) | [![Altcoin 24-hour change heatmap](docs/screens/en-map.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/map) |
+| Sort by volume or change and open a contract to inspect its chart. | Colour shows the 24-hour move. During an active deleveraging event both views switch to recovery analysis. |
 
-[**Inspect ACEUSDT on 15-minute candles**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/ACEUSDT?from=rotation) — Trace the pre-crash high, wick low and structural low, then follow the recovery through the 50%, 80% and 100% levels.
+[**Inspect BTCUSDT on 15-minute candles**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/BTCUSDT) — The latest trade in the header may differ from the last completed candle on the chart.
 
-[![ACEUSDT sample candlesticks with recovery milestones, EMA20 and EMA200](docs/screens/en-symbol.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/ACEUSDT?from=rotation)
+[![BTCUSDT closed candles, volume, EMA20 and EMA200](docs/screens/en-symbol.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/BTCUSDT)
+
+The web demo uses up to 499 closed candles and shows the latest event reconstructable in that window. Run the full terminal for broader coverage, persistent archives and multi-venue features.
 
 **v1.0.0** retains the v0.5.0 configuration and database schema. [Back up before upgrading](docs/OPERATIONS.md). [Changelog](CHANGELOG.md) · [CI and release](docs/DEPLOYMENT.md#ci-and-release)
 

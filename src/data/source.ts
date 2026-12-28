@@ -1,4 +1,4 @@
-export type DataSource = 'live' | 'mock'
+export type DataSource = 'live' | 'mock' | 'public'
 
 /**
  * Mock data is strictly opt-in. A missing, empty or misspelt setting resolves

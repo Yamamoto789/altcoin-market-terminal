@@ -5,6 +5,7 @@
  */
 
 import { useEffect, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { PublicTicker } from '../PublicTicker'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { BrandMark } from '@/components/primitives/Icon'
@@ -66,7 +67,7 @@ const demoGroups = NAV_GROUPS.map(group => ({
 function NavRail({ universeSize, footer }: { universeSize?: number; footer?: ReactNode }) {
   const { t } = useI18n()
   const watchlist = useWatchlist()
-  const groups = useDataSource() === 'mock' ? demoGroups : NAV_GROUPS
+  const groups = useDataSource() === 'live' ? NAV_GROUPS : demoGroups
   const counts: Partial<Record<NavItem['label'], string>> = {
     'shell.rotation': universeSize ? String(universeSize) : undefined,
     'shell.watchlist': watchlist.ready ? String(watchlist.symbols.length) : DASH,
@@ -243,7 +244,7 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
       <div className="flex items-center gap-2 px-[14px]">
         <Label>{t('shell.venues')}</Label>
         <Badge variant={venues.error || healthyVenues < venueRows.length ? 'b-warn' : 'b-monitor'} title={venues.error?.message}>
-          {venueRows.length ? `${healthyVenues} / ${venueRows.length}` : '—'}
+          {repository.tape ? 'Binance' : venueRows.length ? `${healthyVenues} / ${venueRows.length}` : '—'}
         </Badge>
       </div>
       <div className="h-4 w-px bg-rule-2" />
@@ -324,6 +325,7 @@ function ShellNotices() {
   const watchlistError = watchlist.writeError ?? (watchlist.ready ? null : watchlist.readError)
   return (
     <>
+      {source === 'public' && <PublicTicker />}
       {source === 'mock' ? (
         <div role="note" className="flex shrink-0 items-center gap-[11px] border-b border-[#3b2e5c] bg-[#120e1d] px-3 py-[7px]">
           <Badge variant="b-fomo">{t('shell.demoTitle')}</Badge>

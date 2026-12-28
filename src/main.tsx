@@ -24,8 +24,10 @@ import { I18nProvider } from './i18n'
 // its figures are not even part of the bundle a live session downloads.
 // A Pages deep link must survive reload without a server-side route rewrite.
 const demo = import.meta.env.MODE === 'demo'
-const source = demo ? 'mock' : resolveDataSource(import.meta.env.VITE_DATA_SOURCE)
-const repository = source === 'mock'
+const source = demo ? 'public' : resolveDataSource(import.meta.env.VITE_DATA_SOURCE)
+const repository = demo
+  ? (await import('./data/public-market')).publicMarket
+  : source === 'mock'
   ? (await import('@contracts/mock-repository')).mockRepository
   : new LiveRotationRepository({ baseUrl: import.meta.env.VITE_API_BASE_URL || '/api' })
 

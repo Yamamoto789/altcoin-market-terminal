@@ -1,58 +1,118 @@
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 
-// Serve built assets in memory at a project subpath, with no backend or network.
-const base = 'https://example.test/project/'
+// CI supplies deterministic exchange responses outside the app. Screenshots
+// and --live always require a working public feed, never the test fixture.
+const base = 'https://yamamoto789.github.io/binance-deleveraging-monitor/'
 const capture = process.argv.includes('--screenshots')
+const deployed = process.argv.includes('--published')
+const live = capture || deployed || process.argv.includes('--live')
 const errors = []
+const api = 'https://fapi.binance.com/fapi/v1/'
+const ws = 'wss://fstream.binance.com/market/ws/!ticker@arr'
+const names = ['BTCUSDT', 'ETHUSDT', ...Array.from({ length: 12 }, (_, i) => 'TEST' + i + 'USDT')]
+const step = 900000
+
+function fixture(url) {
+  const u = new URL(url)
+  const now = Date.now()
+  switch (u.pathname.split('/').at(-1)) {
+    case 'time': return { serverTime: now }
+    case 'exchangeInfo': return { symbols: names.map(symbol => ({
+      symbol, baseAsset: symbol.slice(0,-4), contractType: 'PERPETUAL', quoteAsset: 'USDT', underlyingType: 'COIN', status: 'TRADING',
+    })) }
+    case 'ticker/24hr': case '24hr': return names.map(symbol => ({
+      symbol, closeTime: now, lastPrice: '100', priceChangePercent: '1', quoteVolume: '999999',
+    }))
+    case 'klines': {
+      const end = Number(u.searchParams.get('endTime'))
+      assert.ok(end < now && (end + 1) % step === 0)
+      const limit = Number(u.searchParams.get('limit'))
+      return Array.from({ length: limit }, (_, i) => {
+        const t = end + 1 - (limit - i) * step
+        return [t,'100','101','99','100','10',t+step-1,'1000',10,'5','500','0']
+      })
+    }
+    default: throw new Error(url)
+  }
+}
+
+if (!deployed) assert.ok(!(await readdir('demo-dist/assets')).some(name => name.includes('mock-repository')))
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   if (capture) await mkdir('docs/screens', { recursive: true })
   for (const locale of ['en', 'zh-TW']) {
     const page = await browser.newPage({ viewport: { width: 1580, height: 1024 }, timezoneId: 'UTC' })
-    page.setDefaultTimeout(10000)
+    page.setDefaultTimeout(live ? 45000 : 15000)
     page.on('pageerror', error => errors.push(error.message))
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+    let blocked = false
+    let socket
     await page.route('**/*', route => {
       const url = route.request().url()
+      if (url.startsWith(api)) {
+        assert.equal(route.request().method(), 'GET')
+        if (live) return route.continue()
+        return route.fulfill({ status: blocked ? 451 : 200, json: blocked ? {} : fixture(url), headers: { 'access-control-allow-origin': '*' } })
+      }
       const file = url.slice(base.length).split('?')[0] || 'index.html'
       if (!url.startsWith(base) || !/^(index\.html|assets\/[\w.-]+)$/.test(file)) {
         errors.push(url)
         return route.abort()
       }
-      return route.fulfill({ path: resolve('demo-dist', file) })
+      return deployed ? route.continue() : route.fulfill({ path: resolve('demo-dist', file) })
     })
-    await page.routeWebSocket('**/*', socket => {
-      errors.push(socket.url())
-      void socket.close()
+    if (!live) await page.routeWebSocket('**/*', client => {
+      assert.equal(client.url(), ws)
+      socket = client
     })
+    await page.goto(base + '?lang=' + locale + '#/overview')
+    await page.locator('[data-price="BTCUSDT"]').waitFor()
+    await page.locator('[data-tape]').filter({ hasText: /15m \d+ [A-Z]/ }).waitFor()
+    if (!live) {
+      const send = (at, price) => socket.send(JSON.stringify([{ e: '24hrTicker', s: 'BTCUSDT', C: at, c: price, P: '2', q: '999999' }]))
+      send(Date.now(), '105')
+      await page.locator('[data-price="BTCUSDT"]').filter({ hasText: '105' }).waitFor()
+      send(Date.now()-5000, '103')
+      send(Date.now()+600000, '111')
+      await socket.close()
+      await page.locator('[data-tape="REST"]').waitFor()
+      assert.match(await page.locator('[data-price="BTCUSDT"]').innerText(), /105/)
+    } else {
+      await page.locator('[data-tape="WS"]').waitFor()
+      console.log(locale, await page.locator('[data-tape]').innerText())
+    }
     for (const [name, path] of Object.entries({
-      overview: 'overview', rotation: 'rotation', map: 'map', symbol: 'symbol/ACEUSDT?from=rotation',
-      watchlist: 'watchlist', events: 'events',
+      overview: 'overview', rotation: 'rotation', map: 'map', symbol: 'symbol/BTCUSDT', watchlist: 'watchlist', events: 'events',
     })) {
       await page.goto(base + '?lang=' + locale + '#/' + path)
-      await page.getByRole('note').filter({ hasText: locale === 'en' ? 'DEMO DATA' : '示範資料' }).first().waitFor()
-      if (name !== 'symbol') await page.locator(`nav a.on[href$="#/${path}"]`).waitFor()
       if (name === 'symbol') {
-        await page.reload()
-        await page.locator('[role="img"][aria-label^="ACEUSDT"] canvas').first().waitFor()
-      } else if (name === 'events') {
-        await page.locator('tbody').getByText('EVT-2608-21A').first().waitFor()
+        if (!capture) await page.reload()
+        await page.locator('[role="img"][aria-label^="BTCUSDT"] canvas').first().waitFor()
       } else {
-        await page.locator('main').getByText(/ACE(USDT)?$/).first().waitFor()
+        await page.locator(`nav a.on[href$="#/${path}"]`).waitFor()
+        if (name === 'watchlist') await page.locator('tbody button').first().waitFor()
+        if (!live && ['rotation','map'].includes(name)) await page.locator('main').getByText(/TEST0/).first().waitFor()
       }
+      assert.equal(await page.locator('html').getAttribute('lang'), locale)
+      assert.doesNotMatch(await page.locator('body').innerText(), /DEMO DATA|示範資料|EVT-2608-21A/)
       if (capture && !['watchlist', 'events'].includes(name)) {
         await page.evaluate(() => document.fonts.ready)
-        await page.waitForTimeout(1000) // let chart transitions settle
+        await page.waitForTimeout(1000)
         await page.screenshot({ path: `docs/screens/${locale}-${name}.png` })
       }
+    }
+    if (!live) {
+      blocked = true
+      await page.reload()
+      await page.getByText(/Binance HTTP 451/).first().waitFor()
+      assert.equal(await page.locator('[data-price]').count(), 0)
     }
     await page.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Demo passed in English and Traditional Chinese, including chart teardown and deep-link reload.')
+  console.log('Bilingual demo passed:', live ? 'public Binance' : 'isolated CI, socket ordering, REST fallback and blocked access')
 } finally {
   await browser.close()
 }

@@ -80,7 +80,7 @@ export function PriceChart({
   onCrosshair,
 }: {
   series: SymbolSeries
-  height: number
+  height?: number
   onCrosshair?: (bar: CrosshairBar | null) => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -168,7 +168,7 @@ export function PriceChart({
     seriesRef.current = { candles, ema20, ema200, volume }
 
     const panes = chart.panes()
-    if (panes[1]) panes[1].setHeight(Math.max(56, Math.round(height * 0.16)))
+    if (panes[1]) panes[1].setHeight(Math.max(56, Math.round((height ?? host.clientHeight) * 0.16)))
 
     chart.subscribeCrosshairMove((param) => {
       const cb = crosshairRef.current
