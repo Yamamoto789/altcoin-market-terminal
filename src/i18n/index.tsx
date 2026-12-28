@@ -40,9 +40,14 @@ interface I18nValue {
 const I18nContext = createContext<I18nValue | null>(null)
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() =>
-    readInitialLocale(typeof window === 'undefined' ? undefined : window.localStorage),
-  )
+  const [locale, setLocaleState] = useState<Locale>(() => {
+    if (typeof window === 'undefined') return DEFAULT_LOCALE
+    if (import.meta.env.MODE === 'demo') {
+      const lang = new URLSearchParams(window.location.search).get('lang')
+      if (lang === 'en' || lang === 'zh-TW') return lang
+    }
+    return readInitialLocale(window.localStorage)
+  })
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next)
     writeLocale(next, typeof window === 'undefined' ? undefined : window.localStorage)

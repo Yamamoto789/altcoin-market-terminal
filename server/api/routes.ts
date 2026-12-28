@@ -1,3 +1,4 @@
+import { analysisVersions, apiVersion } from '../version.ts'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type {
   MarketEvent, OverviewSnapshot, RecoveryAsset, RotationQuery, Sector,
@@ -128,6 +129,9 @@ export async function registerRoutes(
       liquidationCoverageFrom: service.getMarketStructureStatus()?.liquidationCoverageFrom ?? null,
     })
   }
+  app.get('/api/version', async () => ({
+    ...analysisVersions, apiVersion, schemaVersion: storage?.schemaVersion ?? null,
+  }))
   app.get('/api/health', async () => systemHealth())
   app.get('/api/system/health', async () => systemHealth())
   app.get('/api/system/operations', async (_request, reply) => {

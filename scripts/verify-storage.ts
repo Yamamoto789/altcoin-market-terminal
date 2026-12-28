@@ -111,7 +111,10 @@ try {
   const indexes = reopened.connection().prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]
   assert(indexes.some((row) => row.name === 'candles_15m_known_at_idx'))
   assert(indexes.some((row) => row.name === 'market_structure_instrument_known_idx'))
+  // Simulate a database already upgraded by a future release.
+  reopened.connection().prepare('INSERT INTO schema_migrations VALUES (?, ?, ?, ?)').run(999, 'future', 'unknown', now)
   reopened.close()
+  assert.throws(() => new StorageDatabase(config), /Unsupported storage migration sequence at version 999/)
 
   const corruptPath = path.join(directory, 'corrupt.sqlite')
   writeFileSync(corruptPath, 'not a sqlite database')

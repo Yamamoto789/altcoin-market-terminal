@@ -216,7 +216,7 @@ export const zhTW: Record<TranslationKey, string> = {
   'shell.degraded': '資料降級',
   'shell.demo': '示範資料',
   'shell.demoTitle': '示範資料',
-  'shell.demoBody': '畫面上所有數字都是產生的範例資料，並非真實行情。移除 VITE_DATA_SOURCE=mock 後才會連接即時後端。',
+  'shell.demoBody': '模擬行情 · 從輪動或市場地圖打開幣種，查看復甦走勢。重新整理後自選清單會重設。',
   'shell.appErrorTitle': '市場資料更新失敗',
   'shell.frozenAt': '畫面為最後一份快照，計算於',
   'shell.nothingCached': '尚未收到任何快照。',

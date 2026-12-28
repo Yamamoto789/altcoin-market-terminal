@@ -255,7 +255,7 @@ export default function MarketMapPage() {
   const { event, historical, revision } = scope
   const watchlist = useWatchlist()
   const [colorBy, setColorBy] = useState<'EMA State' | 'Sector'>('EMA State')
-  const mode = params.get('mode') === 'market-structure' ? 'market-structure' : 'recovery'
+  const mode = repo.getMarketStructure && params.get('mode') === 'market-structure' ? 'market-structure' : 'recovery'
   const structure = usePollingSnapshot(repo.getMarketStructure ? () => repo.getMarketStructure!() : undefined, 'map-structure', 60_000, mode === 'market-structure')
 
   const sector = parseSector(params)
@@ -354,7 +354,7 @@ export default function MarketMapPage() {
       ]}
     >
       <span className="sr-only" role="status">{announcement}</span>
-      <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-rule-2 bg-panel-2 px-[14px]"><Label>{locale === 'zh-TW' ? '地圖模式' : 'Map mode'}</Label><Chip active={mode === 'recovery'} onClick={() => patch({ mode: null })}>{locale === 'zh-TW' ? '事件恢復' : 'Event Recovery'}</Chip><Chip active={mode === 'market-structure'} onClick={() => patch({ mode: 'market-structure', event: null })}>{locale === 'zh-TW' ? '市場結構' : 'Market Structure'}</Chip>
+      <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-rule-2 bg-panel-2 px-[14px]"><Label>{locale === 'zh-TW' ? '地圖模式' : 'Map mode'}</Label><Chip active={mode === 'recovery'} onClick={() => patch({ mode: null })}>{locale === 'zh-TW' ? '事件恢復' : 'Event Recovery'}</Chip>{repo.getMarketStructure && <Chip active={mode === 'market-structure'} onClick={() => patch({ mode: 'market-structure', event: null })}>{locale === 'zh-TW' ? '市場結構' : 'Market Structure'}</Chip>}
         {mode === 'recovery' && event ? (
           <FilterMenu
             label={t('rotation.liquidity')}

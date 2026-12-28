@@ -214,7 +214,7 @@ export const en = {
   'shell.degraded': 'DEGRADED',
   'shell.demo': 'DEMO',
   'shell.demoTitle': 'DEMO DATA',
-  'shell.demoBody': 'Every figure on this screen is generated sample data, not market data. Unset VITE_DATA_SOURCE=mock to use the live backend.',
+  'shell.demoBody': 'Generated sample data · Open a symbol in Rotation or Market Map to inspect its recovery. Watchlist edits reset on reload.',
   'shell.appErrorTitle': 'Market data update failed',
   'shell.frozenAt': 'Showing the last snapshot, computed',
   'shell.nothingCached': 'No snapshot has been received yet.',

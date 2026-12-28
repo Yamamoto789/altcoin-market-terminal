@@ -155,6 +155,8 @@ const legacyResult = await runMultiEventValidation({
 const optimizedResult = await runMultiEventValidation({
   instruments, candles, model: fixtureModel, research, detection: optimizedDetection, writeOutputs: false,
 })
+assert.equal(optimizedResult.summary.modelVersion, 'recovery-1')
+assert.match(optimizedResult.summary.softwareVersion, /^\d+\.\d+\.\d+$/)
 ok(legacyResult.observations.length > 0, 'fixture must produce factor observations')
 same(optimizedResult.events, legacyResult.events, 'event timestamps and event rows must be identical')
 same(optimizedResult.universeRows, legacyResult.universeRows, 'event universe membership and liquidity ranks must be identical')

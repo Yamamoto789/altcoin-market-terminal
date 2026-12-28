@@ -207,6 +207,7 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
         ))}
       </div>}
 
+      {repository.getMarketStatus && <>
       <SnapshotNotice title={t('overview.currentMarketError')} results={[statusQuery, breadthQuery, symbolsQuery, stressQuery]} />
       <SectionBand title={t('overview.currentMarket')} rail="#74ADDA" note="closed 15m · always present" />
       <SectionRegion rail="#74ADDA">
@@ -224,6 +225,7 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       <div className="border-b border-rule-2"><CurrentExtremes weakest={weakest} strongest={strongest} result={symbolsQuery} locale={locale} /></div>
       </SectionRegion>
 
+      </>}
       {eventContent ?? <>
       <SectionBand title={t('overview.eventRecovery')} rail="#2A323C" note={t('common.inactive')} />
       <SectionRegion rail="#2A323C" className="flex min-h-0 flex-1">

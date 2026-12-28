@@ -289,8 +289,11 @@ export function PriceChart({
     }
 
     return () => {
+      // On unmount the chart effect already disposed every series. On a
+      // snapshot refresh only the overlays are replaced.
+      if (chartRef.current !== chart) return
       lines.forEach((l) => s.candles.removePriceLine(l))
-      markerApi.setMarkers([])
+      markerApi.detach()
     }
   }, [series])
 

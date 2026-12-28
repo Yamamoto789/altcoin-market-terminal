@@ -5,7 +5,7 @@ import { SnapshotNotice } from '@/components/SnapshotNotice'
 import { useEventVerdict } from '@/data/app-state'
 import { presentationState, useEventScope, usePollingSnapshot, useRotation } from '@/data/hooks'
 import { useWatchlist } from '@/data/watchlist'
-import { useRepository } from '@/data/repository'
+import { useDataSource, useRepository } from '@/data/repository'
 import { useI18n } from '@/i18n'
 import { DASH, pct, price, signedPct } from '@/design/format'
 import { STRUCTURE_BADGE } from '@/design/state'
@@ -18,6 +18,7 @@ const FRESHNESS_BADGE = { FRESH: 'q-fresh', STALE: 'q-stale', PARTIAL: 'q-partia
 export default function WatchlistPage() {
   const navigate = useNavigate()
   const repo = useRepository()
+  const demo = useDataSource() === 'mock'
   const { locale, t } = useI18n()
   const { event, revision } = useEventScope(null)
   const verdict = useEventVerdict()
@@ -40,37 +41,40 @@ export default function WatchlistPage() {
     !row.market ? 'MISSING'
       : marketStale || (row.structure && (structureStale || row.structure.dataQuality.stale)) ? 'STALE'
         : row.market.dataQuality.missing.length ? 'PARTIAL' : 'FRESH'
-  const headers = zh
+  const allHeaders = zh
     ? ['移除','標的','價格','24H','事件恢復','百分位','市場結構','資金費率','OI Δ 4h','交易所','新鮮度','EMA 狀態']
     : ['Remove','Symbol','Price','24H','Event Rec','Rec %ile','Market Structure','Funding','OI Δ 4h','Venue','Freshness','EMA State']
 
+  const headers = demo ? allHeaders.slice(0, 6) : allHeaders
   return <AppShell
     module={zh ? '自選清單' : 'Watchlist'}
     keys={rows.length ? [{ key: '↑ ↓', action: t('common.move') }, { key: '↵', action: t('symbol.detail') }] : []}
     status={[
-      { key: zh ? '當前市場' : 'Current market', value: enumLabel(presentationState(market), locale) },
+      { key: zh ? '當前市場' : 'Current market', value: demo ? t('shell.demo') : enumLabel(presentationState(market), locale) },
       { key: zh ? '事件' : 'Event', value: event?.id ?? t(verdict === 'NONE' ? 'shell.none' : verdict === 'PENDING' ? 'shell.pending' : 'shell.unknown') },
       { key: zh ? '自選標的' : 'Watched', value: ready ? String(symbols.length) : DASH },
       { key: zh ? '結構覆蓋' : 'Structure coverage', value: structure.data && ready ? `${rows.filter((row) => row.structure).length}/${rows.length}` : DASH },
     ]}
   >
     <SnapshotNotice title={zh ? '部分自選標的資料無法更新' : 'Some watchlist data could not be refreshed'} results={[market, structure, rotation]} />
-    <Panel title={zh ? '統一自選清單' : 'Unified Watchlist'} note={zh ? '當前市場永遠顯示；事件欄位只在事件存在時顯示數值' : 'Current market remains available; event fields populate only when an event exists'}>
+    <Panel title={zh ? '統一自選清單' : 'Unified Watchlist'} note={demo ? t('shell.demoTitle') : zh ? '當前市場永遠顯示；事件欄位只在事件存在時顯示數值' : 'Current market remains available; event fields populate only when an event exists'}>
       <div ref={listRef} tabIndex={-1} className="min-h-0 flex-1 overflow-auto">
         <table className="rt watchlist-table w-full">
-          <colgroup>{[28,102,82,56,62,50,126,72,66,74,66,126].map((width, index) => <col key={index} className={index === 5 || index === 11 ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup>
+          <colgroup>{[28,102,82,56,62,50,126,72,66,74,66,126].slice(0, headers.length).map((width, index) => <col key={index} className={index === 5 || index === 11 ? 'drop-1280' : undefined} style={{ width }} />)}</colgroup>
           <thead><tr>{headers.map((label, index) => <th className={`${index === 5 || index === 11 ? 'drop-1280' : ''} ${[0,1,6].includes(index) ? 'l' : ''}`} key={label}>{index === 0 ? <span className="sr-only">{label}</span> : label}</th>)}</tr></thead>
           <tbody>{rows.map((row) => {
             const emaState = row.market?.ema20AboveEma200 == null ? DASH : row.market.ema20AboveEma200 ? 'EMA20 > EMA200' : 'EMA20 ≤ EMA200'
             return <tr key={row.symbol} {...rowProps({ tabbable: row.symbol === tabbable, activate: () => navigate(symbolPath(row.symbol, 'watchlist')) })}>
               <td><button type="button" className="btn" data-removes aria-disabled={locked(row.symbol)} aria-label={`${zh ? '移除' : 'Remove'} ${row.symbol}`} onClick={(event) => { event.stopPropagation(); if (locked(row.symbol)) return; removing(event.currentTarget); toggle(row.symbol) }}>×</button></td>
-              <td className="n text-ink-hi">{row.symbol}</td><td className="n">{price(row.market?.lastClose)}</td><td className="n">{signedPct(row.market?.returnsPct.h24)}</td>
+              <td className="n text-ink-hi">{row.symbol}</td><td className="n">{price(demo ? row.recovery?.lastPrice : row.market?.lastClose)}</td><td className="n">{signedPct(demo ? row.recovery?.change24hPct : row.market?.returnsPct.h24)}</td>
               <td className="n fence">{pct(row.recovery?.recovery.recoveryPct)}</td><td className="drop-1280 n">{row.recovery?.recovery.recoveryPercentile?.toFixed(1) ?? DASH}</td>
+              {!demo && <>
               <td>{row.structure ? <Badge variant={STRUCTURE_BADGE[row.structure.state]}>{enumLabel(row.structure.state, locale)}</Badge> : DASH}</td>
               <td className="n">{row.structure?.funding.rate == null ? DASH : pct(row.structure.funding.rate * 100, 4)}</td><td className="n">{signedPct(row.structure?.openInterest.changePct)}</td>
               <td>BINANCE</td><td><Badge variant={FRESHNESS_BADGE[freshness(row)]}>{enumLabel(freshness(row), locale)}</Badge></td><td className="drop-1280">{emaState}</td>
+              </>}
             </tr>
-          })}{!ready ? <tr className="tall"><td colSpan={12} className="wrap !py-8 text-center"><div className="inact-hd">{readError ? (zh ? '無法讀取自選清單' : 'WATCHLIST UNREADABLE') : (zh ? '正在讀取自選清單…' : 'LOADING WATCHLIST…')}</div></td></tr> : symbols.length === 0 ? <tr className="tall"><td colSpan={12} className="wrap !py-8 text-center"><div className="inact-hd">{zh ? '自選清單為空' : 'WATCHLIST EMPTY'}</div><div className="inact mt-2">{zh ? '從當前市場候選加入，或在任何標的頁加入自選。' : 'Add a current-market candidate, or watch a symbol from any symbol surface.'}</div></td></tr> : null}</tbody>
+          })}{!ready ? <tr className="tall"><td colSpan={headers.length} className="wrap !py-8 text-center"><div className="inact-hd">{readError ? (zh ? '無法讀取自選清單' : 'WATCHLIST UNREADABLE') : (zh ? '正在讀取自選清單…' : 'LOADING WATCHLIST…')}</div></td></tr> : symbols.length === 0 ? <tr className="tall"><td colSpan={headers.length} className="wrap !py-8 text-center"><div className="inact-hd">{zh ? '自選清單為空' : 'WATCHLIST EMPTY'}</div><div className="inact mt-2">{zh ? '從當前市場候選加入，或在任何標的頁加入自選。' : 'Add a current-market candidate, or watch a symbol from any symbol surface.'}</div></td></tr> : null}</tbody>
         </table>
         {ready && symbols.length === 0 ? <div className="border-t border-rule-2 px-4 pb-4"><div className="inact-hd py-3">{zh ? '當前市場候選' : 'CURRENT MARKET CANDIDATES'}</div>{(market.data?.rows ?? []).slice(0, 5).map((row) => <div className="flex h-8 items-center border-b border-rule" key={row.symbol}><span className="n w-28 text-ink-hi">{row.symbol}</span><span className="n text-ink-3">{price(row.lastClose)}</span><button className="btn ml-auto" type="button" aria-disabled={locked(row.symbol)} aria-label={`${zh ? '加入' : 'Add'} ${row.symbol}`} onClick={() => toggle(row.symbol)}>+ {zh ? '加入' : 'Add'}</button></div>)}</div> : null}
       </div>

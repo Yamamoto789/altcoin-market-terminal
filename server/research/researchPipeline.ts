@@ -1,3 +1,4 @@
+import { analysisVersions } from '../version.ts'
 import type { BinanceSymbol, MarketCandle } from '../binance/types.ts'
 import type { EventStressConfig, RecoveryModelConfig } from '../config/model.ts'
 import { detectEventEpisodes, type EventEpisode, type MarketStressDiagnostic } from '../domain/eventDetector.ts'
@@ -122,7 +123,7 @@ export async function runMultiEventValidation(input: {
     writeResearchOutput(`${prefix}retention-buckets.csv`, toCsv(retention)), writeResearchOutput(`${prefix}milestone-attainment.csv`, toCsv(milestones)),
     writeResearchOutput(`${prefix}interaction-tests.csv`, toCsv(interactions)),
   ])
-  const researchConfig = { ...input.research, model: input.model, factorMetadata: FACTORS }
+  const researchConfig = { ...input.research, ...analysisVersions, model: input.model, factorMetadata: FACTORS }
   const summary = {
     generatedAt: Date.now(), dateRange: { from: input.research.from, to: input.research.to },
     eventsDetected: events.length, eventsUsable: events.filter((event) => event.usable).length, eventIds: events.map((event) => event.eventId),
@@ -137,6 +138,7 @@ export async function runMultiEventValidation(input: {
       'Results are descriptive and do not include costs, execution, funding, or multiple-testing optimization.',
     ],
     ...input.summaryMetadata,
+    ...analysisVersions,
   }
   if (writeOutputs) await Promise.all([
     writeResearchOutput(`${prefix}research-config.json`, `${JSON.stringify(researchConfig, null, 2)}\n`),

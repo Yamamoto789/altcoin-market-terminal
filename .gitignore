@@ -49,3 +49,5 @@ research/output/oos/frozen-v1/*
 !research/output/oos/frozen-v1/secondary-hypothesis.csv
 !research/output/oos/frozen-v1/research-summary.json
 !research/output/oos/frozen-v1/sensitivity-status.json
+
+demo-dist/

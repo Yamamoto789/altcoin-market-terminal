@@ -1,3 +1,4 @@
+import { analysisVersions } from '../server/version.ts'
 import { BinanceClient } from '../server/binance/client.ts'
 import { modelConfig } from '../server/config/model.ts'
 import { detectEventEpisodes, marketStressDiagnostics } from '../server/domain/eventDetector.ts'
@@ -77,6 +78,7 @@ await Promise.all([
 const milestoneSamples = result.factorSummary.filter((row) => ['T25', 'T50', 'T80'].includes(row.factor) && row.target === 'forwardVsBtcPct')
   .map((row) => ({ evaluationHours: row.evaluationHours, forwardHours: row.forwardHours, factor: row.factor, available: row.factorAvailable, outcomeAvailable: row.outcomeAvailable }))
 const summary = {
+  ...analysisVersions,
   generatedAt: Date.now(),
   configuration: {
     eventStartAt, eventStartAtIso: new Date(eventStartAt).toISOString(), eventDetectedAt, eventDetectedAtIso: new Date(eventDetectedAt).toISOString(),

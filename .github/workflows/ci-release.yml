@@ -35,10 +35,19 @@ jobs:
           node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - run: npm ci --no-fund --no-audit
       - run: npm run verify
+      - name: Verify the standalone demo in Chrome
+        run: |
+          npm run build:demo
+          node scripts/smoke-demo.mjs
       - name: Build and start the production API without exchange access
         run: |
           docker build -t "binance-monitor:$GITHUB_SHA" .
           bash scripts/smoke-container.sh "binance-monitor:$GITHUB_SHA"
+      - name: Upload only the static demo for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yamamoto789/binance-deleveraging-monitor'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: demo-dist
       - name: Package verified frontend and tested Linux image
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -58,6 +67,21 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  demo:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yamamoto789/binance-deleveraging-monitor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   release:
     needs: verify

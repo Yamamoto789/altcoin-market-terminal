@@ -58,16 +58,22 @@ const NAV_GROUPS: { group: 'shell.market' | 'shell.relativeValue' | 'shell.works
   ] },
 ]
 
+const demoPaths = new Set(['/overview', '/rotation', '/map', '/events', '/watchlist'])
+const demoGroups = NAV_GROUPS.map(group => ({
+  ...group, items: group.items.filter(item => demoPaths.has(item.to)),
+})).filter(group => group.items.length)
+
 function NavRail({ universeSize, footer }: { universeSize?: number; footer?: ReactNode }) {
   const { t } = useI18n()
   const watchlist = useWatchlist()
+  const groups = useDataSource() === 'mock' ? demoGroups : NAV_GROUPS
   const counts: Partial<Record<NavItem['label'], string>> = {
     'shell.rotation': universeSize ? String(universeSize) : undefined,
     'shell.watchlist': watchlist.ready ? String(watchlist.symbols.length) : DASH,
   }
   return (
     <nav aria-label={t('shell.navigation')} className="flex w-[176px] shrink-0 flex-col border-r border-rule-2 bg-panel">
-      {NAV_GROUPS.map(({ group, items }, gi) => (
+      {groups.map(({ group, items }, gi) => (
         <div key={group} role="group" aria-label={t(group)}>
           <div className="grp" aria-hidden="true" style={gi === 0 ? { paddingTop: 10 } : undefined}>
             {t(group)}
@@ -322,6 +328,7 @@ function ShellNotices() {
         <div role="note" className="flex shrink-0 items-center gap-[11px] border-b border-[#3b2e5c] bg-[#120e1d] px-3 py-[7px]">
           <Badge variant="b-fomo">{t('shell.demoTitle')}</Badge>
           <span className="text-[10.5px] text-ink">{t('shell.demoBody')}</span>
+          <a className="ml-auto text-[11px] text-ink-hi underline underline-offset-2" href="https://github.com/Yamamoto789/binance-deleveraging-monitor" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
       ) : null}
       {state === 'ERROR' ? (

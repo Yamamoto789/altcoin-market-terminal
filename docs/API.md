@@ -83,3 +83,20 @@ The event map accepts an optional `minLiquidityUsd` query in whole dollars.
 With a positive floor, symbols without 24-hour quote volume are excluded.
 The points and quadrant statistics use the same filtered sample. Omit the
 parameter or use zero to show all available points in the selected sector.
+
+## Version discovery
+
+`GET /api/version` is available before the first market snapshot. It returns a
+plain JSON object, including the active SQLite migration number or `null` if
+storage is unavailable. Check `/api/health` separately for feed readiness.
+
+```json
+{
+  "softwareVersion": "1.0.0",
+  "apiVersion": 1,
+  "modelVersion": "recovery-1",
+  "schemaVersion": 5
+}
+```
+
+See the [1.x compatibility policy](COMPATIBILITY.md) for the scope of these identifiers.

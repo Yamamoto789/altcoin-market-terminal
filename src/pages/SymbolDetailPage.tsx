@@ -30,7 +30,7 @@ import {
 } from '@/components/charts/Statistical'
 import { useEventScope, useEventStructure, usePollingSnapshot, useSymbolDetail, type AsyncResult } from '@/data/hooks'
 import { isNotFound } from '@/data/errors'
-import { useRepository } from '@/data/repository'
+import { useDataSource, useRepository } from '@/data/repository'
 import { useEventVerdict } from '@/data/app-state'
 import { useWatchlist } from '@/data/watchlist'
 import { useHotkeys } from '@/lib/hotkeys'
@@ -245,6 +245,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
     return next
   }, { replace: true })
   const toggleWatch = () => watchlist.toggle(symbol)
+  const live = useDataSource() === 'live'
   const openAlert = () => navigate(`/alerts?symbol=${encodeURIComponent(symbol)}`)
   useHotkeys({ Escape: back, w: toggleWatch })
 
@@ -344,7 +345,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
             <div className="flex h-[92px] shrink-0 items-center border-b border-rule-2 bg-panel px-[18px]">
               <button type="button" onClick={back} className="mr-4 cursor-pointer" aria-label={t('common.back')}><Icon name="arrowLeft" size={12} color={INK.dim} /></button>
               <div><div className="n text-[23px] text-ink-hi">{symbol}</div><div className="mt-2 n text-[10px] text-ink-3">{currentResult.data.base} · USDT-M PERP · {eventText}</div></div>
-              <button type="button" className="btn ml-auto" onClick={openAlert}>{t('symbol.alert')}</button>
+              {live && <button type="button" className="btn ml-auto" onClick={openAlert}>{t('symbol.alert')}</button>}
               <div className="ml-5 n text-[21px] text-ink-hi">{fmtPrice(currentResult.data.lastClose)}</div>
             </div>
             {sections(null)}
@@ -480,9 +481,9 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
                 >
                   {watchlist.has(symbol) ? t('symbol.watching') : t('symbol.watchlistAction')}
                 </button>
-                <button type="button" className="btn" onClick={openAlert}>
+                {live && <button type="button" className="btn" onClick={openAlert}>
                   {t('symbol.alert')}
-                </button>
+                </button>}
               </div>
             </div>
           </div>
@@ -502,7 +503,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
                   (zh ? '此快照沒有該幣種的同期結構資料。' : 'No matching structure was recorded for this symbol.')}</span>}
               </div>
             </section>
-          ) : sections(detail)}
+          ) : live && sections(detail)}
 
           <div className="flex min-h-0 flex-1">
             {/* ── chart column ────────────────────────────────────── */}

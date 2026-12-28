@@ -60,7 +60,7 @@ The container intentionally runs the backend only; serve the `npm run build`
 frontend output through a reverse proxy/static host and route `/api` to port 8787.
 
 To apply a new image, stop and replace the container while retaining the named
-volume. Docker sends `SIGTERM`; allow the default grace period for Fastify, streams,
+volume. Docker sends `SIGTERM`; allow 90 seconds (`docker stop -t 90`) for Fastify, streams,
 timers, and SQLite to close. Never bake `.env` into an image. Supply non-secret
 configuration with `--env-file` or individual `-e` flags; any future credentials
 must be server-side runtime variables only.
@@ -115,3 +115,21 @@ loopback binding described above. Serve the extracted files with an SPA fallback
 to `index.html` and proxy `/api`. Publication does not alter a running server.
 Back up the closed SQLite database before an upgrade. For rollback, restore
 the previous image, frontend and compatible database backup together.
+
+## Standalone demo
+
+The [public demo](https://yamamoto789.github.io/binance-deleveraging-monitor/)
+uses the deterministic sample repository and hash routes. It runs entirely in
+the browser. In the upstream repository, enable GitHub Pages with **GitHub Actions**
+as its source. Verified pushes to main deploy only `demo-dist/`. Version tags
+package the separate live frontend from `dist/` and the API image.
+
+After `npm ci`, run the following with Google Chrome installed. The smoke test
+serves the static files through Playwright request interception, checks both
+locales, and rejects external requests. Add `--screenshots` to regenerate the
+eight PNG files in `docs/screens/` on a machine with Traditional Chinese fonts.
+
+```bash
+npm run build:demo
+node scripts/smoke-demo.mjs
+```

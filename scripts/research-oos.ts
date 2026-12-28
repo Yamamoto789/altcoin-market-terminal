@@ -1,3 +1,4 @@
+import { analysisVersions } from '../server/version.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { BinanceClient } from '../server/binance/client.ts'
@@ -34,7 +35,7 @@ if (args.has('preflight')) {
   process.exit(0)
 }
 const outputPrefix = await reserveReplayOutput(args.get('run-id'))
-const runIdentity = { runType: 'DIAGNOSTIC_REPLAY', outputPrefix, sourceHashScope: 'RESEARCH_TYPESCRIPT_AND_MANIFESTS_V1' }
+const runIdentity = { ...analysisVersions, runType: 'DIAGNOSTIC_REPLAY', outputPrefix, sourceHashScope: 'RESEARCH_TYPESCRIPT_AND_MANIFESTS_V1' }
 const oosRunStartedAt = new Date().toISOString()
 const sourceHash = await sourceTreeHash(root)
 const specText = await readFile(specFile, 'utf8')

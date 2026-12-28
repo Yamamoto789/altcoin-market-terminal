@@ -2,12 +2,30 @@
 
 [繁體中文](README_ZH.md)
 
-A Binance USDT-M Futures research terminal for detecting broad altcoin deleveraging events and comparing post-crash recovery and market structure across the perpetual-futures universe.
+[**Open interactive demo ↗**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview) · [Download v1.0.0](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-The application may still use the original product name, **Altcoin Rotation Intelligence**, in parts of the interface. This repository is a research and monitoring system, not a validated trading strategy and not an execution engine.
+After a market sell-off, how many altcoins have recovered half their losses? Which ones are outperforming the rebound? This research terminal detects broad deleveraging across Binance USDT-M perpetuals and follows the recovery from market breadth down to individual candles.
 
-**v0.5.0** improves recovery tracking, historical data integrity and scanner costs.
-See the [upgrade notes](CHANGELOG.md) and [build and release process](docs/DEPLOYMENT.md#ci-and-release).
+[![Event overview with market breadth, recovery distribution, drawdowns and rotation leaders](docs/screens/en-overview.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview)
+
+**Reading the sample** — Of 284 instruments, 185 recovered more than half their drawdown, yet only 97 traded above their 200-period EMA. The first measure describes how far prices bounced. The second shows how widely the market regained a longer-term trend level.
+
+## Interactive tour
+
+Click any screenshot to open that view. The desktop demo uses generated data and needs no account or API keys. Watchlist edits reset on refresh.
+
+| [Rotation](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/rotation) | [Market map](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/map) |
+| --- | --- |
+| [![Sortable recovery rankings with liquidity and trend filters](docs/screens/en-rotation.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/rotation) | [![Recovery percentile versus deleveraging alpha by symbol](docs/screens/en-map.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/map) |
+| Sort by drawdown, recovery or relative strength to compare leaders and laggards. | Read recovery percentile horizontally and deleveraging alpha vertically. Press `C` to switch between sector and EMA colours. |
+
+[**Inspect ACEUSDT on 15-minute candles**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/ACEUSDT?from=rotation) — Trace the pre-crash high, wick low and structural low, then follow the recovery through the 50%, 80% and 100% levels.
+
+[![ACEUSDT sample candlesticks with recovery milestones, EMA20 and EMA200](docs/screens/en-symbol.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/ACEUSDT?from=rotation)
+
+**v1.0.0** retains the v0.5.0 configuration and database schema. [Back up before upgrading](docs/OPERATIONS.md). [Changelog](CHANGELOG.md) · [CI and release](docs/DEPLOYMENT.md#ci-and-release)
+
+ARI in the interface stands for Altcoin Rotation Intelligence. The terminal is for research and monitoring only. It cannot place orders. Software releases and strategy validation are independent.
 
 ## What it does
 
@@ -212,5 +230,6 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - **v0.4 — COMPLETE** — Full monitoring terminal across market structure, relative
   value, workspaces, venue health, and operations.
 - **v0.5** — Worker-based recovery analysis, archived structure and automated releases.
+- **v1.0** — Stable interfaces, upgrade and restore guides, bilingual demo.
 
 No profitability claim is implied by this roadmap.

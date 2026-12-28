@@ -49,6 +49,7 @@ try {
   } as unknown as SnapshotService
   const app = Fastify({ logger: false })
   await registerRoutes(app, service, persisted)
+  assert.equal((await app.inject({ url: '/api/version' })).json().schemaVersion, reopened.schemaVersion)
 
   const list = await app.inject({ method: 'GET', url: '/api/events' })
   assert.equal(list.statusCode, 200)

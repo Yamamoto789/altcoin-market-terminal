@@ -18,7 +18,7 @@ assert.equal(packageJson.devDependencies?.tsx, undefined)
 for (const contract of [
   'FROM node:26-bookworm-slim', 'npm ci --omit=dev', 'NODE_ENV=production',
   'API_HOST=0.0.0.0', 'DATABASE_PATH=/app/data/deleveraging-monitor.sqlite',
-  'USER node', 'VOLUME ["/app/data"]', 'HEALTHCHECK', '/api/health',
+  'USER node', 'VOLUME ["/app/data"]', 'HEALTHCHECK', '/api/health', '!b.storage?.enabled',
   'CMD ["node", "--import", "tsx", "server/index.ts"]',
 ]) assert.equal(dockerfile.includes(contract), true, `Dockerfile is missing ${contract}`)
 for (const excluded of ['*', '!server/**', '!handoff/**', '!package-lock.json']) {

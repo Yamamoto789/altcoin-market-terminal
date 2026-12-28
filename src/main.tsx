@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, HashRouter } from 'react-router-dom'
 
 // Self-hosted, no CDN at runtime.
 import '@fontsource/ibm-plex-sans/400.css'
@@ -22,7 +22,9 @@ import { I18nProvider } from './i18n'
 
 // Live is the default. The mock is loaded only when explicitly requested, so
 // its figures are not even part of the bundle a live session downloads.
-const source = resolveDataSource(import.meta.env.VITE_DATA_SOURCE)
+// A Pages deep link must survive reload without a server-side route rewrite.
+const demo = import.meta.env.MODE === 'demo'
+const source = demo ? 'mock' : resolveDataSource(import.meta.env.VITE_DATA_SOURCE)
 const repository = source === 'mock'
   ? (await import('@contracts/mock-repository')).mockRepository
   : new LiveRotationRepository({ baseUrl: import.meta.env.VITE_API_BASE_URL || '/api' })
@@ -34,9 +36,7 @@ createRoot(document.getElementById('root')!).render(
         <WatchlistProvider>
           <I18nProvider>
             <TooltipProvider>
-              <BrowserRouter>
-                <App />
-              </BrowserRouter>
+              {demo ? <HashRouter><App /></HashRouter> : <BrowserRouter><App /></BrowserRouter>}
             </TooltipProvider>
           </I18nProvider>
         </WatchlistProvider>

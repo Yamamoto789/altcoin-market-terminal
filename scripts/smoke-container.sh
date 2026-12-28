@@ -11,6 +11,7 @@ cleanup() {
 trap cleanup EXIT
 
 docker exec "$container" node --input-type=module -e '
+  import { readFileSync } from "node:fs"
   import { setTimeout as delay } from "node:timers/promises"
   if (process.getuid() === 0) throw new Error("API image must run as a non-root user")
   const deadline = Date.now() + 30000
@@ -21,6 +22,11 @@ docker exec "$container" node --input-type=module -e '
     if (response?.ok) {
       const body = await response.json()
       if (!body.storage?.enabled) throw new Error("SQLite unavailable")
+      const version = await (await fetch("http://127.0.0.1:8787/api/version", { signal: AbortSignal.timeout(2000) })).json()
+      if (version.softwareVersion !== JSON.parse(readFileSync("package.json", "utf8")).version ||
+          version.apiVersion !== 1 || !version.modelVersion || !(version.schemaVersion > 0)) {
+        throw new Error("Unexpected version metadata")
+      }
       break
     }
     if (Date.now() >= deadline) throw new Error("API startup timed out")

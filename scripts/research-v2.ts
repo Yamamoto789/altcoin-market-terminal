@@ -1,3 +1,4 @@
+import { analysisVersions } from '../server/version.ts'
 import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { DEFAULT_EXCLUDED } from '../server/binance/universe.ts'
@@ -171,11 +172,11 @@ try {
   }
   const { report, features } = buildResearchV2CoverageReport({ events, series, sample })
   await Promise.all([
-    writeResearchOutput('v2/coverage-summary.json', `${JSON.stringify(report, null, 2)}\n`),
+    writeResearchOutput('v2/coverage-summary.json', `${JSON.stringify({ ...report, ...analysisVersions }, null, 2)}\n`),
     writeResearchOutput('v2/feature-coverage.csv', toCsv(features)),
     writeResearchOutput('v2/event-coverage.csv', toCsv(report.eventCoverage)),
     writeResearchOutput('v2/coverage-config.json', `${JSON.stringify({
-      namespace: 'RESEARCH_V2', mode, sample, evaluationHours, databasePath,
+      ...analysisVersions, namespace: 'RESEARCH_V2', mode, sample, evaluationHours, databasePath,
       universe: eventsFile ? 'DECLARED_PRE_ONSET_CSV' : { ...universe, timing: 'PRE_ONSET' },
       eventsFile: eventsFile ? path.resolve(eventsFile) : null,
       universeFile: universeFile ? path.resolve(universeFile) : null,

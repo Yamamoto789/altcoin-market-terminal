@@ -157,6 +157,7 @@ export interface AlertEvent {
 }
 
 export interface StorageRepositories {
+  readonly schemaVersion: number
   transaction<T>(operation: () => T): T
   instruments: import('./repositories/coreRepositories.ts').InstrumentRepository
   exchangeMetadata: import('./repositories/coreRepositories.ts').ExchangeMetadataRepository

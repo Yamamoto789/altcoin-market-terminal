@@ -572,6 +572,7 @@ export class MaintenanceRepository {
 export function createStorageRepositories(storage: StorageDatabase): StorageRepositories {
   const database = storage.connection()
   return {
+    schemaVersion: storage.schemaVersion,
     transaction: operation => storage.transaction(operation),
     instruments: new InstrumentRepository(database), exchangeMetadata: new ExchangeMetadataRepository(database),
     candles: new CandleRepository(storage), marketSnapshots: new MarketSnapshotRepository(database),

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import Fastify from 'fastify'
 import { registerRoutes } from '../server/api/routes.ts'
@@ -74,6 +75,12 @@ const opportunities = {
 const app = Fastify()
 await registerRoutes(app, service, null, manager, opportunities)
 
+const version = await app.inject({ method: 'GET', url: '/api/version' })
+assert.equal(version.statusCode, 200)
+assert.deepEqual(version.json(), {
+  softwareVersion: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
+  apiVersion: 1, modelVersion: 'recovery-1', schemaVersion: null,
+})
 const health = await app.inject({ method: 'GET', url: '/api/health' })
 assert.equal(health.statusCode, 200)
 assert.equal(health.json().venues.length, 2)

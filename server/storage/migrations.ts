@@ -260,6 +260,12 @@ export function migrate(database: DatabaseSync, now = Date.now()): number {
     ) STRICT;
   `)
   const appliedRows = database.prepare('SELECT version, checksum FROM schema_migrations ORDER BY version').all() as { version: number; checksum: string }[]
+  // Validate the complete migration chain before attempting any upgrade.
+  for (const [index, row] of appliedRows.entries()) {
+    if (migrations[index]?.version !== row.version) {
+      throw new Error(`Unsupported storage migration sequence at version ${row.version}`)
+    }
+  }
   const applied = new Map(appliedRows.map((row) => [row.version, row.checksum]))
   for (const migration of migrations) {
     const expected = checksum(migration)

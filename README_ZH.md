@@ -2,11 +2,30 @@
 
 [English](README.md) | 繁體中文
 
-一套針對 Binance USDT-M 永續合約市場的研究終端，用於偵測廣泛的山寨幣去槓桿事件，並比較崩跌後的恢復狀況與市場結構。
+[**開啟線上 Demo ↗**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/overview) · [下載 v1.0.0](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0) · [安裝與升級](docs/OPERATIONS_ZH.md) · [相容性政策](docs/COMPATIBILITY.md)
 
-部分介面仍可能使用原始產品名稱 **Altcoin Rotation Intelligence**。本 repository 是研究與監控系統，不是已驗證的交易策略，也不是交易執行引擎。
+市場急跌之後，有多少幣種收復了一半跌幅？哪些只是跟著大盤反彈？這套研究終端從 Binance USDT-M 永續合約偵測去槓桿事件，讓你從整體市場一路查看單一幣種的復甦過程。
 
-**v0.5.0** 改善復甦追蹤、歷史資料完整性和跨所成本估算。升級前請參閱[版本紀錄](CHANGELOG.md)和[自動驗證與發版流程](docs/DEPLOYMENT.md#ci-and-release)。
+[![事件總覽，包含市場廣度、恢復分布、跌幅與輪動排行](docs/screens/zh-TW-overview.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/overview)
+
+**讀圖示例**　這組模擬行情中，284 個標的有 185 個收復超過一半跌幅，但只有 97 個站回 EMA200。兩項指標分別回答「反彈了多少」和「有多少標的回到長期均線上方」。
+
+## 互動導覽
+
+點圖即可開啟對應畫面。建議使用桌面瀏覽器。Demo 使用固定模擬資料，免登入，無需 API 金鑰。自選清單只保留到重新整理為止。
+
+| [輪動排行](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/rotation) | [市場地圖](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/map) |
+| --- | --- |
+| [![輪動排行可依復甦比例、Alpha 與流動性篩選](docs/screens/zh-TW-rotation.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/rotation) | [![市場地圖以恢復百分位與去槓桿 Alpha 比較幣種](docs/screens/zh-TW-map.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/map) |
+| 點欄名排序，比較回撤、恢復比例與相對強度。 | 橫軸是恢復百分位，縱軸是去槓桿 Alpha。按 `C` 可切換板塊與 EMA 配色。 |
+
+[**查看 ACEUSDT 的 15 分鐘走勢**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/symbol/ACEUSDT?from=rotation)　沿著圖上的標記，從急跌前高點、下影線低點與結構低點，追蹤價格何時收復 50%、80% 和 100% 的跌幅。
+
+[![ACEUSDT 模擬 K 線與復甦里程碑、EMA20 和 EMA200](docs/screens/zh-TW-symbol.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=zh-TW#/symbol/ACEUSDT?from=rotation)
+
+**v1.0.0** 保留 v0.5.0 的設定與資料庫結構。升級前請先[停機備份](docs/OPERATIONS_ZH.md)。[版本紀錄](CHANGELOG.md) · [自動驗證與發版](docs/DEPLOYMENT.md#ci-and-release)
+
+介面中的 ARI 是 Altcoin Rotation Intelligence 的縮寫。此工具供監控與研究使用，沒有下單功能。軟體版本與策略驗證結果分開管理。
 
 ## 功能
 
@@ -215,6 +234,7 @@ Repository 只保留精簡的 Frozen V1 integrity artifacts。大型 factor-obse
 - **v0.4 — 已完成** — 涵蓋 market structure、relative value、個人工作區、
   venue health 與 operations 的完整監控終端。
 - **v0.5** — 背景復甦分析、事件同期結構存檔與自動化發版。
+- **v1.0** — 穩定介面、升級與還原流程、雙語線上展示。
 
 此 roadmap 不代表任何獲利承諾。
 
