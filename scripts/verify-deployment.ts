@@ -3,11 +3,15 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 const packageJson = JSON.parse(readFileSync('package.json', 'utf8')) as {
+  name: string
   version: string
   scripts?: Record<string, string>
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>
 }
+assert.equal(packageJson.name, 'altcoin-market-terminal')
+const workflow = readFileSync('.github/workflows/ci-release.yml', 'utf8')
+assert.ok(workflow.includes('docker save "altcoin-market-terminal:$GITHUB_REF_NAME"'))
 const dockerfile = readFileSync('Dockerfile', 'utf8')
 const dockerignore = readFileSync('.dockerignore', 'utf8')
 const deployment = readFileSync('docs/DEPLOYMENT.md', 'utf8')

@@ -1,9 +1,9 @@
 {
-  "name": "binance-deleveraging-monitor",
+  "name": "altcoin-market-terminal",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
-  "description": "A Binance Futures cross-sectional deleveraging, recovery, and market-structure research terminal.",
+  "description": "Altcoin Market Terminal tracks market breadth, rotation, derivatives positioning and relative value across exchanges.",
   "scripts": {
     "dev": "concurrently -k -n api,web -c yellow,cyan \"npm:dev:api\" \"npm:dev:web\"",
     "dev:web": "vite",

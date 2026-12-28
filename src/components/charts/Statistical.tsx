@@ -266,7 +266,7 @@ export function BreadthTimeline({
           tickFormatter={(t: number) => {
             const day = new Date(t)
             if (day.getUTCHours() !== 0) return utcTime(t)
-            return locale === 'zh-TW' ? `${day.getUTCMonth() + 1}月${day.getUTCDate()}日` : utcDate(t)
+            return locale !== 'en' ? `${day.getUTCMonth() + 1}月${day.getUTCDate()}日` : utcDate(t)
           }}
           height={22}
         />

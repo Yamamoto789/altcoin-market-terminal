@@ -1,3 +1,4 @@
+import { zhText } from '@/i18n/labels'
 /**
  * Symbol Detail — the deep dive, reached from a row, a bubble or the
  * watchlist. Esc returns to where you came from.
@@ -165,7 +166,7 @@ function UnifiedSections({ symbol, current, structure, relative, opportunity, ev
 }) {
   const { locale, t } = useI18n()
   const navigate = useNavigate()
-  const zh = locale === 'zh-TW'
+  const zh = locale !== 'en'
   const market = current.data
   const state = structure.data?.state ?? null
   const comparison = relative.data?.comparisons[0] ?? null
@@ -175,31 +176,31 @@ function UnifiedSections({ symbol, current, structure, relative, opportunity, ev
   const eventLabel = historical ? 'HISTORICAL_EVENT' : 'ACTIVE_EVENT'
   const note = (value: SectionState, present: string) => (value === 'PRESENT' ? present : enumLabel(value, locale))
   const missing: Record<Exclude<SectionState, 'PRESENT' | 'STALE'>, string> = {
-    ABSENT: zh ? '後端沒有此標的的資料。' : 'The backend has no data for this symbol.',
-    LOADING: zh ? '載入中…' : 'Loading…',
-    ERROR: zh ? '資料讀取失敗，無法判定是否存在。' : 'The read failed, so whether data exists is unknown.',
+    ABSENT: zh ? zhText(locale, '目前沒有此標的的資料。') : 'The backend has no data for this symbol.',
+    LOADING: zh ? zhText(locale, '載入中…') : 'Loading…',
+    ERROR: zh ? zhText(locale, '無法讀取資料，請稍後重試。') : 'The read failed, so whether data exists is unknown.',
   }
   const explain = (value: SectionState, absent = missing.ABSENT) =>
     value === 'ABSENT' ? absent : value === 'LOADING' || value === 'ERROR' ? missing[value] : ''
   const sections: { key: string; state: SectionState }[] = [
-    { key: zh ? '價格 / 恢復' : 'PRICE / RECOVERY', state: marketState },
-    { key: zh ? '市場結構' : 'MARKET STRUCTURE', state: structureState },
-    { key: zh ? '部位狀況' : 'POSITIONING', state: structureState },
-    { key: zh ? '事件脈絡' : 'EVENT CONTEXT', state: eventState },
-    { key: zh ? '相對價值' : 'RELATIVE VALUE', state: relativeState },
+    { key: zh ? zhText(locale, '價格與收復率') : 'PRICE / RECOVERY', state: marketState },
+    { key: zh ? zhText(locale, '市場結構') : 'MARKET STRUCTURE', state: structureState },
+    { key: zh ? zhText(locale, '部位狀況') : 'POSITIONING', state: structureState },
+    { key: zh ? zhText(locale, '事件概況') : 'EVENT CONTEXT', state: eventState },
+    { key: zh ? zhText(locale, '相對價值') : 'RELATIVE VALUE', state: relativeState },
   ]
   return <>
     <div className="flex h-[30px] shrink-0 border-b border-rule-2 bg-panel-2">{sections.map((section) => <div className="flex flex-1 items-center gap-2 border-r border-rule px-3 last:border-r-0" key={section.key}><span className="n text-[9.5px] text-ink-2">{section.key}</span><Badge variant={SECTION_BADGE[section.state]}>{enumLabel(section.state, locale)}</Badge></div>)}</div>
-    <SectionBand title={zh ? '價格 / 恢復' : 'Price / Recovery'} rail="#C99A3A" note={note(marketState, t('symbol.currentMarket'))} />
-    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-6"><div><Label>{t('symbol.currentMarket')}</Label><div className="mt-2 n text-[18px] text-ink-hi">{fmtPrice(market?.lastClose)}</div></div><div className="n text-[10px] text-ink-2">24H {signedPct(market?.returnsPct.h24)} · 6H {signedPct(market?.returnsPct.h6)}</div><div className="text-[9.5px] text-ink-3">{eventDetail ? `${zh ? '事件恢復' : 'Event recovery'} ${pct(eventDetail.asset.recovery.recoveryPct)}` : (zh ? '沒有事件恢復基準' : 'No event-recovery baseline')}</div><button type="button" className="btn ml-auto" disabled={watchLocked} onClick={onWatch}>{watched ? t('symbol.watching') : t('symbol.watch')}</button></div></SectionRegion>
-    <SectionBand title={zh ? '市場結構' : 'Market Structure'} rail="#A98BE8" note={state ? enumLabel(state.state, locale) : enumLabel(structureState, locale)} />
-    <SectionRegion rail="#A98BE8" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-4">{state ? <Badge variant={STRUCTURE_BADGE[state.state]}>{enumLabel(state.state, locale)}</Badge> : <Badge variant={SECTION_BADGE[structureState]}>{enumLabel(structureState, locale)}</Badge>}<span className="n text-[9.5px] text-ink-3">{state ? state.reasonCodes.join(' · ') || DASH : explain(structureState)}</span><button type="button" className="btn ml-auto" onClick={() => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)}>{zh ? '證據' : 'Evidence'}</button></div></SectionRegion>
-    <SectionBand title={zh ? '部位狀況' : 'Positioning'} rail="#5B93C4" note={note(structureState, t('symbol.backendFields'))} />
+    <SectionBand title={zh ? zhText(locale, '價格與收復率') : 'Price / Recovery'} rail="#C99A3A" note={note(marketState, t('symbol.currentMarket'))} />
+    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-6"><div><Label>{t('symbol.currentMarket')}</Label><div className="mt-2 n text-[18px] text-ink-hi">{fmtPrice(market?.lastClose)}</div></div><div className="n text-[10px] text-ink-2">24H {signedPct(market?.returnsPct.h24)} · 6H {signedPct(market?.returnsPct.h6)}</div><div className="text-[9.5px] text-ink-3">{eventDetail ? `${zh ? zhText(locale, '事件後反彈') : 'Event recovery'} ${pct(eventDetail.asset.recovery.recoveryPct)}` : (zh ? zhText(locale, '尚無可用的反彈基準') : 'No event-recovery baseline')}</div><button type="button" className="btn ml-auto" disabled={watchLocked} onClick={onWatch}>{watched ? t('symbol.watching') : t('symbol.watch')}</button></div></SectionRegion>
+    <SectionBand title={zh ? zhText(locale, '市場結構') : 'Market Structure'} rail="#A98BE8" note={state ? enumLabel(state.state, locale) : enumLabel(structureState, locale)} />
+    <SectionRegion rail="#A98BE8" className="shrink-0 bg-panel p-3"><div className="flex items-center gap-4">{state ? <Badge variant={STRUCTURE_BADGE[state.state]}>{enumLabel(state.state, locale)}</Badge> : <Badge variant={SECTION_BADGE[structureState]}>{enumLabel(structureState, locale)}</Badge>}<span className="n text-[9.5px] text-ink-3">{state ? state.reasonCodes.join(' · ') || DASH : explain(structureState)}</span><button type="button" className="btn ml-auto" onClick={() => navigate(`/market-structure?symbol=${encodeURIComponent(symbol)}`)}>{zh ? zhText(locale, '判定依據') : 'Evidence'}</button></div></SectionRegion>
+    <SectionBand title={zh ? zhText(locale, '部位狀況') : 'Positioning'} rail="#5B93C4" note={note(structureState, t('symbol.backendFields'))} />
     <SectionRegion rail="#5B93C4" className="grid shrink-0 grid-cols-4 bg-panel">{[['OI Δ', signedPct(state?.openInterest.changePct)], [t('symbol.funding'), state?.funding.rate == null ? DASH : pct(state.funding.rate * 100, 4)], [t('symbol.taker'), imbalance(state?.takerFlow.imbalance)], [t('symbol.liquidationCoverage'), state?.liquidations.coverage ?? DASH]].map(([key, value]) => <div className="border-r border-rule p-3 last:border-r-0" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</SectionRegion>
-    <SectionBand title={zh ? '事件脈絡' : 'Event Context'} rail="#C99A3A" note={eventDetail ? enumLabel(eventLabel, locale) : enumLabel(eventState, locale)} />
-    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3">{eventDetail ? <div className="grid grid-cols-4 gap-px">{[['Drawdown', signedPct(eventDetail.asset.crash.drawdownPct)], ['Recovery', pct(eventDetail.asset.recovery.recoveryPct)], ['Alpha', signedPct(eventDetail.asset.relative.deleveragingAlphaPct)], ['Rank', `#${eventDetail.asset.recovery.recoveryRank}`]].map(([key, value]) => <div className="border-r border-rule px-3" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</div> : <div className="inact">{explain(eventState, zh ? '目前沒有活動事件，或此標的不在事件樣本中。' : 'No active event, or this symbol is outside the event sample.')}</div>}</SectionRegion>
-    <SectionBand title={zh ? '相對價值' : 'Relative Value'} rail="#74ADDA" note={comparison ? `${comparison.venueA} ↔ ${comparison.venueB}` : enumLabel(relativeState, locale)} />
-    <SectionRegion rail="#74ADDA" className="shrink-0 bg-panel p-3">{comparison ? <div className="flex items-center gap-5 text-[10px]"><span className="n text-ink-hi">{comparison.venueA} ↔ {comparison.venueB}</span><span className="n text-ink-2">Raw {pct(comparison.rawMidSpreadPct, 3)}</span><span className="n text-ink-2">Exec {pct(comparison.bestDirection?.executableSpreadPct, 3)}</span><Badge variant={comparison.quality.status === 'GOOD' ? 'q-fresh' : 'q-partial'}>{enumLabel(comparison.quality.status, locale)}</Badge>{opportunity ? <button type="button" className="btn ml-auto" onClick={() => navigate(`/arbitrage/cross-exchange/${encodeURIComponent(opportunity.id)}`)}><Badge variant={opportunity.classification === 'ACTIONABLE' ? 'cls-act' : 'cls-theo'}>{enumLabel(opportunity.classification, locale)}</Badge></button> : null}</div> : <div className="inact">{explain(relativeState, zh ? '少於兩個交易所列出此資產。' : 'Fewer than two venues list this asset.')}</div>}</SectionRegion>
+    <SectionBand title={zh ? zhText(locale, '事件概況') : 'Event Context'} rail="#C99A3A" note={eventDetail ? enumLabel(eventLabel, locale) : enumLabel(eventState, locale)} />
+    <SectionRegion rail="#C99A3A" className="shrink-0 bg-panel p-3">{eventDetail ? <div className="grid grid-cols-4 gap-px">{[['Drawdown', signedPct(eventDetail.asset.crash.drawdownPct)], ['Recovery', pct(eventDetail.asset.recovery.recoveryPct)], ['Alpha', signedPct(eventDetail.asset.relative.deleveragingAlphaPct)], ['Rank', `#${eventDetail.asset.recovery.recoveryRank}`]].map(([key, value]) => <div className="border-r border-rule px-3" key={key}><Label>{key}</Label><div className="n mt-2">{value}</div></div>)}</div> : <div className="inact">{explain(eventState, zh ? zhText(locale, '目前沒有進行中的事件，或此標的未納入事件樣本。') : 'No active event, or this symbol is outside the event sample.')}</div>}</SectionRegion>
+    <SectionBand title={zh ? zhText(locale, '相對價值') : 'Relative Value'} rail="#74ADDA" note={comparison ? `${comparison.venueA} ↔ ${comparison.venueB}` : enumLabel(relativeState, locale)} />
+    <SectionRegion rail="#74ADDA" className="shrink-0 bg-panel p-3">{comparison ? <div className="flex items-center gap-5 text-[10px]"><span className="n text-ink-hi">{comparison.venueA} ↔ {comparison.venueB}</span><span className="n text-ink-2">Raw {pct(comparison.rawMidSpreadPct, 3)}</span><span className="n text-ink-2">Exec {pct(comparison.bestDirection?.executableSpreadPct, 3)}</span><Badge variant={comparison.quality.status === 'GOOD' ? 'q-fresh' : 'q-partial'}>{enumLabel(comparison.quality.status, locale)}</Badge>{opportunity ? <button type="button" className="btn ml-auto" onClick={() => navigate(`/arbitrage/cross-exchange/${encodeURIComponent(opportunity.id)}`)}><Badge variant={opportunity.classification === 'ACTIONABLE' ? 'cls-act' : 'cls-theo'}>{enumLabel(opportunity.classification, locale)}</Badge></button> : null}</div> : <div className="inact">{explain(relativeState, zh ? zhText(locale, '此資產在追蹤範圍內不足兩家交易所可供比較。') : 'Fewer than two venues list this asset.')}</div>}</SectionRegion>
   </>
 }
 
@@ -216,7 +217,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { t, locale } = useI18n()
-  const zh = locale === 'zh-TW'
+  const zh = locale !== 'en'
   const repo = useRepository()
   const scope = useEventScope(params.get('event'))
   const { event, historical } = scope
@@ -325,7 +326,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
     >
       <HistoricalEventRibbon scope={scope} onReturn={returnToCurrent} />
       <SnapshotNotice
-        title={zh ? `${symbol} 部分資料無法更新` : `Some ${symbol} data could not be refreshed`}
+        title={zh ? (locale === 'zh-CN' ? `${symbol} 部分数据无法更新` : `${symbol} 部分資料無法更新`) : `Some ${symbol} data could not be refreshed`}
         results={(historical ? [detailResult, archive] : [detailResult, currentResult, structureResult, relativeResult, opportunities]).filter((result) => !isNotFound(result.error))}
       />
 
@@ -333,10 +334,10 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
         <EventScopeFallback scope={scope} onReturn={returnToCurrent} />
       ) : historical && error && !detail ? (
         <EmptyState
-          title={zh ? '沒有可顯示的事件資料' : 'EVENT DATA UNAVAILABLE'}
+          title={zh ? zhText(locale, '沒有可顯示的事件資料') : 'EVENT DATA UNAVAILABLE'}
           body={outsideEvent
-            ? (zh ? `這個事件沒有 ${symbol} 的存檔。` : `No archived record for ${symbol} in this event.`)
-            : (zh ? '暫時無法讀取事件存檔。' : 'Could not load this event archive.')}
+            ? (zh ? (locale === 'zh-CN' ? `这个事件没有 ${symbol} 的存档。` : `這個事件沒有 ${symbol} 的存檔。`) : `No archived record for ${symbol} in this event.`)
+            : (zh ? zhText(locale, '暫時無法讀取事件存檔。') : 'Could not load this event archive.')}
           actions={<button type="button" className="btn" onClick={back}>{t('common.back')}</button>}
         />
       ) : !event || (error && !detail) ? (
@@ -352,8 +353,8 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
             <div className="flex flex-1 items-center justify-center bg-[#090C10] text-[10px] text-ink-3">
               {event
                 ? outsideEvent
-                  ? (zh ? '此標的不在這個事件的樣本中；當前市場資料仍可使用。' : 'This symbol is outside the event sample; current-market data remains available.')
-                  : (zh ? '無法讀取此標的的事件詳情；當前市場資料仍可使用。' : 'Event detail for this symbol could not be read; current-market data remains available.')
+                  ? (zh ? zhText(locale, '此標的不在這個事件的樣本中；當前市場資料仍可使用。') : 'This symbol is outside the event sample; current-market data remains available.')
+                  : (zh ? zhText(locale, '無法讀取此標的的事件詳情；當前市場資料仍可使用。') : 'Event detail for this symbol could not be read; current-market data remains available.')
                 : t(verdict === 'PENDING' ? 'overview.pendingBody' : verdict === 'UNKNOWN' ? 'overview.unknownBody' : 'symbol.noEventBody')}
             </div>
           </div>
@@ -361,14 +362,14 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
           <div className="flex flex-1 items-center justify-center"><Badge variant="b-load">{t('shell.initializing')}</Badge></div>
         ) : isNotFound(currentResult.error) ? (
           <EmptyState
-            title={zh ? '標的不存在或不在追蹤範圍' : 'SYMBOL NOT FOUND'}
-            body={zh ? `後端目前的市場範圍沒有 ${symbol}。` : `${symbol} is not in the backend's current market universe.`}
+            title={zh ? zhText(locale, '標的不存在或不在追蹤範圍') : 'SYMBOL NOT FOUND'}
+            body={zh ? (locale === 'zh-CN' ? `目前未跟踪 ${symbol}。` : `目前未追蹤 ${symbol}。`) : `${symbol} is not in the backend's current market universe.`}
             actions={<button type="button" className="btn" onClick={back}>{t('common.back')}</button>}
           />
         ) : (
           <EmptyState
-            title={zh ? '無法讀取標的資料' : 'SYMBOL DATA UNAVAILABLE'}
-            body={zh ? `讀取失敗，無法判定 ${symbol} 是否存在。` : `The read failed, so whether ${symbol} exists is unknown.`}
+            title={zh ? zhText(locale, '無法讀取標的資料') : 'SYMBOL DATA UNAVAILABLE'}
+            body={zh ? (locale === 'zh-CN' ? `读取失败，无法判定 ${symbol} 是否存在。` : `讀取失敗，無法判定 ${symbol} 是否存在。`) : `The read failed, so whether ${symbol} exists is unknown.`}
             actions={<button type="button" className="btn" onClick={back}>{t('common.back')}</button>}
           />
         )
@@ -491,16 +492,16 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
           {historical ? (
             <section className="shrink-0 border-b border-rule bg-panel px-4 py-3 text-xs">
               <div className="flex flex-wrap items-center gap-4">
-                <Label>{zh ? '存檔市場結構' : 'Archived market structure'}</Label>
+                <Label>{zh ? zhText(locale, '事件當時的市場結構') : 'Archived market structure'}</Label>
                 {archivedState ? <>
                   <Badge variant={STRUCTURE_BADGE[archivedState.state]}>{enumLabel(archivedState.state, locale)}</Badge>
                   <span>OI Δ {signedPct(archivedState.openInterest.changePct)}</span>
                   <span>{t('symbol.funding')} {archivedState.funding.rate == null ? DASH : pct(archivedState.funding.rate * 100, 4)}</span>
                   <span>{t('symbol.taker')} {imbalance(archivedState.takerFlow.imbalance)}</span>
                   <span>{t('symbol.liquidationCoverage')} {archivedState.liquidations.coverage}</span>
-                  <span>{zh ? '觀測時間' : 'Observed'} {snapshotStamp(archivedState.evaluatedAt)}</span>
+                  <span>{zh ? zhText(locale, '觀測時間') : 'Observed'} {snapshotStamp(archivedState.evaluatedAt)}</span>
                 </> : <span>{archive.loading ? t('scope.loading') : archive.error ? DASH :
-                  (zh ? '此快照沒有該幣種的同期結構資料。' : 'No matching structure was recorded for this symbol.')}</span>}
+                  (zh ? zhText(locale, '這份快照未記錄該幣種當時的市場結構。') : 'No matching structure was recorded for this symbol.')}</span>}
               </div>
             </section>
           ) : live && sections(detail)}

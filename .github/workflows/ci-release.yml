@@ -41,10 +41,10 @@ jobs:
           node scripts/smoke-demo.mjs
       - name: Build and start the production API without exchange access
         run: |
-          docker build -t "binance-monitor:$GITHUB_SHA" .
-          bash scripts/smoke-container.sh "binance-monitor:$GITHUB_SHA"
+          docker build -t "altcoin-market-terminal:$GITHUB_SHA" .
+          bash scripts/smoke-container.sh "altcoin-market-terminal:$GITHUB_SHA"
       - name: Upload only the static demo for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yamamoto789/binance-deleveraging-monitor'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yamamoto789/altcoin-market-terminal'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: demo-dist
@@ -55,8 +55,8 @@ jobs:
           mkdir release
           cp "$RUNNER_TEMP/notes.md" release/
           tar -czf release/web.tar.gz -C dist .
-          docker tag "binance-monitor:$GITHUB_SHA" "binance-monitor:$GITHUB_REF_NAME"
-          docker save "binance-monitor:$GITHUB_REF_NAME" | gzip -1 > release/api-linux-amd64.tar.gz
+          docker tag "altcoin-market-terminal:$GITHUB_SHA" "altcoin-market-terminal:$GITHUB_REF_NAME"
+          docker save "altcoin-market-terminal:$GITHUB_REF_NAME" | gzip -1 > release/api-linux-amd64.tar.gz
           cd release
           sha256sum web.tar.gz api-linux-amd64.tar.gz > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -70,7 +70,7 @@ jobs:
 
   demo:
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yamamoto789/binance-deleveraging-monitor'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yamamoto789/altcoin-market-terminal'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -104,5 +104,5 @@ jobs:
           sha256sum --check SHA256SUMS
           test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$GITHUB_REF_NAME" --verify-tag \
-            --title "Binance Monitor $GITHUB_REF_NAME" --notes-file notes.md \
+            --title "Altcoin Market Terminal $GITHUB_REF_NAME" --notes-file notes.md \
             web.tar.gz api-linux-amd64.tar.gz SHA256SUMS

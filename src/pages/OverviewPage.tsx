@@ -1,3 +1,4 @@
+import { zhText } from '@/i18n/labels'
 /**
  * Overview — universe level. Answers "which market are we in, and how broad
  * is the recovery" before any symbol is named.
@@ -87,13 +88,13 @@ const COVERAGE_CELL = {
   UNKNOWN: { label: 'overview.coverageUnknown', ink: INK.faint },
 } as const
 
-function CurrentExtremes({ weakest, strongest, result, locale }: { weakest: AlwaysOnSymbol[]; strongest: AlwaysOnSymbol[]; result: AsyncResult<unknown>; locale: 'en' | 'zh-TW' }) {
+function CurrentExtremes({ weakest, strongest, result, locale }: { weakest: AlwaysOnSymbol[]; strongest: AlwaysOnSymbol[]; result: AsyncResult<unknown>; locale: 'en' | 'zh-TW' | 'zh-CN' }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const stale = Boolean(result.error || result.snapshot?.stale)
   const quality = (row: AlwaysOnSymbol) => (stale ? 'STALE' : row.dataQuality.missing.length ? 'PARTIAL' : 'FRESH')
-  const zh = locale === 'zh-TW'
-  const headers = zh ? ['標的','價格','6h','6h 跌幅','相對 EMA20','相對 EMA200','主動買比','資料品質'] : ['Symbol','Price','6h','DD 6h','vs EMA20','vs EMA200','Taker','Quality']
+  const zh = locale !== 'en'
+  const headers = zh ? [zhText(locale, '標的'),zhText(locale, '價格'),'6h','6h 跌幅',zhText(locale, '相對 EMA20'),zhText(locale, '相對 EMA200'),zhText(locale, '主動買入占比'),zhText(locale, '資料品質')] : ['Symbol','Price','6h','DD 6h','vs EMA20','vs EMA200','Taker','Quality']
   return <div className="overview-extremes-region flex h-[186px] min-h-0 shrink-0">{[
     { title: t('overview.weakest6h'), rows: weakest },
     { title: t('overview.strongest6h'), rows: strongest },
@@ -133,25 +134,25 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
   const armed = verdict !== 'UNKNOWN'
   const medianTrigger = stressQuery.data?.thresholds.medianDrawdownPct
   const triggerText = typeof medianTrigger === 'number'
-    ? `${locale === 'zh-TW' ? '門檻' : 'trigger'} ≤ ${pct(medianTrigger, 2)}`
+    ? `${locale !== 'en' ? zhText(locale, '門檻') : 'trigger'} ≤ ${pct(medianTrigger, 2)}`
     : t('overview.trigger')
   const breadthRows = [
     { label: t('overview.aboveEma200'), pct: marketBreadth?.aboveEma200.pct, count: marketBreadth?.aboveEma200.count },
     { label: t('overview.aboveEma20'), pct: marketBreadth?.aboveEma20.pct, count: marketBreadth?.aboveEma20.count },
     { label: 'EMA20 > EMA200', pct: marketBreadth?.ema20AboveEma200.pct, count: marketBreadth?.ema20AboveEma200.count },
-    ...(marketBreadth?.belowReturnThresholds ?? []).slice(0, 2).map((row) => ({ label: `${locale === 'zh-TW' ? '報酬' : 'Return'} ≤ ${row.thresholdPct}%`, pct: row.pct, count: row.count })),
-    ...(marketBreadth?.belowDrawdownThresholds ?? []).slice(0, 1).map((row) => ({ label: `${locale === 'zh-TW' ? '跌幅' : 'Drawdown'} ≤ ${row.thresholdPct}%`, pct: row.pct, count: row.count })),
+    ...(marketBreadth?.belowReturnThresholds ?? []).slice(0, 2).map((row) => ({ label: `${locale !== 'en' ? zhText(locale, '漲跌幅') : 'Return'} ≤ ${row.thresholdPct}%`, pct: row.pct, count: row.count })),
+    ...(marketBreadth?.belowDrawdownThresholds ?? []).slice(0, 1).map((row) => ({ label: `${locale !== 'en' ? '跌幅' : 'Drawdown'} ≤ ${row.thresholdPct}%`, pct: row.pct, count: row.count })),
   ]
   const distributionRows = [
     ['15m', marketStatus?.returnsPct.m15], ['1h', marketStatus?.returnsPct.h1],
     ['6h', marketStatus?.returnsPct.h6], ['24h', marketStatus?.returnsPct.h24],
-    [locale === 'zh-TW' ? '6h 跌幅' : 'DD 6h', marketStatus?.drawdown6hPct],
+    [locale !== 'en' ? '6h 跌幅' : 'DD 6h', marketStatus?.drawdown6hPct],
   ] as const
   const emaRows = [
     [t('overview.aboveEma20'), marketStatus?.ema.aboveEma20Pct], [t('overview.aboveEma200'), marketStatus?.ema.aboveEma200Pct],
     ['EMA20 > EMA200', marketStatus?.ema.ema20AboveEma200Pct],
-    [locale === 'zh-TW' ? 'EMA20 中位距離' : 'Median dist. EMA20', marketStatus?.ema.medianDistanceFromEma20Pct],
-    [locale === 'zh-TW' ? 'EMA200 中位距離' : 'Median dist. EMA200', marketStatus?.ema.medianDistanceFromEma200Pct],
+    [locale !== 'en' ? zhText(locale, '距 EMA20 中位數') : 'Median dist. EMA20', marketStatus?.ema.medianDistanceFromEma20Pct],
+    [locale !== 'en' ? zhText(locale, '距 EMA200 中位數') : 'Median dist. EMA200', marketStatus?.ema.medianDistanceFromEma200Pct],
   ] as const
   const volumeRows = [
     [t('overview.aggregateQuoteVolume24h'), notional(marketStatus?.volume.aggregateQuoteVolume24h)],
@@ -212,7 +213,7 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       <SectionBand title={t('overview.currentMarket')} rail="#74ADDA" note="closed 15m · always present" />
       <SectionRegion rail="#74ADDA">
       <div className="flex h-[232px] shrink-0 border-b border-rule-2">
-        <Panel title={t('overview.crossSectionalDistribution')} note={`${t('overview.computed')} ${loaded ?? DASH} / ${discovered ?? DASH}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{distributionRows.map(([window, value]) => <div key={window} className="grid h-[34px] grid-cols-[96px_1fr_1fr_1fr] items-center border-b border-[#10141A]"><span className="text-[10.5px] text-ink-2">{locale === 'zh-TW' && window !== '6h 跌幅' ? `報酬 ${window}` : window}</span><span className="n text-right text-ink">{signedPct(value?.median, 2)}</span><span className="n text-right text-ink-2">P25 {signedPct(value?.p25, 2)}</span><span className="n text-right text-ink-3">P10 {signedPct(value?.p10, 2)}</span></div>)}</div></Panel>
+        <Panel title={t('overview.crossSectionalDistribution')} note={`${t('overview.computed')} ${loaded ?? DASH} / ${discovered ?? DASH}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{distributionRows.map(([window, value]) => <div key={window} className="grid h-[34px] grid-cols-[96px_1fr_1fr_1fr] items-center border-b border-[#10141A]"><span className="text-[10.5px] text-ink-2">{locale !== 'en' && window !== '6h 跌幅' ? `${window} ${zhText(locale, '漲跌幅')}` : window}</span><span className="n text-right text-ink">{signedPct(value?.median, 2)}</span><span className="n text-right text-ink-2">P25 {signedPct(value?.p25, 2)}</span><span className="n text-right text-ink-3">P10 {signedPct(value?.p10, 2)}</span></div>)}</div></Panel>
         <Panel title={t('overview.stressBreadth')} note={t('overview.shareComputed')} className="min-w-0 flex-1 border-r border-rule-2"><div className="flex flex-col px-3 pt-1.5">{breadthRows.map((row) => <div key={row.label} className="flex h-[31px] items-center gap-2 border-b border-[#10141A]"><span className="min-w-0 flex-1 text-[10px] text-ink-2">{row.label}</span><span className="n w-[48px] shrink-0 text-right text-[11.5px] text-ink">{pct(row.pct ?? null, 1)}</span><MiniBar width={92} height={9} value={row.pct ?? 0} color={INK.blue} /><span className="n w-[42px] shrink-0 text-right text-[9.5px] text-ink-3">{row.count ?? DASH}</span></div>)}</div></Panel>
         <Panel title={t('overview.stressConditions')} note={enumLabel(marketStatus?.stress.status ?? 'UNAVAILABLE', locale)} className="w-[352px] shrink-0"><div className="border-b border-rule px-3 py-3"><div className="flex items-baseline gap-2"><span className="n text-[26px] text-ink-hi">{marketStatus?.stress.conditionCount ?? DASH}</span><span className="text-[10.5px] text-ink-3">/ 4 {t('overview.conditionsSatisfied')}</span><span className="n ml-auto text-[9.5px] text-ink-3">{t('overview.minOpen')} {marketStatus?.stress.minimumConditions ?? DASH}</span></div></div><div className="px-3 py-2"><Label>{t('overview.latestStressCandidate')}</Label><div className="mt-2 flex items-baseline gap-3"><span className="n text-[20px] text-ink">{candidateText}</span><span className="text-[10px] text-ink-3">{t('overview.median6hDrawdown')}</span></div><div className="n mt-2 text-[9.5px] text-ink-3">{t('overview.observed')} {snapshotStamp(observedAt)} · {triggerText}</div></div></Panel>
       </div>
@@ -263,10 +264,10 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
             {tr(regimeLabel(event.regime))}
           </Badge>
           <span className="n text-[10.5px] text-ink-2">
-            {locale === 'zh-TW' ? '型態起始' : 'regime since'} {utcStamp(event.regimeSince)} UTC · {duration(now - event.regimeSince)}
+            {locale !== 'en' ? zhText(locale, '本階段始於') : 'regime since'} {utcStamp(event.regimeSince)} UTC · {duration(now - event.regimeSince)}
           </span>
           <span className="n text-[10.5px] text-ink-3">
-            {locale === 'zh-TW' ? '階段' : 'phase'} {REGIME_ORDER.indexOf(event.regime) + 1} / {REGIME_ORDER.length}
+            {locale !== 'en' ? zhText(locale, '階段') : 'phase'} {REGIME_ORDER.indexOf(event.regime) + 1} / {REGIME_ORDER.length}
           </span>
         </div>
       </div>
@@ -282,7 +283,7 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
         <StatCell
           label={t('overview.severeCrash')}
           value={event.severeCrashCount}
-          sub={`${pct((event.severeCrashCount / event.universeSize) * 100, 1)} ${locale === 'zh-TW' ? '佔監控範圍' : 'of universe'}`}
+          sub={`${pct((event.severeCrashCount / event.universeSize) * 100, 1)} ${locale !== 'en' ? zhText(locale, '佔監控範圍') : 'of universe'}`}
         />
         <StatCell
           label={t('overview.medianRecovery')}
@@ -379,7 +380,7 @@ function BreadthPanel({ metrics }: { metrics: BreadthMetric[] }) {
   return (
     <Panel
       title={t('overview.marketBreadth')}
-      note={`${metrics[0]?.universeSize ?? 0} ${locale === 'zh-TW' ? '標的' : 'symbols'} · Δ ${locale === 'zh-TW' ? '相對' : 'vs'} 1h`}
+      note={`${metrics[0]?.universeSize ?? 0} ${locale !== 'en' ? zhText(locale, '標的') : 'symbols'} · Δ ${locale !== 'en' ? zhText(locale, '相對') : 'vs'} 1h`}
       className="w-[604px] shrink-0 border-r border-rule-2"
     >
       <div className="flex flex-col px-3 py-[10px]">
@@ -615,7 +616,7 @@ export default function OverviewPage() {
                 <DistributionHistogram
                   distribution={data.recoveryDistribution}
                   kind="recovery"
-                  medianLabel={`${locale === 'zh-TW' ? '中位數' : 'MEDIAN'} ${pct(data.recoveryDistribution.median, 1)}`}
+                  medianLabel={`${locale !== 'en' ? zhText(locale, '中位數') : 'MEDIAN'} ${pct(data.recoveryDistribution.median, 1)}`}
                 />
               </div>
               <div className="flex gap-[14px] px-[14px] pb-[10px]">
@@ -640,12 +641,12 @@ export default function OverviewPage() {
                 <DistributionHistogram
                   distribution={data.crashDistribution}
                   kind="crash"
-                  medianLabel={`${locale === 'zh-TW' ? '中位數' : 'MEDIAN'} ${signedPct(data.crashDistribution.median)}`}
+                  medianLabel={`${locale !== 'en' ? zhText(locale, '中位數') : 'MEDIAN'} ${signedPct(data.crashDistribution.median)}`}
                 />
               </div>
               <div className="flex gap-[14px] px-[14px] pb-[10px]">
                 <span className="n text-[9.5px] text-ink-3">
-                  {locale === 'zh-TW' ? '嚴重以上' : 'Severe+'} {event.severeCrashCount} {locale === 'zh-TW' ? '標的' : 'sym'} (
+                  {locale !== 'en' ? '重挫以上' : 'Severe+'} {event.severeCrashCount} {locale !== 'en' ? zhText(locale, '標的') : 'sym'} (
                   {pct((event.severeCrashCount / event.universeSize) * 100, 1)})
                 </span>
                 <span className="n text-[9.5px] text-ink-3">

@@ -1,11 +1,13 @@
-# Operations manual (v1.0)
+# Altcoin Market Terminal operations manual (v1.0.1)
 
-English | [繁體中文](OPERATIONS_ZH.md)
+English · [繁體中文](OPERATIONS_ZH.md) · [简体中文](OPERATIONS_ZH_CN.md)
 
-This manual covers single-host installation, the upgrade from v0.5.0, offline SQLite
+This manual covers single-host installation, the upgrade from v0.5.0 or v1.0.0, offline SQLite
 backup and restore, rollback, and troubleshooting. See
 [DEPLOYMENT.md](DEPLOYMENT.md) for deployment background and the release process,
 and [.env.example](../.env.example) for all settings.
+
+Keep existing database names, volumes and paths. Only the image name changes to `altcoin-market-terminal`. For an existing source checkout with the upstream repository as `origin`, run `git remote set-url origin https://github.com/Yamamoto789/altcoin-market-terminal.git`.
 
 ## 1. Before you start
 
@@ -36,7 +38,7 @@ The commands use the names from `docs/DEPLOYMENT.md`: container
 ### Linux amd64: API
 
 Download `api-linux-amd64.tar.gz`, `web.tar.gz` and `SHA256SUMS` from the
-[same release](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0)
+[same release](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.1)
 into one directory. Continue only if both archives report `OK`.
 
 ```bash
@@ -48,7 +50,7 @@ docker run -d \
   --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v alt-monitor-data:/app/data \
-  binance-monitor:v1.0.0
+  altcoin-market-terminal:v1.0.1
 ```
 
 Keep the `127.0.0.1:` prefix. Ports that Docker publishes on all interfaces can
@@ -58,9 +60,9 @@ bypass host firewall rules such as ufw. Pass custom settings with `-e` or
 ### Linux: web pages and reverse proxy
 
 ```bash
-sudo mkdir -p /var/www/alt-monitor/v1.0.0
-sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.0
-sudo ln -sfn /var/www/alt-monitor/v1.0.0 /var/www/alt-monitor/current
+sudo mkdir -p /var/www/alt-monitor/v1.0.1
+sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.1
+sudo ln -sfn /var/www/alt-monitor/v1.0.1 /var/www/alt-monitor/current
 ```
 
 Example nginx configuration, listening on localhost only:
@@ -101,8 +103,8 @@ The release image is amd64, so Apple Silicon can only run it under emulation. Ru
 from source is recommended on a Mac.
 
 ```bash
-git clone --branch v1.0.0 https://github.com/Yamamoto789/binance-deleveraging-monitor.git
-cd binance-deleveraging-monitor
+git clone --branch v1.0.1 https://github.com/Yamamoto789/altcoin-market-terminal.git
+cd altcoin-market-terminal
 npm ci
 npm run build
 npm start
@@ -235,7 +237,7 @@ echo "$BACKUP"
 Copy only when `lsof` prints nothing. The check should print `ok` and `5`. If you set
 `DATABASE_PATH`, use that path instead. Note the backup path printed at the end.
 
-## 5. Upgrade from v0.5.0
+## 5. Upgrade from v0.5.0 or v1.0.0
 
 Database migrations run automatically the first time the new version starts. Candles
 missed during the downtime can be backfilled, but live liquidations cannot. Read
@@ -249,7 +251,7 @@ missed during the downtime can be backfilled, but live liquidations cannot. Read
    the old image for rollback. Run this tag command only once, before the upgrade.
 
    ```bash
-   docker tag "$(docker inspect --format '{{.Image}}' alt-monitor-backend)" binance-monitor:rollback
+   docker tag "$(docker inspect --format '{{.Image}}' alt-monitor-backend)" altcoin-market-terminal:rollback
    ```
 
 3. Complete the backup **and its verification** in section 4.
@@ -263,7 +265,7 @@ missed during the downtime can be backfilled, but live liquidations cannot. Read
      --restart unless-stopped \
      -p 127.0.0.1:8787:8787 \
      -v alt-monitor-data:/app/data \
-     binance-monitor:v1.0.0
+     altcoin-market-terminal:v1.0.1
    ```
 
 5. Confirm that the log contains `storage.ready` and not `storage.disabled`.
@@ -288,7 +290,7 @@ changes, then run:
 
 ```bash
 git fetch --tags
-git checkout v1.0.0
+git checkout v1.0.1
 npm ci
 npm run build
 npm start
@@ -318,26 +320,26 @@ docker rm alt-monitor-backend
 docker volume create alt-monitor-data-rollback
 docker run --rm -i --network none --user 0 \
   -v alt-monitor-data-rollback:/data --entrypoint tar \
-  binance-monitor:rollback -C /data -xzpf - < "$BACKUP/data.tar.gz"
+  altcoin-market-terminal:rollback -C /data -xzpf - < "$BACKUP/data.tar.gz"
 docker run -d \
   --name alt-monitor-backend \
   --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v alt-monitor-data-rollback:/app/data \
-  binance-monitor:rollback
+  altcoin-market-terminal:rollback
 ```
 
 Add back your original settings, point the web `current` link to the old directory,
 then check `storage.enabled` and the watchlist as in section 3.
 
 To restore data without changing versions, follow the same steps but use
-`binance-monitor:v1.0.0` as the final image. An older backup is migrated on startup.
+`altcoin-market-terminal:v1.0.1` as the final image. An older backup is migrated on startup.
 
 ### macOS or a direct process
 
 Stop the service first and replace the first line with your backup path. **Move all
 current files aside** so that an old `-wal` file is never combined with the restored
-main file.
+main file. This example rolls back to v1.0.0. Use the tag matching your backup.
 
 ```bash
 BACKUP="$HOME/alt-monitor-backups/YYYYMMDD-HHMMSS"
@@ -345,7 +347,7 @@ ASIDE=".data/replaced-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$ASIDE"
 mv .data/deleveraging-monitor.sqlite* "$ASIDE"/
 cp -p "$BACKUP"/deleveraging-monitor.sqlite* .data/
-git checkout v0.5.0
+git checkout v1.0.0
 npm ci
 npm run build
 npm start

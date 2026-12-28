@@ -1,3 +1,5 @@
+import { translateLiteral as rotationLabel } from '@/i18n/literals'
+import { zhText } from '@/i18n/labels'
 /**
  * Rotation — the primary screen.
  *
@@ -111,20 +113,6 @@ const STATE_COLUMNS = [
 ] as const
 
 const ROTATION_DROP = new Set<SortKey>(['vsSectorPct', 'volumeZ', 'recoveryPercentile', 'alphaZ'])
-
-const ZH_ROTATION_LABELS: Record<string, string> = {
-  Symbol: '標的', Price: '價格', Drawdown: '跌幅', Recovery: '恢復幅度',
-  'Rec %ile': '恢復百分位', Alpha: 'Alpha', 'Alpha Z': 'Alpha Z',
-  'Sector RS': '板塊 RS', 'Vol Z': '成交量 Z', 'Taker Buy': '主動買入',
-  Crash: '下跌', 'EMA State': 'EMA 狀態', 'Recovery State': '恢復狀態', 'Market Structure': '市場結構', Leaders: '領先標的',
-  'Strong Recovery': '強勢恢復', 'EMA200 Reclaim': 'EMA200 站回',
-  'EMA200 Rejected': 'EMA200 受阻回落', 'New High': '創新高',
-  'Extreme Crash': '極端下跌', 'High Alpha': '高 Alpha', 'Losing Bid': '買盤轉弱',
-}
-
-function rotationLabel(label: string, locale: 'en' | 'zh-TW') {
-  return locale === 'zh-TW' ? ZH_ROTATION_LABELS[label] ?? label : label
-}
 
 const QUICK_FILTERS: { key: QuickFilter; label: string }[] = [
   { key: 'LEADERS', label: 'Leaders' },
@@ -257,7 +245,7 @@ function Inspector({
       right={
         <div className="flex items-center gap-2">
           <span className="n text-[9.5px] text-ink-3">J / K</span>
-          <span className="n text-[9.5px] text-ink-3">↵ {locale === 'zh-TW' ? '完整詳情' : 'full detail'}</span>
+          <span className="n text-[9.5px] text-ink-3">↵ {locale !== 'en' ? zhText(locale, '查看詳情') : 'full detail'}</span>
         </div>
       }
     >
@@ -286,9 +274,9 @@ function Inspector({
             >
               {tr(emaShort(asset.trend.state))}
             </Badge>
-            <span className="n text-[9.5px] text-ink-3">{locale === 'zh-TW' ? '輪動' : 'Rotation'} #{asset.rotationRank}</span>
+            <span className="n text-[9.5px] text-ink-3">{locale !== 'en' ? zhText(locale, '輪動') : 'Rotation'} #{asset.rotationRank}</span>
             <span className="n text-[9.5px] text-ink-3">
-              {locale === 'zh-TW' ? '板塊' : 'Sector'} #{asset.relative.sectorRank} / {asset.relative.sectorSize}
+              {locale !== 'en' ? zhText(locale, '板塊') : 'Sector'} #{asset.relative.sectorRank} / {asset.relative.sectorSize}
             </span>
           </div>
         </div>
@@ -568,9 +556,9 @@ export default function RotationPage() {
         { key: event ? t('common.lastCalc') : t('common.lastPoll'), value: snapshotStamp(snapshot?.computedAt ?? (event ? null : app.lastPolledAt)) },
       ]}
       keys={[
-        { key: 'J K', action: locale === 'zh-TW' ? '移動' : 'Move' },
-        { key: '↵', action: locale === 'zh-TW' ? '詳情' : 'Detail' },
-        { key: 'W', action: locale === 'zh-TW' ? '觀察' : 'Watch' },
+        { key: 'J K', action: locale !== 'en' ? zhText(locale, '移動') : 'Move' },
+        { key: '↵', action: locale !== 'en' ? zhText(locale, '詳情') : 'Detail' },
+        { key: 'W', action: locale !== 'en' ? zhText(locale, '觀察') : 'Watch' },
         { key: '/', action: t('common.search') },
       ]}
     >
@@ -667,10 +655,10 @@ export default function RotationPage() {
           </div>
           <div className="flex-1" />
           <span className="n text-[10.5px] text-ink-2">
-            {data ? (locale === 'zh-TW' ? `${data.matched} / ${data.universeSize} 筆標的符合` : `${data.matched} of ${data.universeSize} symbols match`) : DASH}
+            {data ? (locale !== 'en' ? (locale === 'zh-CN' ? `${data.matched} / ${data.universeSize} 个标的符合条件` : `${data.matched} / ${data.universeSize} 個標的符合條件`) : `${data.matched} of ${data.universeSize} symbols match`) : DASH}
           </span>
           <div className="h-4 w-px bg-rule-2" />
-          <span className="n text-[10.5px] text-ink-3">{locale === 'zh-TW' ? '排序依據' : 'sorted by'}</span>
+          <span className="n text-[10.5px] text-ink-3">{locale !== 'en' ? zhText(locale, '排序依據') : 'sorted by'}</span>
           <span className="n text-[10.5px]" style={{ color: INK.amber }}>
             {sortLabel} {sortDir}
           </span>
@@ -710,7 +698,7 @@ export default function RotationPage() {
                       {rotationLabel(c.label, locale)}
                     </th>
                   ))}
-                  {shows('structure') ? <th className="l fence" style={{ width: 130, cursor: 'default' }}>{historical ? (locale === 'zh-TW' ? '存檔市場結構' : 'Archived state') : rotationLabel('Market Structure', locale)}</th> : null}
+                  {shows('structure') ? <th className="l fence" style={{ width: 130, cursor: 'default' }}>{historical ? (locale !== 'en' ? zhText(locale, '事件當時的市場結構') : 'Archived state') : rotationLabel('Market Structure', locale)}</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -919,7 +907,7 @@ export default function RotationPage() {
         ) : (
           <Panel title="Symbol Inspector" className="absolute inset-y-0 right-0 z-10 w-[396px] border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]">
             <div className="flex flex-1 items-center justify-center">
-              <span className="n text-[10.5px] text-ink-3">{locale === 'zh-TW' ? '選擇一列以檢視' : 'Select a row to inspect'}</span>
+              <span className="n text-[10.5px] text-ink-3">{locale !== 'en' ? zhText(locale, '選擇一列以檢視') : 'Select a row to inspect'}</span>
             </div>
           </Panel>
         )}

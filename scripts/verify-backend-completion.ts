@@ -21,7 +21,7 @@ for (const live of ['smoke:binance', 'smoke:market-structure', 'smoke:venues', '
 assert.equal(/research:oos|sensitivity/.test(verify), false, 'ordinary verification must not run OOS or sensitivity')
 
 for (const file of [
-  'README.md', 'README_ZH.md', 'CHANGELOG.md', '.env.example', 'docs/ARCHITECTURE.md',
+  'README.md', 'README_ZH.md', 'README_ZH_CN.md', 'docs/OPERATIONS_ZH.md', 'docs/OPERATIONS_ZH_CN.md', 'CHANGELOG.md', '.env.example', 'docs/ARCHITECTURE.md',
   'docs/MODEL.md', 'docs/RESEARCH.md', 'docs/API.md', 'docs/STORAGE.md',
   'docs/MARKET_STRUCTURE.md', 'docs/RESEARCH_V2.md', 'docs/VENUES.md', 'docs/STREAMING.md',
   'docs/RELATIVE_VALUE.md', 'docs/ARBITRAGE.md', 'docs/DATA_QUALITY.md', 'docs/NETWORK.md',

@@ -318,23 +318,23 @@
     letter-spacing: 0.09em;
     color: var(--ink-2);
   }
-  [data-locale='zh-TW'] .lbl,
-  [data-locale='zh-TW'] .pt,
-  [data-locale='zh-TW'] .grp,
-  [data-locale='zh-TW'] .sec-k {
+  [data-locale|='zh'] .lbl,
+  [data-locale|='zh'] .pt,
+  [data-locale|='zh'] .grp,
+  [data-locale|='zh'] .sec-k {
     text-transform: none;
     letter-spacing: 0;
   }
   /* No tracking to trade here: 9.5px is what fits the 1280 stat cells. */
-  [data-locale='zh-TW'] .lbl {
+  [data-locale|='zh'] .lbl {
     font-size: 9.5px;
   }
-  [data-locale='zh-TW'] table.rt th {
+  [data-locale|='zh'] table.rt th {
     font-size: 9.5px;
     letter-spacing: 0.02em;
     text-transform: none;
   }
-  [data-locale='zh-TW'] .inact {
+  [data-locale|='zh'] .inact {
     line-height: 1.75;
   }
 

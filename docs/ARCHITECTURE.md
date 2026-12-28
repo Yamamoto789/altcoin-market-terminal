@@ -1,6 +1,6 @@
 # Architecture
 
-Binance Deleveraging Monitor has two deliberately separate execution paths. The live terminal builds one atomic market snapshot for interactive monitoring; the research pipeline replays historical information under point-in-time constraints. Research commands never participate in an HTTP request or scheduled live refresh.
+Altcoin Market Terminal has two deliberately separate execution paths. The live terminal builds one atomic market snapshot for interactive monitoring; the research pipeline replays historical information under point-in-time constraints. Research commands never participate in an HTTP request or scheduled live refresh.
 
 ## Live terminal
 

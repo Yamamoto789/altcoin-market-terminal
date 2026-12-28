@@ -1,12 +1,12 @@
-# Binance Deleveraging Monitor
+# Altcoin Market Terminal
 
-[繁體中文](README_ZH.md)
+English · [繁體中文](README_ZH.md) · [简体中文](README_ZH_CN.md)
 
-[**Open live demo ↗**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview) · [Download v1.0.0](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
+[**Open live demo ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview) · [Download v1.0.1](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.1) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-After a market sell-off, how many altcoins have recovered half their losses? Which ones are outperforming the rebound? This research terminal detects broad deleveraging across Binance USDT-M perpetuals and follows the recovery from market breadth down to individual candles.
+Altcoin Market Terminal (AMT) tracks market breadth, sector rotation, derivatives positioning and relative value across exchanges. During broad deleveraging events, it measures how quickly individual contracts recover and which sectors lead the rebound.
 
-[![Binance live ticker and closed-bar market breadth, drawdowns and flow](docs/screens/en-overview.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/overview)
+[![Binance live ticker and closed-bar market breadth, drawdowns and flow](docs/screens/en-overview.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview)
 
 **Live feed** — Your browser connects directly to public Binance USDT-M data without an account or API key. At startup it selects up to 48 eligible altcoin perpetuals by rolling 24-hour quote volume, plus BTC and ETH as benchmarks. Reloading resamples the market and resets the watchlist.
 
@@ -14,20 +14,20 @@ After a market sell-off, how many altcoins have recovered half their losses? Whi
 
 Click any screenshot to open the view. These are real captures, so prices and event status will change. The top strip shows separate quote and 15-minute close times. WS indicates streaming quotes, REST indicates polling. Quotes older than 30 seconds are hidden. Restricted access never triggers a switch to simulated prices.
 
-| [Rotation](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/rotation) | [Market map](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/map) |
+| [Rotation](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/rotation) | [Market map](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/map) |
 | --- | --- |
-| [![Latest trades and closed-bar returns](docs/screens/en-rotation.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/rotation) | [![Altcoin 24-hour change heatmap](docs/screens/en-map.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/map) |
+| [![Latest trades and closed-bar returns](docs/screens/en-rotation.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/rotation) | [![Altcoin 24-hour change heatmap](docs/screens/en-map.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/map) |
 | Sort by volume or change and open a contract to inspect its chart. | Colour shows the 24-hour move. During an active deleveraging event both views switch to recovery analysis. |
 
-[**Inspect BTCUSDT on 15-minute candles**](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/BTCUSDT) — The latest trade in the header may differ from the last completed candle on the chart.
+[**Inspect BTCUSDT on 15-minute candles**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/symbol/BTCUSDT) — The latest trade in the header may differ from the last completed candle on the chart.
 
-[![BTCUSDT closed candles, volume, EMA20 and EMA200](docs/screens/en-symbol.png)](https://yamamoto789.github.io/binance-deleveraging-monitor/?lang=en#/symbol/BTCUSDT)
+[![BTCUSDT closed candles, volume, EMA20 and EMA200](docs/screens/en-symbol.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/symbol/BTCUSDT)
 
 The web demo uses up to 499 closed candles and shows the latest event reconstructable in that window. Run the full terminal for broader coverage, persistent archives and multi-venue features.
 
-**v1.0.0** retains the v0.5.0 configuration and database schema. [Back up before upgrading](docs/OPERATIONS.md). [Changelog](CHANGELOG.md) · [CI and release](docs/DEPLOYMENT.md#ci-and-release)
+**v1.0.1** retains the existing settings and SQLite schema 5. Docker users should mount the existing volume with the renamed `altcoin-market-terminal:v1.0.1` image. [Back up before upgrading](docs/OPERATIONS.md). [Changelog](CHANGELOG.md) · [CI and release](docs/DEPLOYMENT.md#ci-and-release)
 
-ARI in the interface stands for Altcoin Rotation Intelligence. The terminal is for research and monitoring only. It cannot place orders. Software releases and strategy validation are independent.
+The terminal is for research and monitoring only. It cannot place orders. Software releases and strategy validation are independent.
 
 ## What it does
 
@@ -77,14 +77,14 @@ ARI in the interface stands for Altcoin Rotation Intelligence. The terminal is f
   value independently; Opportunity Detail is available at
   `/arbitrage/:kind/:id`.
 
-Every frontend read goes through the repository seam to completed cached backend
-snapshots. A GET does not initiate an exchange request. Missing, stale, partial,
+In the full terminal, the frontend reads completed backend snapshots.
+A GET does not initiate an exchange request. Missing, stale, partial,
 empty, error, and unsupported states remain distinct, and unavailable fields are
-not converted to zero. English and Traditional Chinese are available on every
+not converted to zero. English, Traditional Chinese and Simplified Chinese are available on every
 route. See [docs/FRONTEND_COMPLETION_STATUS.md](docs/FRONTEND_COMPLETION_STATUS.md)
 for the milestone and verification ledger.
 
-The original interface references are retained as `*.dc.html`, `canvas.json`, and the documents under `handoff/`. No screenshots are fabricated or embedded in this release.
+The original interface references are retained as `*.dc.html`, `canvas.json`, and the documents under `handoff/`. The screenshots above come from the public live build.
 
 ## Architecture
 
@@ -233,5 +233,6 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
   value, workspaces, venue health, and operations.
 - **v0.5** — Worker-based recovery analysis, archived structure and automated releases.
 - **v1.0** — Stable interfaces, upgrade and restore guides, bilingual demo.
+- **v1.0.1** — Altcoin Market Terminal, public live data and Simplified Chinese.
 
 No profitability claim is implied by this roadmap.

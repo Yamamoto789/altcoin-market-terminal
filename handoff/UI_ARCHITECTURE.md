@@ -1,4 +1,4 @@
-# UI Architecture — Altcoin Rotation Intelligence
+# UI Architecture — Altcoin Market Terminal
 
 Companion to the design canvas. Everything here is decided; the React build
 should not re-litigate it.

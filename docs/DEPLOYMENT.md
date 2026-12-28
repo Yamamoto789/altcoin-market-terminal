@@ -42,14 +42,14 @@ WAL state. Test restore procedures on a separate path.
 Build and run on a Docker-capable host:
 
 ```bash
-docker build -t alt-monitor-backend:local .
+docker build -t altcoin-market-terminal:local .
 docker volume create alt-monitor-data
 docker run -d \
   --name alt-monitor-backend \
   --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v alt-monitor-data:/app/data \
-  alt-monitor-backend:local
+  altcoin-market-terminal:local
 ```
 
 The image installs the lockfile with `npm ci --omit=dev`, runs as the built-in
@@ -89,8 +89,8 @@ shutdown. Exchange readiness and the [public-feed soak](SOAK.md) are separate
 checks. The container test can also run locally.
 
 ```bash
-docker build -t binance-monitor:test .
-bash scripts/smoke-container.sh binance-monitor:test
+docker build -t altcoin-market-terminal:test .
+bash scripts/smoke-container.sh altcoin-market-terminal:test
 ```
 
 For a release, update the package version, lockfile and changelog, then land the
@@ -110,7 +110,7 @@ mkdir web
 tar -xzf web.tar.gz -C web
 ```
 
-The image is tagged `binance-monitor:vX.Y.Z`. Use it with the volume and
+The image is tagged `altcoin-market-terminal:vX.Y.Z`. Use it with the volume and
 loopback binding described above. Serve the extracted files with an SPA fallback
 to `index.html` and proxy `/api`. Publication does not alter a running server.
 Back up the closed SQLite database before an upgrade. For rollback, restore
@@ -118,8 +118,11 @@ the previous image, frontend and compatible database backup together.
 
 ## Standalone demo
 
-[GitHub Pages](https://yamamoto789.github.io/binance-deleveraging-monitor/) hosts
+[GitHub Pages](https://yamamoto789.github.io/altcoin-market-terminal/) hosts
 only the files from `demo-dist/`. Enable GitHub Actions as the Pages source.
+Use `?lang=en`, `?lang=zh-TW` or `?lang=zh-CN` before the route (for example,
+`?lang=zh-CN#/overview`). Without that parameter the terminal uses the saved
+language, defaulting to English.
 Verified pushes to main deploy this directory. Release tags package the separate
 API-backed frontend in `dist/`. The Pages build excludes the mock repository.
 

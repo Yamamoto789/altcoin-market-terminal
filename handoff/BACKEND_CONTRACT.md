@@ -1,4 +1,4 @@
-# Backend contract required — Altcoin Rotation Intelligence
+# Backend contract required — Altcoin Market Terminal
 
 For whoever implements the real Binance Futures backend. The UI is already
 written against `RotationRepository` in [`types.ts`](./types.ts); implement that

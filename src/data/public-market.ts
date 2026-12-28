@@ -48,7 +48,7 @@ async function refresh() {
   const start = Date.now()
   const { serverTime } = await feed.request<{ serverTime: number }>('/time')
   latency = Date.now() - start
-  if (!Number.isSafeInteger(serverTime) || Math.abs(serverTime - Date.now()) > 60_000) throw new Error('Check system time / 請確認系統時間')
+  if (!Number.isSafeInteger(serverTime) || Math.abs(serverTime - Date.now()) > 60_000) throw new Error('Check system time')
   const end = Math.floor((serverTime - 3000) / step) * step - 1
   const candles = new Map<string, MarketCandle[]>()
   const failures = new Map<string, string>()
@@ -66,7 +66,7 @@ async function refresh() {
   }
   const result = computeSnapshot({ ranking, candles, failures, tickers }, config)
   if (result.kind === 'unavailable' || result.market.computedAt !== end) {
-    throw new Error('Insufficient aligned Binance candles / 同期 K 線不足 · ' + result.market.symbols.length + '/' + ranking.length)
+    throw new Error('Insufficient aligned Binance candles · ' + result.market.symbols.length + '/' + ranking.length)
   }
   bars = candles
   state = result

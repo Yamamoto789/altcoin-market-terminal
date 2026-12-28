@@ -8,6 +8,7 @@ import {
   en,
   readInitialLocale,
   zhTW,
+  zhCN,
   writeLocale,
 } from '../src/i18n'
 import type { EmaState, FeedStatus, HealthStatus, MarketEvent, RecoveryAsset } from '../handoff/types'
@@ -252,11 +253,20 @@ class MemoryStorage {
 const storage = new MemoryStorage()
 assert.equal(readInitialLocale(storage), DEFAULT_LOCALE)
 assert.equal(DEFAULT_LOCALE, 'en')
+assert.deepEqual(Object.keys(zhCN).sort(), Object.keys(en).sort())
+assert.deepEqual(Object.keys(zhTW).sort(), Object.keys(en).sort())
+storage.setItem('binance-deleveraging-monitor.locale', 'zh-TW')
+assert.equal(readInitialLocale(storage), 'zh-TW')
+writeLocale('zh-CN', storage)
+assert.equal(readInitialLocale(storage), 'zh-CN')
+assert.equal(zhCN['shell.overview'], '总览')
+assert.equal(translateLiteral('Vol Z', 'zh-CN'), '成交额 Z 值')
+assert.equal(translateLiteral('Losing Bid', 'zh-TW'), '收復落後')
 writeLocale('zh-TW', storage)
 assert.equal(storage.getItem(LOCALE_STORAGE_KEY), 'zh-TW')
 assert.equal(readInitialLocale(storage), 'zh-TW')
 assert.equal(en['overview.noActiveTitle'], 'NO ACTIVE DELEVERAGING EVENT')
-assert.equal(zhTW['overview.noActiveTitle'], '目前沒有活躍的去槓桿事件')
+assert.equal(zhTW['overview.noActiveTitle'], '目前沒有去槓桿事件')
 
 // Locale is display-only: repository/wire enums remain byte-for-byte unchanged.
 const backendEnum: EmaState = 'EMA200_REJECTED'
@@ -322,7 +332,7 @@ const display = source('src/i18n/display.ts')
 assert.match(css, /\.q-fresh\s*\{\s*color:#3eb88c/)
 assert.match(css, /\.sec-region\s*\{\s*border-left:3px/)
 assert.match(css, /table\.rt th[\s\S]*?height: 28px/)
-assert.match(css, /\[data-locale='zh-TW'\] table\.rt th[\s\S]*?font-size: 9\.5px;[\s\S]*?letter-spacing: 0\.02em;[\s\S]*?text-transform: none;/)
+assert.match(css, /\[data-locale\|='zh'\] table\.rt th[\s\S]*?font-size: 9\.5px;[\s\S]*?letter-spacing: 0\.02em;[\s\S]*?text-transform: none;/)
 assert.match(arbitrage, /variant=\{row\.classification === 'ACTIONABLE' \? 'cls-act' : 'cls-theo'\}/)
 assert.match(arbitrage, /class-row-theo hatch/)
 assert.doesNotMatch(arbitrage, /cls-actionable|cls-theoretical/)
@@ -343,13 +353,13 @@ assert.match(structure, /\[130,118,96\]/)
 assert.match(structure, /DETAIL_COLUMN_WIDTHS = \[96, 62, 62, 72, 66, 68, 124, 100, 80\]/)
 assert.match(structure, /DETAIL_DROP_1280 = new Set\(\[4, 5\]\)/)
 assert.match(structure, /selected \? <table className="rt ms-table ms-detail-table w-full"/)
-assert.match(structure, /locale === 'zh-TW' \? '主動失衡' : headers\[5\]/)
+assert.match(structure, /locale !== 'en' \? zhText\(locale, '主動買賣差'\) : headers\[5\]/)
 assert.match(css, /\.ms-detail-table\s*\{\s*min-width:730px;/)
 const compactLiquidations = structure.indexOf('<th className="only-1280">')
 const fullLiquidations = structure.indexOf('{headers.slice(6, 10)')
 const stateTail = structure.indexOf('{headers.slice(10)')
 assert.ok(compactLiquidations > 0 && compactLiquidations < fullLiquidations && fullLiquidations < stateTail, '1280 Liquidations occupies slot 7 before fenced State')
-assert.match(structure, /'標的','價格 Δ','OI Δ','資金費率'.*'狀態','資料完整度','新鮮度'/)
+assert.match(structure, /'標的'.*'價格 Δ'.*'OI Δ'.*'資金費率'.*'狀態'.*'資料完整度'.*'時效'/)
 assert.match(rotation, /w-\[396px\].*shadow-\[-14px_0_24px/s)
 assert.doesNotMatch(operations, /<pre|JSON\.stringify/)
 assert.doesNotMatch(venues, /<pre|JSON\.stringify/)
@@ -368,9 +378,9 @@ assert.match(alerts, /\[108,\s*88,\s*184,\s*86,\s*94,\s*214,\s*84\]/)
 assert.doesNotMatch(symbol, /CURRENT MARKET|BACKEND FIELDS|\+ Watch|Liq cov/)
 assert.equal(zhTW['shell.arbitrage'], '套利機會')
 assert.equal(zhTW['symbol.currentMarket'], '當前市場')
-assert.equal(zhTW['overview.stressConditions'], '壓力判定條件')
-assert.equal(zhTW['rotation.savedScreens'], '已儲存篩選')
-assert.equal(translateLiteral('EARLY TURN', 'zh-TW'), '早期轉折')
+assert.equal(zhTW['overview.stressConditions'], '急跌判定條件')
+assert.equal(zhTW['rotation.savedScreens'], '已存篩選')
+assert.equal(translateLiteral('EARLY TURN', 'zh-TW'), '初步轉強')
 assert.equal(translateLiteral('Node', 'zh-TW'), 'Node.js 版本')
 assert.match(display, /FRESH: '資料即時'/)
 

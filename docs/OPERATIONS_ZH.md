@@ -1,10 +1,12 @@
-# 維運手冊（v1.0）
+# Altcoin Market Terminal 維運手冊（v1.0.1）
 
-[English](OPERATIONS.md) | 繁體中文
+[English](OPERATIONS.md) · 繁體中文 · [简体中文](OPERATIONS_ZH_CN.md)
 
-適用於單機安裝、從 v0.5.0 升級、SQLite 停機備份與還原、回退及故障排查。
+適用於單機安裝、從 v0.5.0 或 v1.0.0 升級、SQLite 停機備份與還原、回退及故障排查。
 部署背景與發版流程見 [DEPLOYMENT.md](DEPLOYMENT.md)，全部設定見
 [.env.example](../.env.example)。
+
+舊版使用者請保留原有的資料庫檔名、資料卷及路徑。映像已更名為 `altcoin-market-terminal`，容器名稱可沿用。若從原始碼安裝，請先確認 `origin` 指向官方倉庫，再以 `git remote set-url origin https://github.com/Yamamoto789/altcoin-market-terminal.git` 更新網址。
 
 ## 1. 使用前須知
 
@@ -30,7 +32,7 @@ volume 為 `alt-monitor-data`。若你的名稱不同，請自行替換。
 
 ### Linux amd64：API
 
-從[同一個 Release](https://github.com/Yamamoto789/binance-deleveraging-monitor/releases/tag/v1.0.0)
+從[同一個 Release](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.1)
 下載 `api-linux-amd64.tar.gz`、`web.tar.gz` 和 `SHA256SUMS` 到同一目錄。
 兩個壓縮檔都顯示 `OK` 才繼續。
 
@@ -43,7 +45,7 @@ docker run -d \
   --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v alt-monitor-data:/app/data \
-  binance-monitor:v1.0.0
+  altcoin-market-terminal:v1.0.1
 ```
 
 請保留 `127.0.0.1:`。Docker 直接公開的連接埠可能繞過 ufw 等主機防火牆規則。
@@ -53,9 +55,9 @@ docker run -d \
 ### Linux：網頁與反向代理
 
 ```bash
-sudo mkdir -p /var/www/alt-monitor/v1.0.0
-sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.0
-sudo ln -sfn /var/www/alt-monitor/v1.0.0 /var/www/alt-monitor/current
+sudo mkdir -p /var/www/alt-monitor/v1.0.1
+sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.1
+sudo ln -sfn /var/www/alt-monitor/v1.0.1 /var/www/alt-monitor/current
 ```
 
 nginx 設定範例，只在本機監聽：
@@ -93,8 +95,8 @@ server {
 發佈映像是 amd64，在 Apple Silicon 上只能模擬執行。建議在 Mac 上使用原始碼。
 
 ```bash
-git clone --branch v1.0.0 https://github.com/Yamamoto789/binance-deleveraging-monitor.git
-cd binance-deleveraging-monitor
+git clone --branch v1.0.1 https://github.com/Yamamoto789/altcoin-market-terminal.git
+cd altcoin-market-terminal
 npm ci
 npm run build
 npm start
@@ -220,7 +222,7 @@ echo "$BACKUP"
 `lsof` 必須沒有輸出才可複製。檢查結果應為 `ok` 和 `5`。若設定過
 `DATABASE_PATH`，請改用該路徑。請記下最後顯示的備份路徑。
 
-## 5. 從 v0.5.0 升級
+## 5. 從 v0.5.0 或 v1.0.0 升級
 
 資料庫遷移會在新版首次啟動時自動執行。停機期間的 K 線可以補回，即時清算資料無法
 補回。跨版本變更請先看 [CHANGELOG.md](../CHANGELOG.md)。
@@ -232,7 +234,7 @@ echo "$BACKUP"
    這個標籤命令只在升級前執行一次。
 
    ```bash
-   docker tag "$(docker inspect --format '{{.Image}}' alt-monitor-backend)" binance-monitor:rollback
+   docker tag "$(docker inspect --format '{{.Image}}' alt-monitor-backend)" altcoin-market-terminal:rollback
    ```
 
 3. 完成第 4 節的備份**與驗證**。
@@ -245,7 +247,7 @@ echo "$BACKUP"
      --restart unless-stopped \
      -p 127.0.0.1:8787:8787 \
      -v alt-monitor-data:/app/data \
-     binance-monitor:v1.0.0
+     altcoin-market-terminal:v1.0.1
    ```
 
 5. 確認日誌有 `storage.ready`，沒有 `storage.disabled`。
@@ -268,7 +270,7 @@ echo "$BACKUP"
 
 ```bash
 git fetch --tags
-git checkout v1.0.0
+git checkout v1.0.1
 npm ci
 npm run build
 npm start
@@ -296,24 +298,24 @@ docker rm alt-monitor-backend
 docker volume create alt-monitor-data-rollback
 docker run --rm -i --network none --user 0 \
   -v alt-monitor-data-rollback:/data --entrypoint tar \
-  binance-monitor:rollback -C /data -xzpf - < "$BACKUP/data.tar.gz"
+  altcoin-market-terminal:rollback -C /data -xzpf - < "$BACKUP/data.tar.gz"
 docker run -d \
   --name alt-monitor-backend \
   --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v alt-monitor-data-rollback:/app/data \
-  binance-monitor:rollback
+  altcoin-market-terminal:rollback
 ```
 
 加回原本的環境設定，將網頁 `current` 連結指回舊版目錄，再依第 3 節檢查
 `storage.enabled` 和自選清單。
 
 若只是還原資料、不回退版本，步驟相同，但把最後的映像換成
-`binance-monitor:v1.0.0`。舊備份會在啟動時自動遷移。
+`altcoin-market-terminal:v1.0.1`。舊備份會在啟動時自動遷移。
 
 ### macOS 或直接執行
 
-先停止服務，並將第一行換成實際的備份路徑。現有檔案要**全部移開**，避免舊的
+以下以回退到 v1.0.0 為例。請使用與備份相符的版本。先停止服務，並將第一行換成實際的備份路徑。現有檔案要**全部移開**，避免舊的
 `-wal` 與還原的主檔混用。
 
 ```bash
@@ -322,7 +324,7 @@ ASIDE=".data/replaced-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$ASIDE"
 mv .data/deleveraging-monitor.sqlite* "$ASIDE"/
 cp -p "$BACKUP"/deleveraging-monitor.sqlite* .data/
-git checkout v0.5.0
+git checkout v1.0.0
 npm ci
 npm run build
 npm start

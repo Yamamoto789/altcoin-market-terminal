@@ -1,14 +1,24 @@
 # Changelog
 
+## v1.0.1 — Altcoin Market Terminal
+
+- Rename the application, repository, npm package and Docker image to Altcoin Market Terminal (AMT). The new image is `altcoin-market-terminal:v1.0.1`.
+- Add Simplified Chinese throughout the terminal, refresh Traditional Chinese trading terminology and preserve existing language preferences.
+- Open the live demo in [English](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview), [繁體中文](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-TW#/overview) or [简体中文](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/overview).
+- Stream Binance public tickers with REST fallback. The browser analyzes up to 48 eligible altcoin perpetuals and two benchmarks using closed 15-minute candles. The release web archive continues to use the full backend.
+- Keep API v1, recovery-1 and SQLite schema 5. Existing database paths, settings and Docker volumes remain compatible. Back up before upgrading.
+
+[Installation](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.1/docs/OPERATIONS.md) · [繁體中文](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.1/docs/OPERATIONS_ZH.md) · [简体中文](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.1/docs/OPERATIONS_ZH_CN.md)
+
 ## v1.0.0 — Stable research terminal
 
-- Explore the [interactive demo](https://yamamoto789.github.io/binance-deleveraging-monitor/) with generated data. Both READMEs now link annotated examples to the corresponding terminal views.
+- Introduce the original interactive demo with generated data. Both READMEs now link annotated examples to the corresponding terminal views.
 - Publish a 1.x compatibility policy and bilingual installation, backup, upgrade, rollback and troubleshooting guides. Node.js 26 is the supported runtime.
 - Expose software, API, recovery model and SQLite versions at `GET /api/version`. New research summaries identify the software and model independently of Frozen V1.
 - Reject unknown migration sequences and include SQLite availability in Docker health checks. Fix chart cleanup when leaving a symbol.
 - Check bilingual demo navigation in CI and deploy a separate static build on GitHub Pages. The release web archive still uses the live API.
 
-**Upgrade from 0.5.0** — Stop the service and back up data and settings first. Schema 5 and existing configuration are retained. For rollback, restore matching data and binaries. See the [operator guide](https://github.com/Yamamoto789/binance-deleveraging-monitor/blob/v1.0.0/docs/OPERATIONS.md) or [繁體中文維運手冊](https://github.com/Yamamoto789/binance-deleveraging-monitor/blob/v1.0.0/docs/OPERATIONS_ZH.md).
+**Upgrade from 0.5.0** — Stop the service and back up data and settings first. Schema 5 and existing configuration are retained. For rollback, restore matching data and binaries. See the [operator guide](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.0/docs/OPERATIONS.md) or [繁體中文維運手冊](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.0/docs/OPERATIONS_ZH.md).
 
 The recovery definitions are unchanged. This software release includes no new trading-performance or out-of-sample claim.
 

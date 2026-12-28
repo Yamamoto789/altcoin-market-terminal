@@ -1,3 +1,4 @@
+import { zhText } from '@/i18n/labels'
 /**
  * Terminal primitives. Every one of these is drawn on the design canvas;
  * the sizes and colours here are transcribed, not invented.
@@ -359,10 +360,10 @@ export function StaleRibbon({ since }: { since: string }) {
   const { locale } = useI18n()
   return (
     <div role="status" className="flex shrink-0 items-center gap-2 border-b border-rule bg-[#12100C] px-3 py-[6px]">
-      <Badge variant="b-warn">{locale === 'zh-TW' ? '資料過時' : 'STALE'}</Badge>
+      <Badge variant="b-warn">{locale !== 'en' ? zhText(locale, '資料過期') : 'STALE'}</Badge>
       <span className="n text-[10px] text-ink-2">
-        {locale === 'zh-TW'
-          ? `後端標記此快照已過時；以下數值計算於 ${since}。`
+        {locale !== 'en'
+          ? (locale === 'zh-CN' ? `数据尚未更新，以下数值计算于 ${since}。` : `資料尚未更新，以下數值計算於 ${since}。`)
           : `The backend marks this snapshot stale. Figures below were computed ${since}.`}
       </span>
     </div>
@@ -382,10 +383,10 @@ export function CoverageWarning({
   const { locale } = useI18n()
   return (
     <div className="flex items-center gap-[11px] border-b border-[#4C3E1D] bg-[#12100C] px-3 py-[9px]">
-      <Badge variant="b-warn">{requested - computed} {locale === 'zh-TW' ? '排除' : 'EXCLUDED'}</Badge>
+      <Badge variant="b-warn">{requested - computed} {locale !== 'en' ? '排除' : 'EXCLUDED'}</Badge>
       <span className="n flex-1 text-[10.5px] text-ink-2">
-        {locale === 'zh-TW'
-          ? `已計算 ${computed} / ${requested} 檔標的；百分位僅以完成計算的樣本排名。`
+        {locale !== 'en'
+          ? (locale === 'zh-CN' ? `已计算 ${computed} / ${requested} 个标的，百分位仅依已完成计算的标的排名。` : `已計算 ${computed} / ${requested} 個標的，百分位僅依已完成計算的標的排名。`)
           : `${computed} of ${requested} symbols computed. Percentiles are ranked against the computed set only.`}
       </span>
       <span className="n text-[10px] text-ink-3">

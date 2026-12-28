@@ -1,8 +1,8 @@
-# Binance Deleveraging Monitor — 中文開發交接文檔
+# Altcoin Market Terminal — 中文開發交接文檔
 
 > 這是 v0.1.0 的歷史紀錄。版本、倉庫狀態與啟動方式可能已變更。請先查看 [目前說明](README_ZH.md)、[更新紀錄](CHANGELOG.md) 和 [系統架構](docs/ARCHITECTURE.md)。
 
-**Repository：** `Yamamoto789/binance-deleveraging-monitor`  
+**Repository：** `Yamamoto789/altcoin-market-terminal`
 **目前版本：** `v0.1.0 — Research MVP`  
 **Repository 可見性：** Private  
 **Default branch：** `main`  
@@ -12,7 +12,7 @@
 
 ## 1. 專案定位
 
-Binance Deleveraging Monitor 是一個針對 **Binance USDT-M 永續合約市場** 的橫截面去槓桿、恢復與市場結構研究終端。
+Altcoin Market Terminal 是一個針對 **Binance USDT-M 永續合約市場** 的橫截面去槓桿、恢復與市場結構研究終端。
 
 最初目標是取代人工逐一打開 TradingView 圖表的流程，當市場出現廣泛山寨幣下跌、清算或去槓桿事件後，可以批量回答：
 
@@ -319,7 +319,7 @@ Frozen research specification 及 compact research outputs 已保留在 reposito
 
 ```bash
 git clone <repo>
-cd binance-deleveraging-monitor
+cd altcoin-market-terminal
 npm ci
 ```
 

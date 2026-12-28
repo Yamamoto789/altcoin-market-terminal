@@ -1,5 +1,5 @@
 /**
- * Altcoin Rotation Intelligence — domain model.
+ * Altcoin Market Terminal — domain model.
  *
  * This file is the boundary between UI and data. Components import from here
  * and nothing else; no component may import an exchange SDK, a fetch wrapper,

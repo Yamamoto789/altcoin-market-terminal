@@ -1,3 +1,4 @@
+import { zhText } from '@/i18n/labels'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAppData } from '@/data/app-state'
@@ -36,7 +37,7 @@ function ClosedMoves({ bars }: { bars?: Candle[] }) {
 
 export default function PublicBoard({ view }: { view: 'rotation' | 'map' | 'symbol' | 'watchlist' }) {
   const { t, locale } = useI18n()
-  const zh = locale === 'zh-TW'
+  const zh = locale !== 'en'
   const { symbol = '' } = useParams()
   const { health, state } = useAppData()
   const repo = useRepository()
@@ -52,28 +53,28 @@ export default function PublicBoard({ view }: { view: 'rotation' | 'map' | 'symb
   const selected = quotes.get(symbol)
   const bars = repo.candles?.(symbol)
   const title = { rotation: t('shell.rotation'), map: t('shell.marketMap'), watchlist: t('shell.watchlist'), symbol }[view]
-  const pending = state === 'INITIALIZING' ? (zh ? '正在載入 Binance 行情…' : 'Loading Binance…') :
-    state === 'ERROR' ? (zh ? '行情無法更新' : 'Market data unavailable') : (zh ? '此樣本沒有符合的幣種' : 'No matching symbols in this sample')
+  const pending = state === 'INITIALIZING' ? (zh ? zhText(locale, '正在載入 Binance 行情…') : 'Loading Binance…') :
+    state === 'ERROR' ? (zh ? zhText(locale, '行情無法更新') : 'Market data unavailable') : (zh ? zhText(locale, '目前追蹤的幣種中沒有符合條件的項目') : 'No matching symbols in this sample')
   const toggle = (s: string) => <button type="button" className="btn" disabled={list.locked(s)} onClick={() => list.toggle(s)}
     aria-label={(list.has(s) ? (zh ? '移除 ' : 'Remove ') : (zh ? '加入 ' : 'Add ')) + s}>{list.has(s) ? '★' : '☆'}</button>
   const fresh = (at: number) => now - at <= 30_000
   return <AppShell module={title} status={[
     { key: 'Binance', value: 'USDT-M' },
-    { key: zh ? '收盤' : 'Closed', value: health?.computedAt ? utcClock(health.computedAt) : '—' },
+    { key: zh ? zhText(locale, '收盤') : 'Closed', value: health?.computedAt ? utcClock(health.computedAt) : '—' },
   ]} keys={[]}>
     <div className="flex h-16 shrink-0 items-center gap-4 border-b border-rule-2 bg-panel px-5">
       <h2 className="text-base font-semibold text-ink-hi">{title}</h2>
       {view === 'symbol' ? <>
         {selected && fresh(selected.at) && <strong className="n text-base" style={{ color: color(selected.change) }}>{price(selected.price)} · {signedPct(selected.change, 2)} 24h</strong>}
         {selected && toggle(symbol)}
-        <span className="n ml-auto text-xs text-ink-2">15m · {zh ? '已收盤' : 'Closed'} · <span style={{ color: INK.ema20 }}>EMA20</span> · EMA200</span>
+        <span className="n ml-auto text-xs text-ink-2">15m · {zh ? zhText(locale, '已收盤') : 'Closed'} · <span style={{ color: INK.ema20 }}>EMA20</span> · EMA200</span>
         <Link className="btn" to="/rotation">← {t('shell.rotation')}</Link>
       </> : <>
-        <span className="text-xs text-ink-2">{zh ? '最新成交與 24h 行情 · 15m／1h／6h 採收盤價' : 'Last trade and rolling 24h · 15m / 1h / 6h use closed bars'}</span>
+        <span className="text-xs text-ink-2">{zh ? zhText(locale, '最新成交價與 24 小時漲跌幅 · 15m／1h／6h 依收盤價計算') : 'Last trade and rolling 24h · 15m / 1h / 6h use closed bars'}</span>
         <div className="ml-auto flex items-center gap-2">
-          {view !== 'watchlist' && <input className="n border border-rule-2 bg-bg px-3 py-1.5 text-xs" aria-label={zh ? '搜尋幣種' : 'Search symbols'} placeholder={zh ? '搜尋幣種' : 'Search symbols'} value={filter} onChange={e => setFilter(e.target.value)} />}
-          <button className={sort === 'volume' ? 'btn pri' : 'btn'} onClick={() => setSort('volume')}>{zh ? '成交額' : 'Volume'} ↓</button>
-          <button className={sort === 'change' ? 'btn pri' : 'btn'} onClick={() => setSort('change')}>{zh ? '漲跌幅' : 'Change'} ↓</button>
+          {view !== 'watchlist' && <input className="n border border-rule-2 bg-bg px-3 py-1.5 text-xs" aria-label={zh ? zhText(locale, '搜尋幣種') : 'Search symbols'} placeholder={zh ? zhText(locale, '搜尋幣種') : 'Search symbols'} value={filter} onChange={e => setFilter(e.target.value)} />}
+          <button className={sort === 'volume' ? 'btn pri' : 'btn'} onClick={() => setSort('volume')}>{zh ? zhText(locale, '成交額') : 'Volume'} ↓</button>
+          <button className={sort === 'change' ? 'btn pri' : 'btn'} onClick={() => setSort('change')}>{zh ? zhText(locale, '漲跌幅') : 'Change'} ↓</button>
         </div>
       </>}
     </div>
@@ -88,8 +89,8 @@ export default function PublicBoard({ view }: { view: 'rotation' | 'map' | 'symb
         </Link>)}
       </div> : <div className="min-h-0 overflow-auto">
         <table className="rt w-full"><thead><tr>
-          <th className="l">{zh ? '標的' : 'Symbol'}</th><th>{zh ? '最新成交價' : 'Last price'}</th><th>24h %</th>
-          <th>15m %</th><th>1h %</th><th>6h %</th><th>24h USDT</th><th>{zh ? '報價時間' : 'Ticker'}</th><th>{t('shell.watchlist')}</th>
+          <th className="l">{zh ? zhText(locale, '標的') : 'Symbol'}</th><th>{zh ? zhText(locale, '最新成交價') : 'Last price'}</th><th>24h %</th>
+          <th>15m %</th><th>1h %</th><th>6h %</th><th>24h USDT</th><th>{zh ? zhText(locale, '報價時間') : 'Ticker'}</th><th>{t('shell.watchlist')}</th>
         </tr></thead><tbody>{rows.map(q => <tr key={q.symbol}>
           <td className="l"><Link className="n text-ink-hi hover:underline" to={'/symbol/' + q.symbol}>{q.symbol} ↗</Link></td>
           <td className="n">{fresh(q.at) ? price(q.price) : '—'}</td>

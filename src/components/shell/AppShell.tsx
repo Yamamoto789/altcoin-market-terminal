@@ -123,11 +123,12 @@ function ChartLegendFooter() {
 
 function LanguageSelector() {
   const { locale, setLocale, t } = useI18n()
-  const locales: Locale[] = ['en', 'zh-TW']
+  const locales: Locale[] = ['en', 'zh-TW', 'zh-CN']
   const chooseWithArrow = (event: KeyboardEvent<HTMLButtonElement>, current: Locale) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    const next = current === 'en' ? 'zh-TW' : 'en'
+    const step = event.key === 'ArrowRight' ? 1 : -1
+    const next = locales[(locales.indexOf(current) + step + locales.length) % locales.length]
     setLocale(next)
     event.currentTarget.closest('[role="group"]')
       ?.querySelector<HTMLButtonElement>(`button[data-locale="${next}"]`)
@@ -150,7 +151,7 @@ function LanguageSelector() {
             onKeyDown={(event) => chooseWithArrow(event, item)}
             onClick={() => setLocale(item)}
           >
-            {item === 'en' ? 'EN' : '繁中'}
+            {item === 'en' ? 'EN' : item === 'zh-TW' ? '繁中' : '简中'}
           </button>
         </span>
       ))}
@@ -221,10 +222,10 @@ function TopBar({ module, extra }: { module: string; extra?: ReactNode }) {
         <BrandMark />
         <div>
           <div className="n text-[11px] leading-none font-semibold tracking-[0.16em] text-ink-hi">
-            ARI
+            AMT
           </div>
           <div className="mt-[2px] font-sans text-[9.5px] leading-[1.2] text-ink-3">
-            ROTATION INTEL
+            MARKET TERMINAL
           </div>
         </div>
       </div>
@@ -320,7 +321,10 @@ function ShellNotices() {
   const { state, error, eventSnapshot, health, refreshing, reload } = useAppData()
   const watchlist = useWatchlist()
   const source = useDataSource()
-  const { t } = useI18n()
+  const { t, tr } = useI18n()
+  const errorMessage = source === 'public'
+    ? error?.message.replace(/Check system time|Insufficient aligned Binance candles/, tr)
+    : error?.message
   const dataAt = eventSnapshot?.computedAt ?? health?.computedAt ?? null
   const watchlistError = watchlist.writeError ?? (watchlist.ready ? null : watchlist.readError)
   return (
@@ -330,14 +334,14 @@ function ShellNotices() {
         <div role="note" className="flex shrink-0 items-center gap-[11px] border-b border-[#3b2e5c] bg-[#120e1d] px-3 py-[7px]">
           <Badge variant="b-fomo">{t('shell.demoTitle')}</Badge>
           <span className="text-[10.5px] text-ink">{t('shell.demoBody')}</span>
-          <a className="ml-auto text-[11px] text-ink-hi underline underline-offset-2" href="https://github.com/Yamamoto789/binance-deleveraging-monitor" target="_blank" rel="noreferrer">GitHub ↗</a>
+          <a className="ml-auto text-[11px] text-ink-hi underline underline-offset-2" href="https://github.com/Yamamoto789/altcoin-market-terminal" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
       ) : null}
       {state === 'ERROR' ? (
         <ErrorBanner
           title={t('shell.appErrorTitle')}
           detail={[
-            error?.message,
+            errorMessage,
             dataAt === null ? t('shell.nothingCached') : `${t('shell.frozenAt')} ${snapshotStamp(dataAt)}`,
           ].filter(Boolean).join(' · ')}
           action={<RetryButton busy={refreshing} onClick={reload} />}
@@ -380,7 +384,7 @@ export function AppShell({
   const { event, health } = useAppData()
   const { locale, t } = useI18n()
   useEffect(() => {
-    document.title = `${module} · Altcoin Rotation Intelligence`
+    document.title = `${module} · Altcoin Market Terminal`
   }, [module])
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-bg" data-locale={locale}>

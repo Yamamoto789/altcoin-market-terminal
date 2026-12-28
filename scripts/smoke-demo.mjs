@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 
 // CI supplies deterministic exchange responses outside the app. Screenshots
 // and --live always require a working public feed, never the test fixture.
-const base = 'https://yamamoto789.github.io/binance-deleveraging-monitor/'
+const base = 'https://yamamoto789.github.io/altcoin-market-terminal/'
 const capture = process.argv.includes('--screenshots')
 const deployed = process.argv.includes('--published')
 const live = capture || deployed || process.argv.includes('--live')
@@ -43,7 +43,7 @@ if (!deployed) assert.ok(!(await readdir('demo-dist/assets')).some(name => name.
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   if (capture) await mkdir('docs/screens', { recursive: true })
-  for (const locale of ['en', 'zh-TW']) {
+  for (const locale of ['en', 'zh-TW', 'zh-CN']) {
     const page = await browser.newPage({ viewport: { width: 1580, height: 1024 }, timezoneId: 'UTC' })
     page.setDefaultTimeout(live ? 45000 : 15000)
     page.on('pageerror', error => errors.push(error.message))
@@ -70,6 +70,9 @@ try {
     await page.goto(base + '?lang=' + locale + '#/overview')
     await page.locator('[data-price="BTCUSDT"]').waitFor()
     await page.locator('[data-tape]').filter({ hasText: /15m \d+ [A-Z]/ }).waitFor()
+    assert.match(await page.title(), /Altcoin Market Terminal$/)
+    const overview = { en: /overview/i, 'zh-TW': /總覽/, 'zh-CN': /总览/ }
+    await page.locator('nav a.on').filter({ hasText: overview[locale] }).first().waitFor()
     if (!live) {
       const send = (at, price) => socket.send(JSON.stringify([{ e: '24hrTicker', s: 'BTCUSDT', C: at, c: price, P: '2', q: '999999' }]))
       send(Date.now(), '105')
@@ -104,6 +107,12 @@ try {
       }
     }
     if (!live) {
+      const next = locale === 'zh-CN' ? 'zh-TW' : 'zh-CN'
+      await page.locator('button[data-locale="' + next + '"]').click()
+      await page.waitForFunction(lang => document.documentElement.lang === lang, next)
+      assert.equal(new URL(page.url()).searchParams.get('lang'), next)
+      assert.equal(new URL(page.url()).hash, '#/events')
+      assert.equal(await page.evaluate(() => localStorage.getItem('altcoin-market-terminal.locale')), next)
       blocked = true
       await page.reload()
       await page.getByText(/Binance HTTP 451/).first().waitFor()
@@ -112,7 +121,7 @@ try {
     await page.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Bilingual demo passed:', live ? 'public Binance' : 'isolated CI, socket ordering, REST fallback and blocked access')
+  console.log('Trilingual demo passed:', live ? 'public Binance' : 'isolated CI, socket ordering, REST fallback and blocked access')
 } finally {
   await browser.close()
 }
