@@ -42,6 +42,40 @@ export interface EventEpisode {
   manual: boolean
 }
 
+export type CooldownStatus = 'NOT_STARTED' | 'INCOMPLETE' | 'COMPLETE'
+
+/** Stress that returned while the cooldown kept the detector from opening an event. */
+export interface CooldownStressWave {
+  startedAt: number
+  lastStressAt: number
+  /** First bar of the confirmed inactive run, or null when the wave was still open. */
+  clearedAt: number | null
+  endedBy: 'CLEARED' | 'COOLDOWN_END' | 'HISTORY_END'
+  stressBars: number
+  /** Bars inside the wave that were absent or below the coverage floor. */
+  unobservedBars: number
+  /** First through last stress bar. A lower bound unless the wave cleared. */
+  durationHours: number
+  medianStressPeak: StressComponentPeak
+  tailStressPeak: StressComponentPeak
+  breadthStressPeak: StressComponentPeak
+  /** The median drawdown was worse than the peak recorded for the event itself. */
+  deeperThanEvent: boolean
+}
+
+export interface CooldownStressRecord {
+  eventDetectedAt: number
+  status: CooldownStatus
+  /** Known-at time of the bar that confirmed the exit. */
+  startedAt: number | null
+  /** Known-at time of the last cooldown bar. Null when history stops first. */
+  endedAt: number | null
+  observedBars: number
+  /** Stress on these bars is unknown. Zero waves does not rule it out. */
+  unobservedBars: number
+  waves: CooldownStressWave[]
+}
+
 export interface DetectEventOptions {
   windowBars: number
   stress: EventStressConfig
@@ -217,6 +251,75 @@ export function detectEventEpisodes(
   }
   if (detectedIndex !== null) episodes.push(buildEpisode(diagnostics, detectedIndex, Math.max(detectedIndex, lastStressIndex), null, onset, false))
   return episodes
+}
+
+/** Bars absent from the history between two consecutive diagnostics. */
+const absentBars = (previous: MarketStressDiagnostic, next: MarketStressDiagnostic) =>
+  Math.max(0, Math.round((next.barOpenAt - previous.barCloseAt - 1) / (next.barCloseAt + 1 - next.barOpenAt)))
+
+/**
+ * Describe stress inside each cooldown without feeding it back into detection.
+ * Pass the diagnostics and settings that produced the episodes. A wave ends on
+ * the detector's own exit rule, so a brief pause does not split it in two.
+ */
+export function recordCooldownStress(
+  diagnostics: MarketStressDiagnostic[], episodes: EventEpisode[], exitConfirmBars: number, cooldownBars: number,
+): CooldownStressRecord[] {
+  const indexByKnownAt = new Map(diagnostics.map((item, index) => [item.knownAt, index]))
+  return episodes.map((episode) => {
+    if (episode.recoveredAt === null) {
+      return { eventDetectedAt: episode.eventDetectedAt, status: 'NOT_STARTED', startedAt: null, endedAt: null, observedBars: 0, unobservedBars: 0, waves: [] }
+    }
+    const recoveredIndex = indexByKnownAt.get(episode.recoveredAt)
+    if (recoveredIndex === undefined) throw new Error('Cooldown stress requires the diagnostics that produced the episodes')
+    const confirmedIndex = recoveredIndex + exitConfirmBars - 1
+    const waves: CooldownStressWave[] = []
+    let observedBars = 0, unobservedBars = 0, inactiveRun = 0
+    let lastIndex = confirmedIndex, firstStressIndex = -1, lastStressIndex = -1
+    const closeWave = (endedBy: CooldownStressWave['endedBy'], clearedAt: number | null) => {
+      const bars = diagnostics.slice(firstStressIndex, lastStressIndex + 1)
+      const observed = bars.filter((item) => item.sufficientCoverage)
+      const first = bars[0], last = bars.at(-1)!
+      const medianPeak = minimumPeak(observed, (item) => item.medianDrawdownPct)
+      const tailPeak = minimumPeak(observed, (item) => item.drawdownP10Pct)
+      const breadthPeak = maximumPeak(observed, (item) => item.breadthDown20Pct * 10_000 + item.breadthDown15Pct * 100 + item.breadthDown10Pct)
+      waves.push({
+        startedAt: first.knownAt, lastStressAt: last.knownAt, clearedAt, endedBy,
+        stressBars: bars.filter((item) => item.stressActive).length,
+        unobservedBars: bars.reduce((sum, item, index) => sum + (index ? absentBars(bars[index - 1], item) : 0) + (item.sufficientCoverage ? 0 : 1), 0),
+        durationHours: (last.barCloseAt + 1 - first.barOpenAt) / 3_600_000,
+        medianStressPeak: { at: medianPeak.knownAt, value: medianPeak.medianDrawdownPct },
+        tailStressPeak: { at: tailPeak.knownAt, value: tailPeak.drawdownP10Pct },
+        breadthStressPeak: { at: breadthPeak.knownAt, value: breadthPeak.breadthDown20Pct },
+        deeperThanEvent: medianPeak.medianDrawdownPct < episode.medianStressPeak.value,
+      })
+      firstStressIndex = -1
+    }
+    // As in detection, only adequately covered bars consume the cooldown.
+    for (let index = confirmedIndex + 1; index < diagnostics.length && observedBars < cooldownBars; index += 1) {
+      const diagnostic = diagnostics[index]
+      const absent = absentBars(diagnostics[index - 1], diagnostic)
+      lastIndex = index
+      unobservedBars += absent
+      if (absent) inactiveRun = 0
+      if (!diagnostic.sufficientCoverage) { unobservedBars += 1; inactiveRun = 0; continue }
+      observedBars += 1
+      if (diagnostic.stressActive) {
+        if (firstStressIndex < 0) firstStressIndex = index
+        lastStressIndex = index
+        inactiveRun = 0
+      } else if (firstStressIndex >= 0 && ++inactiveRun >= exitConfirmBars) {
+        closeWave('CLEARED', diagnostics[index - exitConfirmBars + 1].knownAt)
+      }
+    }
+    const complete = !(observedBars < cooldownBars)
+    if (firstStressIndex >= 0) closeWave(complete ? 'COOLDOWN_END' : 'HISTORY_END', null)
+    return {
+      eventDetectedAt: episode.eventDetectedAt, status: complete ? 'COMPLETE' : 'INCOMPLETE',
+      startedAt: diagnostics[confirmedIndex].knownAt, endedAt: complete ? diagnostics[lastIndex].knownAt : null,
+      observedBars, unobservedBars, waves,
+    }
+  })
 }
 
 const align = (timestamp: number, intervalMs: number) => Math.floor(timestamp / intervalMs) * intervalMs

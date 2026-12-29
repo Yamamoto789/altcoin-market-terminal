@@ -32,6 +32,12 @@ for (const contract of ['npm ci', 'npm run dev', 'npm start', 'docker build', '/
   assert.equal(deployment.includes(contract), true, `deployment guide is missing ${contract}`)
 }
 
+for (const file of ['OPERATIONS.md', 'OPERATIONS_ZH.md', 'OPERATIONS_ZH_CN.md']) {
+  const guide = readFileSync('docs/' + file, 'utf8')
+  const expected = guide.split('\n').find(line => line.trimStart().startsWith("`softwareVersion`"))
+  assert.ok(expected?.includes('`' + packageJson.version + '`'), file + ' must check the current release')
+}
+
 const tag = 'v' + packageJson.version
 const notesFor = (value: string) => spawnSync(process.execPath, ['scripts/release-notes.mjs', value], { encoding: 'utf8' })
 const release = notesFor(tag)

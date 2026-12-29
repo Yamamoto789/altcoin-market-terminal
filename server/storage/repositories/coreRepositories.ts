@@ -1,3 +1,5 @@
+import { sampleCapacity } from '../capacity.ts'
+import { decodeSnapshot, encodeSnapshot } from '../snapshotCodec.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { StorageDatabase } from '../database.ts'
 import type {
@@ -219,7 +221,7 @@ export class EventSnapshotRepository {
     this.database.prepare(`
       INSERT INTO event_snapshots (event_id, snapshot_kind, computed_at, payload_json, coverage_json) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(event_id, snapshot_kind, computed_at) DO UPDATE SET payload_json=excluded.payload_json, coverage_json=excluded.coverage_json
-    `).run(eventId, kind, timestamp(computedAt, 'computedAt'), encode(payload), encode(coverage))
+    `).run(eventId, kind, timestamp(computedAt, 'computedAt'), encodeSnapshot(encode(payload)), encode(coverage))
   }
 
   latestRotationAt(eventId: string): number | null {
@@ -231,7 +233,7 @@ export class EventSnapshotRepository {
   overviewAt(eventId: string, computedAt: number): unknown {
     const row = this.database.prepare("SELECT payload_json FROM event_snapshots WHERE event_id=? AND snapshot_kind='OVERVIEW' AND computed_at=?")
       .get(eventId, computedAt) as { payload_json: string } | undefined
-    return row ? decode(row.payload_json) : null
+    return row ? decodeSnapshot(row.payload_json) : null
   }
 
   latest(eventId: string, kind: string): { computedAt: number; payload: unknown; coverage: unknown } | null {
@@ -239,7 +241,7 @@ export class EventSnapshotRepository {
       SELECT computed_at, payload_json, coverage_json FROM event_snapshots
       WHERE event_id = ? AND snapshot_kind = ? ORDER BY computed_at DESC LIMIT 1
     `).get(eventId, kind) as Record<string, unknown> | undefined
-    return row ? { computedAt: Number(row.computed_at), payload: decode(String(row.payload_json)), coverage: decode(String(row.coverage_json)) } : null
+    return row ? { computedAt: Number(row.computed_at), payload: decodeSnapshot(String(row.payload_json)), coverage: decode(String(row.coverage_json)) } : null
   }
 }
 
@@ -247,7 +249,7 @@ export class EventSymbolRepository {
   constructor(private readonly storage: StorageDatabase) {}
 
   saveMany(eventId: string, computedAt: number, entries: { symbol: string; payload: unknown }[], coverage: unknown): void {
-    this.saveEncoded(eventId, computedAt, new Map(entries.map(entry => [entry.symbol, encode(entry.payload)])), coverage)
+    this.saveEncoded(eventId, computedAt, new Map(entries.map(entry => [entry.symbol, encodeSnapshot(encode(entry.payload))])), coverage)
   }
 
   saveEncoded(eventId: string, computedAt: number, details: ReadonlyMap<string, string>, coverage: unknown): void {
@@ -268,7 +270,7 @@ export class EventSymbolRepository {
       SELECT computed_at, payload_json, coverage_json FROM event_symbol_snapshots
       WHERE event_id = ? AND symbol = ?
     `).get(eventId, symbol.toUpperCase()) as Record<string, unknown> | undefined
-    return row ? { computedAt: Number(row.computed_at), payload: decode(String(row.payload_json)), coverage: decode(String(row.coverage_json)) } : null
+    return row ? { computedAt: Number(row.computed_at), payload: decodeSnapshot(String(row.payload_json)), coverage: decode(String(row.coverage_json)) } : null
   }
 }
 
@@ -522,6 +524,8 @@ export class AlertRepository {
 
 export class MaintenanceRepository {
   constructor(private readonly storage: StorageDatabase) {}
+
+  capacity() { return sampleCapacity(this.storage.path) }
 
   prune(policy: RetentionPolicy): RetentionResult {
     const startedAt = Date.now()

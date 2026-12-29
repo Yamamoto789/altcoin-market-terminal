@@ -3,7 +3,7 @@ import { modelConfig } from '../server/config/model.ts'
 import { parseArgs, numberList, researchUniverse, timestampArg, toCsv, writeResearchOutput } from '../server/research/cli.ts'
 import { buildHistoricalUniverse, type HistoricalUniverseConfig } from '../server/research/historicalUniverse.ts'
 import { auditCandleSeries, ResearchHistoryLoader } from '../server/research/historyLoader.ts'
-import { detectHistoricalEvents, runMultiEventValidation, type MultiEventResearchConfig } from '../server/research/researchPipeline.ts'
+import { cooldownStressRows, detectHistoricalEvents, historicalCooldownStress, runMultiEventValidation, type MultiEventResearchConfig } from '../server/research/researchPipeline.ts'
 
 const mode = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'validate'
 const args = parseArgs(process.argv.slice(mode === process.argv[2] ? 3 : 2))
@@ -46,10 +46,12 @@ if (mode === 'download') {
     const historical = buildHistoricalUniverse({ eventId, knownAt: episode.eventOnsetAt - 1, instruments: universe.selected, candles: history.candles, config: universeConfig })
     return { eventId, eventOnsetAt: episode.eventOnsetAt, eventDetectedAt: episode.eventDetectedAt, stressPeakAt: episode.stressPeakAt, recoveredAt: episode.recoveredAt, universeSize: historical.selected.length }
   })
+  const cooldownStress = historicalCooldownStress(detection, modelConfig, cooldownBars)
   await writeResearchOutput('multi-event/events.csv', toCsv(events))
-  console.log(JSON.stringify({ mode, history: { from: loadFrom, to: loadTo, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures] }, events }, null, 2))
+  await writeResearchOutput('multi-event/cooldown-stress.csv', toCsv(cooldownStressRows(cooldownStress)))
+  console.log(JSON.stringify({ mode, history: { from: loadFrom, to: loadTo, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures] }, events, cooldownStress }, null, 2))
   } else if (mode === 'validate') {
   const result = await runMultiEventValidation({ instruments: universe.selected, candles: history.candles, model: modelConfig, research })
-  console.log(JSON.stringify({ mode, history: { from: loadFrom, to: loadTo, symbols: history.candles.size, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures], invalidSeries: audit.filter((row) => !row.valid).length }, eventsDetected: result.summary.eventsDetected, eventsUsable: result.summary.eventsUsable, observations: result.observations.length }, null, 2))
+  console.log(JSON.stringify({ mode, history: { from: loadFrom, to: loadTo, symbols: history.candles.size, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures], invalidSeries: audit.filter((row) => !row.valid).length }, eventsDetected: result.summary.eventsDetected, eventsUsable: result.summary.eventsUsable, cooldownStress: result.summary.cooldownStress, observations: result.observations.length }, null, 2))
   } else throw new Error(`Unknown research mode: ${mode}`)
 }

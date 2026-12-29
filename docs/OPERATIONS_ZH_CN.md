@@ -1,8 +1,8 @@
-# Altcoin Market Terminal 运维手册（v1.0.1）
+# Altcoin Market Terminal 运维手册（v1.0.2）
 
 [English](OPERATIONS.md) · [繁體中文](OPERATIONS_ZH.md) · 简体中文
 
-适用于单机安装、从 v0.5.0 或 v1.0.0 升级、SQLite 停机备份与恢复、回滚及故障排查。
+适用于单机安装、从 v0.5.0、v1.0.0 或 v1.0.1 升级、SQLite 停机备份与恢复、回滚及故障排查。
 部署背景与发版流程见 [DEPLOYMENT.md](DEPLOYMENT.md)，全部设置见
 [.env.example](../.env.example)。
 
@@ -32,7 +32,7 @@ volume 为 `alt-monitor-data`。若你的名称不同，请自行替换。
 
 ### Linux amd64：API
 
-从[同一个 Release](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.1)
+从[同一个 Release](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2)
 下载 `api-linux-amd64.tar.gz`、`web.tar.gz` 和 `SHA256SUMS` 到同一目录。
 两个压缩包都显示 `OK` 才继续。
 
@@ -45,7 +45,7 @@ docker run -d \
   --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v alt-monitor-data:/app/data \
-  altcoin-market-terminal:v1.0.1
+  altcoin-market-terminal:v1.0.2
 ```
 
 请保留 `127.0.0.1:`。Docker 直接公开的端口可能绕过 ufw 等主机防火墙规则。
@@ -55,9 +55,9 @@ docker run -d \
 ### Linux：网页与反向代理
 
 ```bash
-sudo mkdir -p /var/www/alt-monitor/v1.0.1
-sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.1
-sudo ln -sfn /var/www/alt-monitor/v1.0.1 /var/www/alt-monitor/current
+sudo mkdir -p /var/www/alt-monitor/v1.0.2
+sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.2
+sudo ln -sfn /var/www/alt-monitor/v1.0.2 /var/www/alt-monitor/current
 ```
 
 nginx 配置示例，只在本地监听：
@@ -95,7 +95,7 @@ server {
 发布镜像是 amd64，在 Apple Silicon 上只能模拟运行。建议在 Mac 上使用源代码。
 
 ```bash
-git clone --branch v1.0.1 https://github.com/Yamamoto789/altcoin-market-terminal.git
+git clone --branch v1.0.2 https://github.com/Yamamoto789/altcoin-market-terminal.git
 cd altcoin-market-terminal
 npm ci
 npm run build
@@ -146,6 +146,8 @@ v1.0 镜像也会检查 `storage.enabled`。使用旧版镜像时，即使 Docke
 - **数据过期**：行情停止更新，或刚与 API 失去连接。
 - **已中断**：浏览器连不到 API，先查代理和后端进程。
 - **示范数据**：网页以示范模式构建，并非真实行情。
+
+**磁盘空间与回滚**　「系统运行」会显示可用空间，以及数据库与 WAL 的总大小较上次检查的变化。可用空间低于 `STORAGE_MIN_FREE_BYTES`（默认 2 GiB）时，服务会记录 `storage.low_space`。升级前请先备份。新版会用 Zstandard 压缩新增的大型快照，保留历史事件。回滚时请同时恢复升级前的备份和对应版本的程序。
 
 ## 4. 停机备份
 
@@ -222,7 +224,7 @@ echo "$BACKUP"
 `lsof` 必须没有输出才可拷贝。检查结果应为 `ok` 和 `5`。若设置过
 `DATABASE_PATH`，请改用该路径。请记下最后显示的备份路径。
 
-## 5. 从 v0.5.0 或 v1.0.0 升级
+## 5. 从 v0.5.0、v1.0.0 或 v1.0.1 升级
 
 数据库迁移会在新版首次启动时自动运行。停机期间的 K 线可以补回，实时强平数据无法
 补回。跨版本变更请先看 [CHANGELOG.md](../CHANGELOG.md)。
@@ -247,7 +249,7 @@ echo "$BACKUP"
      --restart unless-stopped \
      -p 127.0.0.1:8787:8787 \
      -v alt-monitor-data:/app/data \
-     altcoin-market-terminal:v1.0.1
+     altcoin-market-terminal:v1.0.2
    ```
 
 5. 确认日志有 `storage.ready`，没有 `storage.disabled`。
@@ -258,7 +260,7 @@ echo "$BACKUP"
    curl -fsS http://127.0.0.1:8787/api/health | grep -o '"storage":{"enabled":[^}]*}'
    ```
 
-   `softwareVersion` 应为 `1.0.0`，`schemaVersion` 不可为 `null`，且 `storage` 应包含
+   `softwareVersion` 应为 `1.0.2`，`schemaVersion` 不可为 `null`，且 `storage` 应包含
    `"enabled":true`。
 6. 依第 2 节解压新版网页到新目录，切换 `current` 链接，再刷新浏览器。
 7. 检查自选列表、提醒规则和事件存档。确认稳定前，保留备份、`rollback` 镜像与
@@ -270,7 +272,7 @@ echo "$BACKUP"
 
 ```bash
 git fetch --tags
-git checkout v1.0.1
+git checkout v1.0.2
 npm ci
 npm run build
 npm start
@@ -311,7 +313,7 @@ docker run -d \
 `storage.enabled` 和自选列表。
 
 若只是还原数据、不回滚版本，步骤相同，但把最后的镜像换成
-`altcoin-market-terminal:v1.0.1`。旧备份会在启动时自动迁移。
+`altcoin-market-terminal:v1.0.2`。旧备份会在启动时自动迁移。
 
 ### macOS 或直接运行
 

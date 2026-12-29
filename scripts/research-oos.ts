@@ -219,6 +219,7 @@ const summary = {
   },
   secondaryH2: h2Rows, negativeControls: Object.fromEntries(controls.map((key) => [key, factorCell(primary.factorAggregate, key)])),
   eventDetector: { development: developmentEventMetrics, oos: oosEventMetrics },
+  cooldownStress: primary.summary.cooldownStress,
   universeSensitivity, universeTimingSensitivity: {
     ...timingComparison, primaryH1: primaryTimingH1, preDetectionH1: detectionTimingH1,
     timingSensitive: timingComparison.medianConstituentOverlapPct !== null && timingComparison.medianConstituentOverlapPct < 90,

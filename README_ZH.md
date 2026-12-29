@@ -2,7 +2,7 @@
 
 [English](README.md) · 繁體中文 · [简体中文](README_ZH_CN.md)
 
-[**開啟即時行情 ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-TW#/overview) · [下載 v1.0.1](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.1) · [安裝與升級](docs/OPERATIONS_ZH.md) · [相容性](docs/COMPATIBILITY.md)
+[**開啟即時行情 ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-TW#/overview) · [下載 v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [安裝與升級](docs/OPERATIONS_ZH.md) · [相容性](docs/COMPATIBILITY.md)
 
 Altcoin Market Terminal（AMT）是一套山寨幣市場研究終端。你可以用它觀察市場漲跌、追蹤板塊輪動，並比較不同交易所的價差、資金費率與持倉變化。遇到大規模去槓桿時，AMT 也會追蹤各幣種收復跌幅的速度。
 
@@ -53,7 +53,7 @@ npm run dev
 
 只有需要調整預設值時，才將 `.env.example` 複製為 `.env`。後端啟動時會讀取專案根目錄中的設定，若系統環境變數已有同名設定，則優先採用系統的值。
 
-**從舊版升級**　請先停機備份。v1.0.1 沿用第 5 版 SQLite 結構、原有資料庫路徑與設定。Docker 映像已改名為 `altcoin-market-terminal:v1.0.1`。請繼續掛載原本的資料卷，避免讀到空白資料庫。
+**從舊版升級**　請先停機備份。v1.0.2 沿用第 5 版 SQLite 結構、原有資料庫路徑與設定。Docker 映像已改名為 `altcoin-market-terminal:v1.0.2`。請繼續掛載原本的資料卷，避免讀到空白資料庫。
 
 [維運手冊](docs/OPERATIONS_ZH.md) · [安全設定](docs/SECURITY.md) · [部署與發版](docs/DEPLOYMENT.md) · [版本紀錄](CHANGELOG.md)
 

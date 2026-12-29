@@ -92,7 +92,7 @@ storage is unavailable. Check `/api/health` separately for feed readiness.
 
 ```json
 {
-  "softwareVersion": "1.0.1",
+  "softwareVersion": "1.0.2",
   "apiVersion": 1,
   "modelVersion": "recovery-1",
   "schemaVersion": 5

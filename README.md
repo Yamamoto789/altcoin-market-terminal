@@ -2,7 +2,7 @@
 
 English · [繁體中文](README_ZH.md) · [简体中文](README_ZH_CN.md)
 
-[**Open live demo ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview) · [Download v1.0.1](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.1) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
+[**Open live demo ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview) · [Download v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
 
 Altcoin Market Terminal (AMT) tracks market breadth, sector rotation, derivatives positioning and relative value across exchanges. During broad deleveraging events, it measures how quickly individual contracts recover and which sectors lead the rebound.
 
@@ -25,7 +25,7 @@ Click any screenshot to open the view. These are real captures, so prices and ev
 
 The web demo uses up to 499 closed candles and shows the latest event reconstructable in that window. Run the full terminal for broader coverage, persistent archives and multi-venue features.
 
-**v1.0.1** retains the existing settings and SQLite schema 5. Docker users should mount the existing volume with the renamed `altcoin-market-terminal:v1.0.1` image. [Back up before upgrading](docs/OPERATIONS.md). [Changelog](CHANGELOG.md) · [CI and release](docs/DEPLOYMENT.md#ci-and-release)
+**v1.0.2** retains the existing settings and SQLite schema 5. Docker users should mount the existing volume with the renamed `altcoin-market-terminal:v1.0.2` image. [Back up before upgrading](docs/OPERATIONS.md). [Changelog](CHANGELOG.md) · [CI and release](docs/DEPLOYMENT.md#ci-and-release)
 
 The terminal is for research and monitoring only. It cannot place orders. Software releases and strategy validation are independent.
 
@@ -233,6 +233,7 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
   value, workspaces, venue health, and operations.
 - **v0.5** — Worker-based recovery analysis, archived structure and automated releases.
 - **v1.0** — Stable interfaces, upgrade and restore guides, bilingual demo.
+- **v1.0.2** — Faster long-event updates, disk warnings, cooldown stress reports and explicit breadth denominators.
 - **v1.0.1** — Altcoin Market Terminal, public live data and Simplified Chinese.
 
 No profitability claim is implied by this roadmap.

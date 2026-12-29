@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import type { KeyboardEvent } from 'react'
 import { deriveAppDataState } from '../src/data/app-state'
 import {
@@ -483,5 +485,10 @@ assert.equal(activations, 2, 'Enter and Space both activate')
 pressOn(fakeRows[1], 'Enter', { target: {} })
 pressOn(fakeRows[1], 'Enter', { ctrlKey: true })
 assert.equal(activations, 2, 'a button inside the row, or a browser shortcut, is left alone')
+
+// Rendering a page needs the app's path aliases, which tsx reads from its tsconfig.
+execFileSync(process.execPath, ['--import', 'tsx', fileURLToPath(new URL('./verify-overview-sample.tsx', import.meta.url))], {
+  stdio: 'inherit', env: { ...process.env, TSX_TSCONFIG_PATH: fileURLToPath(new URL('../tsconfig.app.json', import.meta.url)) },
+})
 
 console.log('frontend state, locale and accessibility contract verified')

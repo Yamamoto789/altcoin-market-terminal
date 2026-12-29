@@ -1,3 +1,5 @@
+import { setImmediate as yieldToIO } from 'node:timers/promises'
+import { decodeSnapshot } from '../storage/snapshotCodec.ts'
 import type {
   MarketEvent, OverviewSnapshot, RecoveryAsset, SymbolDetail, UniverseCoverage,
 } from '../../handoff/types.ts'
@@ -163,10 +165,18 @@ export class SnapshotService {
 
   async settle(): Promise<void> { await Promise.all([this.inflight, this.marketStructure?.settle()]) }
 
-  private compute(input: AnalysisInput): Promise<WorkerResult> {
+  private async compute(input: AnalysisInput): Promise<WorkerResult> {
+    const candles = new Map<string, ArrayBuffer>()
+    let deadline = performance.now() + 6
+    for (const [symbol, series] of input.candles) {
+      candles.set(symbol, packCandles(series))
+      if (performance.now() >= deadline) {
+        await yieldToIO()
+        deadline = performance.now() + 6
+      }
+    }
     return new Promise((resolve, reject) => {
       // Node 26 strips types natively. Keep CLI/test flags out of the worker.
-      const candles = new Map([...input.candles].map(([symbol, series]) => [symbol, packCandles(series)]))
       const worker = new Worker(new URL('./snapshotWorker.ts', import.meta.url), {
         workerData: { input: { ...input, candles }, config: this.config },
         transferList: [...candles.values()], execArgv: [],
@@ -255,7 +265,7 @@ export class SnapshotService {
         event, assets: analysis.assets, overview, marketMap, coverage: analysis.coverage, computedAt,
         details: { get(symbol) {
           const json = details.get(symbol)
-          return json === undefined ? undefined : JSON.parse(json) as SymbolDetail
+          return json === undefined ? undefined : decodeSnapshot(json) as SymbolDetail
         } },
         diagnostics: {
           discovered: cached.ranking.length, requested: analysis.coverage.requested, computed: analysis.coverage.computed,

@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.2 — Long-event performance and recovery coverage
+
+- Reduce peak memory and main-thread stalls during long rebuilds. Run the isolated 500-contract benchmark with 500 or 2,880 bars (#50).
+- Compress large event snapshots, report disk space and database growth in Operations, and warn below a configurable free-space threshold. No event history is automatically deleted (#51).
+- Report stress waves during research cooldown separately. Detection, evaluation times and Frozen V1 results remain unchanged (#52).
+- Show the event cohort, exclusions and current market coverage separately in English, Traditional Chinese and Simplified Chinese (#53).
+
+**Upgrade** — Stop and back up before upgrading. API v1, recovery-1 and SQLite schema 5 remain in use. This version reads legacy JSON and compressed snapshots. Restore the matching pre-upgrade backup before running older binaries.
+
+[Operations](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.2/docs/OPERATIONS.md) · [繁體中文](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.2/docs/OPERATIONS_ZH.md) · [简体中文](https://github.com/Yamamoto789/altcoin-market-terminal/blob/v1.0.2/docs/OPERATIONS_ZH_CN.md)
+
 ## v1.0.1 — Altcoin Market Terminal
 
 - Rename the application, repository, npm package and Docker image to Altcoin Market Terminal (AMT). The new image is `altcoin-market-terminal:v1.0.1`.

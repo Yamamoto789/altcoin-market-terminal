@@ -52,7 +52,7 @@ import {
   utcStamp,
   utcTime,
 } from '@/design/format'
-import type { BreadthMetric, MarketEvent, RecoveryAsset, SectorAggregate } from '@contracts/types'
+import type { BreadthMetric, MarketEvent, OverviewSnapshot, RecoveryAsset, SectorAggregate, Snapshot } from '@contracts/types'
 import type { AlwaysOnSymbol } from '@/data/terminal-types'
 import { enumLabel } from '@/i18n/display'
 
@@ -101,7 +101,7 @@ function CurrentExtremes({ weakest, strongest, result, locale }: { weakest: Alwa
   ].map((group) => <Panel key={group.title} title={group.title} note={t('overview.currentNotEventRelative')} className="w-1/2 min-w-0 border-r border-rule-2 last:border-r-0"><div className="min-h-0 flex-1 overflow-hidden"><table className="rt overview-extremes-table table-fixed w-full"><colgroup>{[94,76,60,66,70,74,60,80].map((width, index) => <col key={index} style={{ width: `${width / 580 * 100}%` }} />)}</colgroup><thead><tr>{headers.map((header, index) => <th key={header} className={index === 0 ? 'l' : ''}>{header}</th>)}</tr></thead><tbody>{group.rows.map((row, index) => <tr key={row.symbol} {...rowProps({ tabbable: index === 0, activate: () => navigate(symbolPath(row.symbol, 'overview')) })}><td className="l n text-ink-hi">{row.symbol}</td><td className="n">{price(row.lastClose)}</td><td className="n">{signedPct(row.returnsPct.h6, 2)}</td><td className="n">{signedPct(row.drawdown6hPct, 2)}</td><td className="n">{signedPct(row.distanceFromEma20Pct, 2)}</td><td className="n">{signedPct(row.distanceFromEma200Pct, 2)}</td><td className="n">{row.takerBuyRatio24h === null ? DASH : pct(row.takerBuyRatio24h * 100, 1)}</td><td><Badge variant={QUALITY_BADGE[quality(row)]}>{enumLabel(quality(row), locale)}</Badge></td></tr>)}{group.rows.length ? null : <EmptyRow colSpan={8} result={result} empty={DASH} />}</tbody></table></div></Panel>)}</div>
 }
 
-function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNode; monitor?: ReactNode; eventContent?: ReactNode }) {
+function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNode; monitor?: ReactNode; eventContent?: (market: CurrentMarketCounts) => ReactNode }) {
   const app = useAppData()
   const { health, lastPolledAt } = app
   const { t, tr, locale } = useI18n()
@@ -227,7 +227,7 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       </SectionRegion>
 
       </>}
-      {eventContent ?? <>
+      {eventContent?.({ tracked: marketStatus?.universeSize ?? null, computed: marketStatus?.computedSymbols ?? null, at: statusQuery.snapshot?.computedAt ?? null }) ?? <>
       <SectionBand title={t('overview.eventRecovery')} rail="#2A323C" note={t('common.inactive')} />
       <SectionRegion rail="#2A323C" className="flex min-h-0 flex-1">
       <div className="flex min-h-0 flex-1">
@@ -273,7 +273,7 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
       </div>
       <div className="flex flex-1 items-stretch">
         <StatCell label={t('overview.started')} value={utcDate(event.startedAt)} sub={`${utcTime(event.startedAt)} UTC`} />
-        <StatCell label={t('common.universe')} value={event.universeSize} sub="USDT-M perp" />
+        <StatCell label={t('overview.eventSample')} value={event.universeSize} sub="USDT-M perp" />
         <StatCell
           label={t('overview.medianDrawdown')}
           value={signedPct(event.medianDrawdownPct)}
@@ -283,7 +283,7 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
         <StatCell
           label={t('overview.severeCrash')}
           value={event.severeCrashCount}
-          sub={`${pct((event.severeCrashCount / event.universeSize) * 100, 1)} ${locale !== 'en' ? zhText(locale, '佔監控範圍') : 'of universe'}`}
+          sub={`${pct((event.severeCrashCount / event.universeSize) * 100, 1)} ${t('overview.ofEventSample')}`}
         />
         <StatCell
           label={t('overview.medianRecovery')}
@@ -375,12 +375,75 @@ const BREADTH_LABEL: Record<BreadthMetric['key'], 'overview.aboveEma200' | 'over
   BELOW_CRASH_MIDPOINT: 'overview.belowMidpoint',
 }
 
+interface CurrentMarketCounts { tracked: number | null; computed: number | null; at: number | null }
+
+/** Reasons the recovery model publishes. An unlisted one is shown as received. */
+const EXCLUSION_LABEL: Record<string, TranslationKey> = {
+  'drawdown below event threshold': 'overview.excludedShallow',
+  'no confirmed structural low': 'overview.excludedUnconfirmed',
+  'insufficient pre-crash history': 'overview.excludedPreEvent',
+  'insufficient history': 'overview.excludedHistory',
+  'kline gap': 'overview.excludedGap',
+  'invalid candle data': 'overview.excludedInvalid',
+  // The model reports a failed request and an outdated series the same way.
+  'request failed': 'overview.excludedMissing',
+}
+
+/** States the event denominator next to the market it was drawn from. */
+function EventSampleNote({ snapshot, market }: { snapshot: Snapshot<OverviewSnapshot>; market: CurrentMarketCounts }) {
+  const { t, tr } = useI18n()
+  const { breadth, event } = snapshot.data
+  const eligible = breadth.metrics[0]?.universeSize ?? event.universeSize
+  const { coverage } = snapshot
+  // An old archive can lack coverage. Anything smaller than the sample describes something else.
+  const tracked = coverage && coverage.requested >= eligible ? coverage.requested : null
+  const excluded = tracked === null ? null : tracked - eligible
+  // Coverage counted for another calculation, such as the current market, does not explain this sample.
+  const listed = coverage?.computed === eligible && Array.isArray(coverage.excluded) ? coverage.excluded.filter((row) => row.count > 0).sort((a, b) => b.count - a.count) : []
+  const unlisted = (excluded ?? 0) - listed.reduce((sum, row) => sum + row.count, 0)
+  const reasons = listed.length && unlisted >= 0 ? [
+    ...listed.map((row) => ({ label: EXCLUSION_LABEL[row.reason] ? t(EXCLUSION_LABEL[row.reason]) : tr(row.reason), count: row.count })),
+    ...(unlisted ? [{ label: t('overview.excludedOther'), count: unlisted }] : []),
+  ] : []
+  const groups = [
+    { title: t('overview.sampleAt'), at: snapshot.computedAt, items: [
+      [t('overview.tracked'), tracked ?? DASH],
+      [t('overview.eligible'), tracked ? `${eligible} · ${pct(eligible / tracked * 100, 1)}` : eligible],
+      [t('overview.excluded'), excluded ?? DASH],
+    ] },
+    { title: t('overview.currentMarket'), at: market.at, items: [
+      [t('overview.tracked'), market.tracked ?? DASH], [t('overview.computed'), market.computed ?? DASH],
+    ] },
+  ] as const
+  return (
+    <div role="note" aria-label={t('overview.eventSample')} className="flex shrink-0 flex-col gap-2 border-b border-rule-2 bg-panel px-3 py-[10px]">
+      <div className="flex flex-wrap gap-x-8 gap-y-2">
+        {groups.map((group) => (
+          <div key={group.title} className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
+            <Label>{group.title}</Label>
+            <span className="n text-[9.5px] text-ink-3">{snapshotStamp(group.at)}</span>
+            {group.items.map(([label, value]) => (
+              <span key={label} className="text-[10.5px] whitespace-nowrap text-ink-2">{label} <span className="n text-[11.5px] text-ink-hi">{value}</span></span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10.5px] text-ink-2">
+        {reasons.length
+          ? <><Label className="self-center">{t('overview.excludedReasons')}</Label>{reasons.map((row) => <span key={row.label}><span className="n text-ink">{row.count}</span> {row.label}</span>)}</>
+          : <span>{t(excluded === null ? 'overview.sampleNoTracked' : excluded ? 'overview.sampleNoReasons' : 'overview.sampleNoneExcluded')}</span>}
+      </div>
+      <span className="text-[10.5px] text-ink-3">{t('overview.sampleNote')}</span>
+    </div>
+  )
+}
+
 function BreadthPanel({ metrics }: { metrics: BreadthMetric[] }) {
   const { t, locale } = useI18n()
   return (
     <Panel
-      title={t('overview.marketBreadth')}
-      note={`${metrics[0]?.universeSize ?? 0} ${locale !== 'en' ? zhText(locale, '標的') : 'symbols'} · Δ ${locale !== 'en' ? zhText(locale, '相對') : 'vs'} 1h`}
+      title={t('overview.eventBreadth')}
+      note={`${t('overview.eligible')} ${metrics[0]?.universeSize ?? DASH} · Δ ${locale !== 'en' ? zhText(locale, '相對') : 'vs'} 1h`}
       className="w-[604px] shrink-0 border-r border-rule-2"
     >
       <div className="flex flex-col px-3 py-[10px]">
@@ -568,7 +631,7 @@ export default function OverviewPage() {
       status={[
         { key: t('shell.event'), value: event?.id ?? (verdict === 'NONE' ? t('shell.none') : verdict === 'PENDING' ? t('shell.pending') : t('shell.unknown')) },
         { key: t('common.interval'), value: event?.interval ?? '15m' },
-        { key: t('common.universe'), value: `${event?.universeSize ?? app.health?.universe.discovered ?? DASH} USDT-M perp` },
+        { key: event ? t('overview.eventSample') : t('common.universe'), value: `${event?.universeSize ?? app.health?.universe.discovered ?? DASH} USDT-M perp` },
         { key: event ? t('common.lastCalc') : t('common.lastPoll'), value: snapshotStamp(event ? snapshot?.computedAt : app.lastPolledAt) },
       ]}
       keys={[
@@ -588,23 +651,24 @@ export default function OverviewPage() {
         <NoActiveOverview />
       ) : !data && overview.loading ? (
         <OverviewSkeleton />
-      ) : !data ? (
+      ) : !data || !snapshot ? (
         <NoActiveOverview
           header={<EventHeader event={event} now={now} />}
           monitor={<RegimeTrack event={event} now={now} />}
-          eventContent={
+          eventContent={() => (
             <div className="flex flex-1 items-center justify-center p-8">
               <span className="inact">{t('overview.eventSnapshotError')}</span>
             </div>
-          }
+          )}
         />
       ) : (
         <NoActiveOverview
           header={<EventHeader event={event} now={now} />}
           monitor={<RegimeTrack event={event} now={now} />}
-          eventContent={<>
+          eventContent={(market) => <>
           <SectionBand title={t('overview.eventRecovery')} rail="#C99A3A" note={`${event.id} · ${tr('event-relative')}`} />
           <SectionRegion rail="#C99A3A">
+          <EventSampleNote snapshot={snapshot} market={market} />
           <div className="flex h-[300px] shrink-0 border-b border-rule-2">
             <BreadthPanel metrics={data.breadth.metrics} />
             <Panel
@@ -767,7 +831,7 @@ function OverviewSkeleton() {
       <div className="h-[62px] shrink-0 border-b border-rule-2 bg-panel-2" />
       <div className="flex h-[300px] shrink-0 border-b border-rule-2">
         <div className="w-[604px] border-r border-rule-2 bg-panel">
-          <PanelHeader title={t('overview.marketBreadth')} />
+          <PanelHeader title={t('overview.eventBreadth')} />
           <div className="px-3 py-[10px]">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <SkeletonRow key={i} widths={[150, 44, 220, 40]} alt={i % 2 === 1} />

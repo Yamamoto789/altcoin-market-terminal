@@ -1,7 +1,7 @@
 {
   "name": "altcoin-market-terminal",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Altcoin Market Terminal tracks market breadth, rotation, derivatives positioning and relative value across exchanges.",
   "scripts": {

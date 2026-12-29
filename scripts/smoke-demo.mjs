@@ -15,7 +15,7 @@ const ws = 'wss://fstream.binance.com/market/ws/!ticker@arr'
 const names = ['BTCUSDT', 'ETHUSDT', ...Array.from({ length: 12 }, (_, i) => 'TEST' + i + 'USDT')]
 const step = 900000
 
-function fixture(url) {
+function fixture(url, event) {
   const u = new URL(url)
   const now = Date.now()
   switch (u.pathname.split('/').at(-1)) {
@@ -32,6 +32,12 @@ function fixture(url) {
       const limit = Number(u.searchParams.get('limit'))
       return Array.from({ length: limit }, (_, i) => {
         const t = end + 1 - (limit - i) * step
+        if (event && i >= limit - 40) {
+          const symbol = u.searchParams.get('symbol')
+          const since = i - (limit - 40)
+          const c = symbol === 'TEST10USDT' ? 92 + since * 0.1 : symbol === 'TEST11USDT' ? 75 - since * 0.1 : 70 + since * 0.2
+          return [t,String(c),String(c+1),String(c-1),String(c),'10',t+step-1,'1000',10,'5','500','0']
+        }
         return [t,'100','101','99','100','10',t+step-1,'1000',10,'5','500','0']
       })
     }
@@ -47,6 +53,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1580, height: 1024 }, timezoneId: 'UTC' })
     page.setDefaultTimeout(live ? 45000 : 15000)
     page.on('pageerror', error => errors.push(error.message))
+    let event = false
     let blocked = false
     let socket
     await page.route('**/*', route => {
@@ -54,7 +61,7 @@ try {
       if (url.startsWith(api)) {
         assert.equal(route.request().method(), 'GET')
         if (live) return route.continue()
-        return route.fulfill({ status: blocked ? 451 : 200, json: blocked ? {} : fixture(url), headers: { 'access-control-allow-origin': '*' } })
+        return route.fulfill({ status: blocked ? 451 : 200, json: blocked ? {} : fixture(url, event), headers: { 'access-control-allow-origin': '*' } })
       }
       const file = url.slice(base.length).split('?')[0] || 'index.html'
       if (!url.startsWith(base) || !/^(index\.html|assets\/[\w.-]+)$/.test(file)) {
@@ -113,6 +120,15 @@ try {
       assert.equal(new URL(page.url()).searchParams.get('lang'), next)
       assert.equal(new URL(page.url()).hash, '#/events')
       assert.equal(await page.evaluate(() => localStorage.getItem('altcoin-market-terminal.locale')), next)
+      // Exercise direct-feed event coverage separately from the no-event fixture.
+      event = true
+      await page.goto(base + '?lang=' + locale + '#/overview')
+      const note = page.getByRole('note', { name: /Event Sample|事件樣本|事件样本/ })
+      await note.waitFor()
+      const text = await note.innerText()
+      assert.match(text, /83\.3%/)
+      assert.match(text, /resilient|抗跌/)
+      assert.match(text, /structural low not confirmed|結構低點未確認|结构低点未确认/)
       blocked = true
       await page.reload()
       await page.getByText(/Binance HTTP 451/).first().waitFor()

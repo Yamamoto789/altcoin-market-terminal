@@ -1,6 +1,6 @@
 import { BinanceClient } from '../server/binance/client.ts'
 import { modelConfig } from '../server/config/model.ts'
-import { detectEventEpisodes, marketStressDiagnostics } from '../server/domain/eventDetector.ts'
+import { detectEventEpisodes, marketStressDiagnostics, recordCooldownStress } from '../server/domain/eventDetector.ts'
 import { parseArgs, researchUniverse, timestampArg, toCsv, writeResearchOutput } from '../server/research/cli.ts'
 import { ResearchHistoryLoader } from '../server/research/historyLoader.ts'
 
@@ -31,6 +31,7 @@ const diagnostics = marketStressDiagnostics(
   modelConfig.intervalMs,
 ).filter((diagnostic) => diagnostic.timestamp >= from && diagnostic.timestamp <= to)
 const episodes = detectEventEpisodes(diagnostics, modelConfig.eventStressExitBars, modelConfig.eventOnset, modelConfig.eventCooldownBars)
+const cooldownStress = recordCooldownStress(diagnostics, episodes, modelConfig.eventStressExitBars, modelConfig.eventCooldownBars)
 const startSet = new Map(episodes.map((episode, index) => [episode.eventOnsetAt, index + 1]))
 const detectionSet = new Map(episodes.map((episode, index) => [episode.eventDetectedAt, index + 1]))
 const peakSet = new Map(episodes.map((episode, index) => [episode.stressPeakAt, index + 1]))
@@ -52,10 +53,11 @@ const payload = {
   configuration: { from, to, top, stress: modelConfig.eventStress, eventMinCoveragePct: modelConfig.eventMinCoveragePct, eventStressExitBars: modelConfig.eventStressExitBars },
   coverage: { totalUniverse: universe.totalUniverse, selectedUniverse: universe.selected.length, loadedSymbols: history.candles.size, failures: [...history.failures], requests: history.requests, cacheHits: history.cacheHits },
   episodes: episodes.map((episode) => ({ ...episode, eventOnsetAtIso: new Date(episode.eventOnsetAt).toISOString(), eventDetectedAtIso: new Date(episode.eventDetectedAt).toISOString(), stressPeakAtIso: new Date(episode.stressPeakAt).toISOString() })),
+  cooldownStress,
   diagnostics: rows,
 }
 if (format === 'json') {
   await writeResearchOutput('event-diagnostics.json', `${JSON.stringify(payload, null, 2)}\n`)
   console.log(JSON.stringify(payload, null, 2))
 } else console.log(csv)
-console.error(JSON.stringify({ episodes: payload.episodes, coverage: payload.coverage }, null, 2))
+console.error(JSON.stringify({ episodes: payload.episodes, cooldownStress, coverage: payload.coverage }, null, 2))

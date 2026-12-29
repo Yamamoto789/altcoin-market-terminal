@@ -1,8 +1,8 @@
-# Altcoin Market Terminal operations manual (v1.0.1)
+# Altcoin Market Terminal operations manual (v1.0.2)
 
 English · [繁體中文](OPERATIONS_ZH.md) · [简体中文](OPERATIONS_ZH_CN.md)
 
-This manual covers single-host installation, the upgrade from v0.5.0 or v1.0.0, offline SQLite
+This manual covers single-host installation, the upgrade from v0.5.0, v1.0.0 or v1.0.1, offline SQLite
 backup and restore, rollback, and troubleshooting. See
 [DEPLOYMENT.md](DEPLOYMENT.md) for deployment background and the release process,
 and [.env.example](../.env.example) for all settings.
@@ -38,7 +38,7 @@ The commands use the names from `docs/DEPLOYMENT.md`: container
 ### Linux amd64: API
 
 Download `api-linux-amd64.tar.gz`, `web.tar.gz` and `SHA256SUMS` from the
-[same release](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.1)
+[same release](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2)
 into one directory. Continue only if both archives report `OK`.
 
 ```bash
@@ -50,7 +50,7 @@ docker run -d \
   --restart unless-stopped \
   -p 127.0.0.1:8787:8787 \
   -v alt-monitor-data:/app/data \
-  altcoin-market-terminal:v1.0.1
+  altcoin-market-terminal:v1.0.2
 ```
 
 Keep the `127.0.0.1:` prefix. Ports that Docker publishes on all interfaces can
@@ -60,9 +60,9 @@ bypass host firewall rules such as ufw. Pass custom settings with `-e` or
 ### Linux: web pages and reverse proxy
 
 ```bash
-sudo mkdir -p /var/www/alt-monitor/v1.0.1
-sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.1
-sudo ln -sfn /var/www/alt-monitor/v1.0.1 /var/www/alt-monitor/current
+sudo mkdir -p /var/www/alt-monitor/v1.0.2
+sudo tar -xzf web.tar.gz -C /var/www/alt-monitor/v1.0.2
+sudo ln -sfn /var/www/alt-monitor/v1.0.2 /var/www/alt-monitor/current
 ```
 
 Example nginx configuration, listening on localhost only:
@@ -103,7 +103,7 @@ The release image is amd64, so Apple Silicon can only run it under emulation. Ru
 from source is recommended on a Mac.
 
 ```bash
-git clone --branch v1.0.1 https://github.com/Yamamoto789/altcoin-market-terminal.git
+git clone --branch v1.0.2 https://github.com/Yamamoto789/altcoin-market-terminal.git
 cd altcoin-market-terminal
 npm ci
 npm run build
@@ -159,6 +159,8 @@ The status at the top right of the web page means:
 - **STALE**: market data stopped updating, or the API connection was just lost.
 - **DISCONNECTED**: the browser cannot reach the API. Check the proxy and backend.
 - **DEMO**: the pages were built in demo mode and show no real market data.
+
+**Disk space and rollback.** Operations shows available space and the change in database plus WAL size since the previous check. Below `STORAGE_MIN_FREE_BYTES` (default 2 GiB), the service logs `storage.low_space`. Back up before upgrading. New large snapshots use Zstandard compression. To roll back, restore the pre-upgrade backup with its matching binary. Historical events are retained.
 
 ## 4. Offline backup
 
@@ -237,7 +239,7 @@ echo "$BACKUP"
 Copy only when `lsof` prints nothing. The check should print `ok` and `5`. If you set
 `DATABASE_PATH`, use that path instead. Note the backup path printed at the end.
 
-## 5. Upgrade from v0.5.0 or v1.0.0
+## 5. Upgrade from v0.5.0, v1.0.0 or v1.0.1
 
 Database migrations run automatically the first time the new version starts. Candles
 missed during the downtime can be backfilled, but live liquidations cannot. Read
@@ -265,7 +267,7 @@ missed during the downtime can be backfilled, but live liquidations cannot. Read
      --restart unless-stopped \
      -p 127.0.0.1:8787:8787 \
      -v alt-monitor-data:/app/data \
-     altcoin-market-terminal:v1.0.1
+     altcoin-market-terminal:v1.0.2
    ```
 
 5. Confirm that the log contains `storage.ready` and not `storage.disabled`.
@@ -276,7 +278,7 @@ missed during the downtime can be backfilled, but live liquidations cannot. Read
    curl -fsS http://127.0.0.1:8787/api/health | grep -o '"storage":{"enabled":[^}]*}'
    ```
 
-   `softwareVersion` should be `1.0.0`, `schemaVersion` must not be `null`, and
+   `softwareVersion` should be `1.0.2`, `schemaVersion` must not be `null`, and
    `storage` should contain `"enabled":true`.
 6. Extract the new web pages into a new directory as in section 2, switch the
    `current` link and refresh the browser.
@@ -290,7 +292,7 @@ changes, then run:
 
 ```bash
 git fetch --tags
-git checkout v1.0.1
+git checkout v1.0.2
 npm ci
 npm run build
 npm start
@@ -333,7 +335,7 @@ Add back your original settings, point the web `current` link to the old directo
 then check `storage.enabled` and the watchlist as in section 3.
 
 To restore data without changing versions, follow the same steps but use
-`altcoin-market-terminal:v1.0.1` as the final image. An older backup is migrated on startup.
+`altcoin-market-terminal:v1.0.2` as the final image. An older backup is migrated on startup.
 
 ### macOS or a direct process
 

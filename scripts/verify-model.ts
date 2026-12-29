@@ -3,7 +3,7 @@ import { findAnchors } from '../server/domain/anchors.ts'
 import { analyzeRecoveryUniverse } from '../server/domain/analysis.ts'
 import { buildEvent, buildMarketMap, buildOverview, filterRotation } from '../server/domain/aggregates.ts'
 import { currentEmaState, ema, findEmaInteractions } from '../server/domain/ema.ts'
-import { detectEventEpisodes, marketStressDiagnostics, type MarketStressDiagnostic } from '../server/domain/eventDetector.ts'
+import { detectEventEpisodes, marketStressDiagnostics, recordCooldownStress, type MarketStressDiagnostic } from '../server/domain/eventDetector.ts'
 import { linearSlopePerHour, normalizedGiveBack, pathEfficiency, recoveryMilestones, recoveryRatio, recoveryRetention, recoveryState } from '../server/domain/recovery.ts'
 import { mad, median, rankDescending, robustZ, spearmanRankCorrelation } from '../server/domain/statistics.ts'
 import { validateCandles } from '../server/domain/validation.ts'
@@ -140,6 +140,75 @@ peakFixture[0].breadthDown20Pct = 10; peakFixture[1].breadthDown20Pct = 30
 const splitPeak = detectEventEpisodes(peakFixture, 2)[0]
 ok(splitPeak.medianStressPeak.at === T0 + BAR - 1, 'median component peak is preserved')
 ok(splitPeak.breadthStressPeak.at === T0 + 2 * BAR - 1, 'breadth component peak is independent when breadth worsens')
+
+// Stress during cooldown is described separately and never changes detection.
+// S = stress, . = calm, ? = below the coverage floor, _ = bar absent from history.
+const known = (index: number) => T0 + (index + 1) * BAR - 1
+const history = (pattern: string, depths: Record<number, number> = {}) => [...pattern].flatMap((mark, index) =>
+  mark === '_' ? [] : [diagnostic(index, mark === 'S', depths[index] ?? (mark === 'S' ? -16 : mark === '?' ? -99 : -5), mark !== '?')])
+const cooldownCase = (pattern: string, cooldownBars: number, depths?: Record<number, number>) => {
+  const bars = history(pattern, depths)
+  const detected = detectEventEpisodes(bars, 2, undefined, cooldownBars)
+  const before = JSON.stringify([bars, detected])
+  const records = recordCooldownStress(bars, detected, 2, cooldownBars)
+  ok(JSON.stringify([bars, detected]) === before, `${pattern}: recording must not change diagnostics or episodes`)
+  return { detected, records }
+}
+
+const twoCrashes = cooldownCase('S...SS......', 6, { 5: -30 })
+ok(twoCrashes.detected.length === 1 && twoCrashes.detected[0].medianStressPeak.value === -16, 'a crash in cooldown adds no event and leaves the recorded peak alone')
+const [secondWave] = twoCrashes.records[0].waves
+ok(twoCrashes.records[0].status === 'COMPLETE' && twoCrashes.records[0].waves.length === 1, 'the second crash is recorded once')
+ok(twoCrashes.records[0].startedAt === known(2) && twoCrashes.records[0].endedAt === known(8), 'cooldown runs from exit confirmation through its last covered bar')
+ok(secondWave.startedAt === known(4) && secondWave.lastStressAt === known(5) && secondWave.clearedAt === known(6), 'wave times use known-at closes')
+ok(secondWave.stressBars === 2 && secondWave.durationHours === 0.5 && secondWave.endedBy === 'CLEARED', 'wave persistence is explicit')
+ok(secondWave.medianStressPeak.at === known(5) && secondWave.medianStressPeak.value === -30, 'wave severity keeps its own peak')
+ok(secondWave.tailStressPeak.value === -32 && secondWave.breadthStressPeak.value === 20 && secondWave.deeperThanEvent, 'tail, breadth and comparison with the event are recorded')
+ok(!cooldownCase('S...S.......', 6, { 4: -12 }).records[0].waves[0].deeperThanEvent, 'a shallower wave is not described as deeper')
+
+// Exit confirms at bar 2, so a three-bar cooldown covers bars 3 to 5.
+const boundary = (pattern: string) => {
+  const { detected, records } = cooldownCase(pattern, 3)
+  return `${detected.length}:${records.map((row) => row.waves.map((wave) => `${wave.stressBars}${wave.endedBy}`).join('+') || '-').join('|')}`
+}
+ok(boundary('S.S......') === '1:-', 'stress before the exit confirms extends the same event')
+ok(boundary('S..S.....') === '1:1CLEARED', 'the first cooldown bar is recorded')
+ok(boundary('S....S...') === '1:1COOLDOWN_END', 'the last cooldown bar is recorded')
+ok(boundary('S.....S..') === '2:-|-', 'the first bar after cooldown opens an event and is not a wave')
+const spanning = cooldownCase('S....SS..', 3)
+ok(boundary('S....SS..') === '2:1COOLDOWN_END|-' && spanning.detected[1].eventDetectedAt === known(6), 'a wave crossing the boundary keeps only its cooldown bars')
+ok(cooldownCase('S...S.S......', 8).records[0].waves.length === 1, 'a pause shorter than the exit rule stays one wave')
+ok(cooldownCase('S..S..S......', 8).records[0].waves.length === 2, 'a confirmed pause separates two waves')
+ok(cooldownCase('S..SS', 0).records[0].waves.length === 0, 'no cooldown, no cooldown stress')
+
+// Unknown bars neither consume the cooldown nor count as calm.
+for (const [mark, meaning] of [['?', 'low coverage'], ['_', 'absent']] as const) {
+  const delayed = cooldownCase(`S..${mark}${mark}S...`, 1)
+  ok(delayed.detected.length === 1 && delayed.records[0].waves.length === 1 && delayed.records[0].unobservedBars === 2, `${meaning} bars do not consume the cooldown`)
+  const [split] = cooldownCase(`S..S.${mark}.S....`, 9).records[0].waves
+  ok(split.stressBars === 2 && split.unobservedBars === 1 && split.durationHours === 1.25, `${meaning} bars cannot confirm that a wave cleared`)
+}
+const blind = cooldownCase('S..???', 4).records[0]
+ok(blind.status === 'INCOMPLETE' && blind.endedAt === null && blind.observedBars === 0 && blind.unobservedBars === 3 && !blind.waves.length, 'an unobserved cooldown is incomplete, not calm')
+const cutOff = cooldownCase('S...S', 8).records[0]
+ok(cutOff.status === 'INCOMPLETE' && cutOff.waves[0].endedBy === 'HISTORY_END' && cutOff.waves[0].clearedAt === null, 'history ending inside a wave leaves its end unknown')
+ok(cooldownCase('SS.', 4).records[0].status === 'NOT_STARTED', 'an event without a confirmed exit has no cooldown')
+let rejected = false
+try { recordCooldownStress(history('.'), twoCrashes.detected, 2, 6) } catch { rejected = true }
+ok(rejected, 'episodes from other diagnostics are rejected')
+
+// Every stress bar belongs to exactly one event or one cooldown wave.
+let seed = 52
+const random = () => (seed = seed * 48_271 % 2_147_483_647) / 2_147_483_647
+for (let round = 0; round < 400; round += 1) {
+  const pattern = Array.from({ length: 80 }, () => { const n = random(); return n < 0.3 ? 'S' : n < 0.9 ? '.' : n < 0.95 ? '?' : '_' }).join('')
+  const { detected, records } = cooldownCase(pattern, Math.floor(random() * 12))
+  const stressed = history(pattern).filter((bar) => bar.stressActive).map((bar) => bar.knownAt)
+  const inside = (at: number) => detected.filter((event) => at >= event.eventDetectedAt && at < (event.recoveredAt ?? Infinity)).length
+    + records.flatMap((record) => record.waves).filter((wave) => at >= wave.startedAt && at <= wave.lastStressAt).length
+  ok(stressed.every((at) => inside(at) === 1), `${pattern}: every stress bar is accounted for once`)
+  ok(records.every((record) => record.waves.every((wave) => wave.startedAt > record.startedAt! && (record.endedAt === null || wave.lastStressAt <= record.endedAt))), `${pattern}: waves stay inside their cooldown`)
+}
 
 // Validation rejects gaps and NaN without interpolation.
 ok(validateCandles([candle(0, 10), candle(2, 10)], BAR) === 'kline gap', 'candle gap rejection')

@@ -13,7 +13,7 @@ import {
   historicalMarketStressDiagnosticsLegacy,
   type HistoricalUniverseConfig,
 } from '../server/research/historicalUniverse.ts'
-import { runMultiEventValidation, type MultiEventResearchConfig } from '../server/research/researchPipeline.ts'
+import { cooldownStressRows, historicalCooldownStress, runMultiEventValidation, type MultiEventResearchConfig } from '../server/research/researchPipeline.ts'
 import { forwardOutcome, summarizeEma, summarizeFactors } from '../server/research/factorValidation.ts'
 import { aggregateEmaEvents, interactionTests } from '../server/research/multiEventValidation.ts'
 import { reserveReplayOutput, writeResearchOutput } from '../server/research/cli.ts'
@@ -217,10 +217,57 @@ try {
   assert.notEqual(reports.developmentEvents[0].eventId, reports.developmentEvents[1].eventId)
   assert.equal(reports.developmentDiagnostics.length, pairedRun.diagnostics.length)
   assert.equal(reports.developmentInteractions.length, pairedRun.interactions.length)
+  assert.equal(reports.developmentEvents[0].cooldownStatus, 'COMPLETE')
+  assert.equal(reports.developmentEvents[0].cooldownStressWaves, '0')
   await assert.rejects(readDevelopmentReports({ from, to }), /date range/)
   await writeFile('research/output/multi-event/events.csv', '')
   await assert.rejects(readDevelopmentReports({ from, to: to + second }), /inconsistent events.csv count/)
   assert.deepEqual(await readdir('research/output'), ['multi-event'])
+
+  // A deeper second crash inside a one-day cooldown stays outside the event and
+  // its factors, but the event summary, wave table and JSON all disclose it.
+  const secondCrash = new Map(instruments.map((item, rank) => [item.symbol, series(rank).map((bar, index) => {
+    const scale = index < 370 ? 1 : 0.62 + Math.min(1, (index - 370) / 40) * 0.38
+    return { ...bar, o: bar.o * scale, h: bar.h * scale, l: bar.l * scale, c: bar.c * scale }
+  })]))
+  const crashAt = T0 + 371 * BAR - 1
+  const day = { ...research, to: T0 + 500 * BAR, cooldownBars: 96 }
+  const disclosed = await runMultiEventValidation({ instruments, candles: secondCrash, model: fixtureModel, research: day })
+  assert.equal(disclosed.summary.eventsDetected, 1)
+  const [row] = disclosed.events
+  assert.ok(row.recoveredAt !== null && row.recoveredAt < crashAt && row.stressPeakAt < crashAt)
+  assert.equal(row.cooldownStressWaves, 1)
+  assert.ok(row.cooldownMedianStressPeakAt! >= crashAt && row.cooldownMedianStressPeakValue! < row.medianStressPeakValue)
+  assert.deepEqual(Object.keys(row).slice(0, 18), ['eventId', 'onsetAt', 'detectedAt', 'stressPeakAt', 'medianStressPeakAt',
+    'medianStressPeakValue', 'tailStressPeakAt', 'tailStressPeakValue', 'breadthStressPeakAt', 'breadthStressPeakValue', 'recoveredAt',
+    'durationHours', 'detectedMedianDrawdownPct', 'detectedP10DrawdownPct', 'detectedBreadthDown10Pct', 'detectedBreadthDown20Pct',
+    'universeSize', 'usable'], 'existing event columns keep their names and order')
+  assert.ok(disclosed.observations.every((item) => item.eventDetectedAt === row.detectedAt), 'factors are still evaluated from the original detection')
+
+  const reportDirectory = 'research/output/multi-event'
+  const [header, wave, ...others] = (await readFile(`${reportDirectory}/cooldown-stress.csv`, 'utf8')).trim().split('\n')
+  assert.equal(others.length, 0)
+  const waveRow = Object.fromEntries(header.split(',').map((key, index) => [key, wave.split(',')[index]]))
+  assert.equal(waveRow.eventId, row.eventId)
+  assert.equal(waveRow.wave, '1')
+  assert.equal(Number(waveRow.waveStartedAt), crashAt)
+  assert.equal(waveRow.waveEndedBy, 'CLEARED')
+  assert.equal(waveRow.deeperThanEvent, 'true')
+  assert.equal(Number(waveRow.waveStressBars), row.cooldownStressBars)
+  assert.ok(Number(waveRow.waveDurationHours) > 0)
+  const written = JSON.parse(await readFile(`${reportDirectory}/research-summary.json`, 'utf8')) as typeof disclosed.summary
+  assert.equal(written.eventsDetected, 1)
+  assert.deepEqual([written.cooldownStress.waves, written.cooldownStress.eventsWithStress, written.cooldownStress.eventsWithDeeperStress], [1, 1, 1])
+  assert.equal(written.cooldownStress.events[0].waves[0].startedAt, crashAt)
+
+  // Missing bars after the exit are reported as unknown rather than as calm.
+  const [open] = cooldownStressRows(historicalCooldownStress({
+    diagnostics: disclosed.diagnostics.map((item) => item.knownAt >= crashAt ? { ...item, sufficientCoverage: false, stressActive: false } : item),
+    episodes: detectEventEpisodes(disclosed.diagnostics, fixtureModel.eventStressExitBars, fixtureModel.eventOnset, day.cooldownBars),
+  }, fixtureModel, day.cooldownBars))
+  assert.equal(open.cooldownStatus, 'INCOMPLETE')
+  assert.equal(open.wave, null)
+  assert.ok(open.cooldownUnobservedBars > 0 && open.cooldownEndedAt === null)
 
   await assert.rejects(reserveReplayOutput(undefined), /run-id/)
   await assert.rejects(reserveReplayOutput('../escape'), /run-id/)

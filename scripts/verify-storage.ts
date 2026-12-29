@@ -1,3 +1,5 @@
+import { profileArchive } from '../server/storage/capacity.ts'
+import { packCandles, unpackCandles } from '../server/services/candleTransfer.ts'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,6 +12,9 @@ const config = { path: databasePath, busyTimeoutMs: 1_000 }
 const now = 1_787_500_000_000
 
 try {
+  const bar = { t: 1, closeTime: 2, o: 3, h: 4, l: 2, c: 3, v: 6, takerBuyBase: 7, quoteVolume: 8 }
+  const bars = [bar, { ...bar, tradeCount: 0, takerBuyQuote: 0 }, { ...bar, tradeCount: 9, takerBuyQuote: 10 }]
+  assert.deepEqual(unpackCandles(packCandles(bars)), bars)
   const storage = new StorageDatabase(config)
   assert.equal(storage.schemaVersion, migrations.at(-1)?.version)
   assert.equal(storage.connection().prepare('PRAGMA journal_mode').get()?.journal_mode, 'wal')
@@ -43,6 +48,24 @@ try {
   })
   repositories.eventSnapshots.save('EVT-TEST', 'OVERVIEW', now, { event: 'EVT-TEST' }, { computed: 1 })
   repositories.eventSymbols.saveMany('EVT-TEST', now, [{ symbol: 'BTCUSDT', payload: { asset: { symbol: 'BTCUSDT' } } }], { computed: 1 })
+  const chart = { points: Array.from({ length: 2880 }, (_, t) => ({ t, close: t % 7 })) }
+  repositories.eventSnapshots.save('EVT-TEST', 'OVERVIEW', now - 1, chart, {})
+  repositories.eventSnapshots.save('EVT-TEST', 'STRUCTURE', now, chart, {})
+  repositories.eventSymbols.saveMany('EVT-TEST', now, [{ symbol: 'ETHUSDT', payload: chart }], {})
+  const archive = profileArchive(storage.connection())
+  assert(archive.objects.some(row => row.type === 'index' && Number(row.bytes) > 0))
+  const structure = archive.snapshots.find(row => row.kind === 'STRUCTURE')
+  assert(structure && Number(structure.payloadBytes) < JSON.stringify(chart).length)
+  assert.deepEqual(repositories.eventSnapshots.overviewAt('EVT-TEST', now - 1), chart)
+  const backup = path.join(directory, 'backup.sqlite')
+  storage.connection().prepare('VACUUM INTO ?').run(backup)
+  const restored = new StorageDatabase({ ...config, path: backup })
+  try {
+    const copy = createStorageRepositories(restored)
+    assert.deepEqual(copy.eventSymbols.get('EVT-TEST', 'ETHUSDT')?.payload, chart)
+    assert.deepEqual(copy.eventSnapshots.latest('EVT-TEST', 'STRUCTURE')?.payload, chart)
+    assert.deepEqual(copy.eventSnapshots.latest('EVT-TEST', 'OVERVIEW')?.payload, { event: 'EVT-TEST' })
+  } finally { restored.close() }
   assert.deepEqual(repositories.watchlists.set(['btcusdt', 'ETHUSDT', 'BTCUSDT'], 'default', now), ['BTCUSDT', 'ETHUSDT'])
   repositories.marketStructure.save({
     instrumentId: instrument.id, venue: 'BINANCE', observationType: 'OPEN_INTEREST',

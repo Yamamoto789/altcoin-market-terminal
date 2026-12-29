@@ -46,6 +46,9 @@ export default function OperationsPage() {
   const calculations = asRecord(opportunityOps.calculations)
   const opportunityStorage = asRecord(opportunityOps.storage)
   const maintenance = asRecord(data?.storageMaintenance)
+  const capacity = asRecord(maintenance.capacity)
+  const diskLabel = (en: string, tw: string, cn: string) => locale === 'en' ? en : locale === 'zh-CN' ? cn : tw
+  const diskBytes = (value: unknown) => typeof value === 'number' ? readableBytes(value) : DASH
   const retention = asRecord(maintenance.retentionMs)
   const zh = locale !== 'en'
 
@@ -67,6 +70,14 @@ export default function OperationsPage() {
     { key: 'PID', value: String(data?.process.pid ?? DASH) },
     { key: zh ? zhText(locale, '計算時間') : 'Computed', value: snapshotStamp(data?.computedAt) },
   ]}>
+    {maintenance.enabled === true && <div className="flex shrink-0 flex-wrap gap-x-4 border-b border-rule-2 px-[14px] py-2 text-[11px]">
+      {capacity.lowSpace === true && <strong role="alert" className="text-red-500">{diskLabel('Low disk space', '磁碟空間不足', '磁盘空间不足')}</strong>}
+      <span>{diskLabel('Free disk space', '磁碟可用空間', '磁盘可用空间')} {diskBytes(capacity.availableBytes)}</span>
+      <span>{diskLabel('Warning threshold', '警示門檻', '警告阈值')} {diskBytes(capacity.minFreeBytes)}</span>
+      <span>SQLite {diskBytes(capacity.databaseBytes)}</span><span>WAL {diskBytes(capacity.walBytes)}</span>
+      <span>{diskLabel('Change since last check', '較上次檢查增減', '较上次检查增减')} {diskBytes(capacity.changeBytes)}</span>
+      <span>{diskLabel('Checked', '檢查時間', '检查时间')} {at(capacity.sampledAt)}</span>
+    </div>}
     <SnapshotNotice title={zh ? zhText(locale, '無法更新系統狀態') : 'Operational telemetry could not be refreshed'} results={[result]} />
     <div className="grid h-[108px] shrink-0 grid-cols-6 border-b border-rule-2 bg-panel">{[
       ['Node', data?.process.nodeVersion], ['RSS', readableBytes(data?.process.memoryBytes.rss)], ['Heap', readableBytes(data?.process.memoryBytes.heapUsed)],

@@ -25,11 +25,28 @@ command on the deployment volume when sizing a host.
 
 ## Recovery profile
 
-Run `npm run profile:recovery` for a synthetic 500-symbol, 500-bar workload with
-315 qualifying assets in one sector. It uses a temporary SQLite database and
-reports initial ingestion, direct analysis, and worker plus persistence separately.
-A 10 ms timer measures delays on the main event loop during the worker run.
-The fixture omits exchange latency, UI rendering and concurrent scanners.
+Run `npm run profile:recovery` and `npm run profile:recovery -- --bars=2880`.
+Each process generates 500 contracts (315 eligible), uses a fixed clock and
+temporary SQLite, times one rebuild including persistence, and checks a restored
+backup against every chart and the four snapshot families. The process RSS
+high-water mark is sampled before backup. Timer gaps include a nominal 10 ms
+interval. Fastify health latency includes timer queue delay but excludes the
+network. These runs omit exchanges, UI rendering and concurrent scanners.
+
+Two local runs per case on Node 26.0.0, using the same fixture on each revision:
+
+| Revision | Bars | Peak RSS (MiB) | Update (ms) | Maximum timer gap (ms) | Maximum queued health latency (ms) |
+|---|---:|---:|---:|---:|---:|
+| 1.0.1 | 500 | 469–498 | 704–852 | 183–261 | 174–252 |
+| 1.0.2 | 500 | 417–430 | 549–602 | 62–123 | 52–113 |
+| 1.0.1 | 2880 | 1355–1548 | 4367–4451 | 1448–1555 | 1439–1546 |
+| 1.0.2 | 2880 | 967–1170 | 2602–3391 | 78–132 | 69–122 |
+
+Event IDs and SHA-256 digests of event, assets, overview, map and charts
+matched across revisions for both lengths. The two long runs had timer p99
+of 17–21 ms (previously 13 ms). The largest stalls fell while p99 rose.
+Flat synthetic prices compress especially well. Measure a representative
+deployment before sizing a host.
 
 ## Growth and request budgets
 
@@ -41,6 +58,20 @@ growth. Multi-venue WebSocket feeds update in-memory state; slower REST collecti
 is centrally paced by `VENUE_REST_POLL_MS` and the per-origin transport budgets in
 `docs/NETWORK.md`. A one-second opportunity scan operates only on cached tracked
 books and does not issue requests.
+
+## Archive capacity
+
+At startup and each maintenance interval, `storageMaintenance.capacity` in
+`/api/system/operations` reports available space, main file and WAL bytes,
+sample timestamps, change in combined file sizes, and a low-space flag.
+File size can decrease on checkpoint. A missing measurement or first delta
+is null. The warning threshold is `STORAGE_MIN_FREE_BYTES` (2 GiB by default).
+A warning does not remove archives. Use the offline backend profile to
+separate table and index pages. Per-kind payload bytes (including STRUCTURE)
+are part of table pages, and WAL may hold copies. Do not add these figures.
+
+Large snapshot JSON is stored in a versioned Zstandard envelope when smaller.
+The API still returns the same fields. Keep a pre-upgrade backup for rollback.
 
 ## Retention policy
 
@@ -73,7 +104,7 @@ service intentionally avoids that blocking operation.
 
 ## Long events
 
-A synthetic 500-symbol run with 2,880 bars per symbol peaked near 1.5 GB
+Before 1.0.2, a synthetic 500-symbol run with 2,880 bars per symbol peaked near 1.5 GB
 of process memory and paused the main thread for up to 1.6 seconds. Budget
 additional space for SQLite and the operating system. In this workload the
 event snapshots alone added about 43 MB per day before structure archives.

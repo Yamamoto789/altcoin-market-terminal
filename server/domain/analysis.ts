@@ -190,7 +190,18 @@ function groupCoverage(requested: number, excluded: Map<string, string>, compute
   }
 }
 
-export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryModelConfig): AnalysisResult {
+// During a bulk snapshot, aggregates only need the raw OHLC rows. Project
+// public chart fields one symbol at a time just before serialization.
+export function materializeChart(detail: SymbolDetail): void {
+  const { crashLowAt, structuralLow, fomoHigh } = detail.asset.crash
+  detail.series.candles = detail.series.candles.map(({ t, o, h, l, c, v, takerBuyBase }): Candle => ({ t, o, h, l, c, v, takerBuyBase }))
+  detail.recoveryPath = detail.series.candles.filter(candle => candle.t >= crashLowAt).map(candle => ({
+    hoursSinceLow: (candle.t - crashLowAt) / 3_600_000,
+    recoveryPct: recoveryRatio(candle.c, structuralLow, fomoHigh),
+  }))
+}
+
+export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryModelConfig, deferCharts = false): AnalysisResult {
   const rankingSeries = new Map(input.ranking.flatMap((instrument) => {
     const candles = input.candles.get(instrument.symbol)
     return candles ? [[instrument.symbol, candles] as const] : []
@@ -289,13 +300,13 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     }
     const detail: SymbolDetail = {
       asset,
-      series: { symbol: instrument.symbol, interval: config.interval, candles: candles.map(({ t, o, h, l, c, v, takerBuyBase }): Candle => ({ t, o, h, l, c, v, takerBuyBase })), ema20: e20, ema200: e200, levels: [], markers: [] },
+      series: { symbol: instrument.symbol, interval: config.interval, candles, ema20: e20, ema200: e200, levels: [], markers: [] },
       relativeStrength: { t: [], symbol: [], btc: [], eth: [], sectorMedian: [] }, recoveryPath: [],
     }
     const draft = { instrument, candles, e20, e200, asset, detail }
     detail.series.levels = levelsFor(asset)
     detail.series.markers = markersFor(draft, event.startedAt, { 25: milestones[25].at, 50: milestones[50].at, 80: milestones[80].at, 100: milestones[100].at })
-    detail.recoveryPath = recoveryCandles.map((candle) => ({ hoursSinceLow: (candle.t - crashLowAt) / 3_600_000, recoveryPct: recoveryRatio(candle.c, structuralLow, fomoHigh) }))
+    if (!deferCharts) materializeChart(detail)
     drafts.push(draft)
   }
 

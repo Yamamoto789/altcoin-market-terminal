@@ -1,6 +1,9 @@
+import { operationalLog } from '../observability/operationalLog.ts'
+import type { sampleCapacity } from '../storage/capacity.ts'
 import type { RetentionPolicy, RetentionResult, StorageRepositories } from '../storage/types.ts'
 
 export interface StorageMaintenanceConfig {
+  minFreeBytes?: number
   intervalMs: number
   candleRetentionMs: number
   marketStructureRetentionMs: number
@@ -10,6 +13,7 @@ export interface StorageMaintenanceConfig {
   batchSize: number
 }
 
+const defaultReserve = 2 * 1024 ** 3
 const day = 24 * 60 * 60_000
 
 const positive = (value: string | undefined, fallback: number, minimum = 1) => {
@@ -19,6 +23,7 @@ const positive = (value: string | undefined, fallback: number, minimum = 1) => {
 
 export function storageMaintenanceConfigFromEnv(env: NodeJS.ProcessEnv = process.env): StorageMaintenanceConfig {
   return {
+    minFreeBytes: positive(env.STORAGE_MIN_FREE_BYTES, defaultReserve),
     intervalMs: positive(env.STORAGE_MAINTENANCE_INTERVAL_MS, 60 * 60_000, 60_000),
     candleRetentionMs: positive(env.CANDLE_RETENTION_MS, 30 * day),
     marketStructureRetentionMs: positive(env.MARKET_STRUCTURE_RETENTION_MS, 30 * day),
@@ -30,6 +35,10 @@ export function storageMaintenanceConfigFromEnv(env: NodeJS.ProcessEnv = process
 }
 
 export class StorageMaintenanceService {
+  private capacity: (NonNullable<ReturnType<typeof sampleCapacity>> & {
+    sampledAt: number; previousAt: number | null; changeBytes: number | null
+    minFreeBytes: number; lowSpace: boolean
+  }) | null = null
   private timer: ReturnType<typeof setInterval> | null = null
   private running = false
   private lastResult: RetentionResult | null = null
@@ -80,6 +89,15 @@ export class StorageMaintenanceService {
       return this.lastResult
     } finally {
       this.running = false
+      const sample = this.storage.maintenance.capacity()
+      const previous = this.capacity
+      const minFreeBytes = this.config.minFreeBytes ?? defaultReserve
+      this.capacity = sample && {
+        ...sample, sampledAt: now, previousAt: previous?.sampledAt ?? null,
+        changeBytes: previous ? sample.databaseBytes + sample.walBytes - previous.databaseBytes - previous.walBytes : null,
+        minFreeBytes, lowSpace: sample.availableBytes < minFreeBytes,
+      }
+      if (this.capacity?.lowSpace) operationalLog('WARN', 'storage.low_space', { ...this.capacity })
     }
   }
 
@@ -90,6 +108,6 @@ export class StorageMaintenanceService {
         liquidations: this.config.liquidationRetentionMs, venueHealth: this.config.venueHealthRetentionMs,
         stressDiagnostics: this.config.stressDiagnosticRetentionMs,
       }, batchSize: this.config.batchSize, attempts: this.attempts, successes: this.successes, failures: this.failures,
-      lastResult: this.lastResult, lastError: this.lastError }
+      capacity: this.capacity, lastResult: this.lastResult, lastError: this.lastError }
   }
 }

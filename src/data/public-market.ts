@@ -136,7 +136,10 @@ export const publicMarket = {
     const s = await current()
     return wrap(s, s.kind === 'event' ? [s.event] : [])
   },
-  async getOverview(id: string) { const s = await forEvent(id); return wrap(s, s.overview) },
+  async getOverview(id: string) {
+    const s = await forEvent(id)
+    return { ...wrap(s, s.overview), coverage: s.analysis.coverage }
+  },
   async queryRotation(query: RotationQuery) {
     const s = await forEvent(query.eventId)
     return wrap(s, filterRotation(s.analysis.assets, query))

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { sampleCapacity } from '../server/storage/capacity.ts'
 import { StorageMaintenanceService } from '../server/services/storageMaintenanceService.ts'
 import { StorageDatabase, createStorageRepositories } from '../server/storage/index.ts'
 
@@ -55,13 +56,23 @@ try {
   assert.deepEqual(third.deleted, { candles: 0, marketStructure: 0, liquidations: 0, venueHealth: 0, stressDiagnostics: 0, marketSnapshots: 0 })
 
   const service = new StorageMaintenanceService(repositories, {
-    intervalMs: 60_000, candleRetentionMs: 1_000, marketStructureRetentionMs: 1_000,
+    minFreeBytes: Number.MAX_SAFE_INTEGER, intervalMs: 60_000, candleRetentionMs: 1_000, marketStructureRetentionMs: 1_000,
     liquidationRetentionMs: 1_000, venueHealthRetentionMs: 1_000,
     stressDiagnosticRetentionMs: 1_000, batchSize: 10,
   }, () => now)
   assert.equal(service.run()?.deleted.candles, 0)
   assert.equal(service.status().enabled, true)
   assert.equal(service.status().lastError, null)
+  const initial = service.status().capacity
+  assert(initial?.lowSpace)
+  assert.equal(initial.changeBytes, null)
+  assert.equal(sampleCapacity(':memory:'), null)
+  assert.equal(sampleCapacity(path.join(directory, 'missing')), null)
+  connection.exec('CREATE TABLE growth (payload BLOB); INSERT INTO growth VALUES (zeroblob(1048576))')
+  service.run()
+  const next = service.status().capacity
+  assert(next && next.changeBytes !== null && next.changeBytes > 0)
+  assert.equal(next.changeBytes, next.databaseBytes + next.walBytes - initial.databaseBytes - initial.walBytes)
   database.close()
   console.log('Retention verification passed: bounded batches, per-family windows, current rows, optimize, and checkpoint.')
 } finally {

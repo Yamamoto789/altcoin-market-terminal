@@ -44,6 +44,34 @@ The larger drawdown in the bar opening at 21:15 UTC fell within cooldown. The
 original H1 evaluation at 23:29:59.999 UTC could still observe it. Event counts
 therefore describe separated episodes and can omit later intraday stress peaks.
 
+### Stress recorded during cooldown
+
+New development runs and diagnostic replays describe that hidden stress
+separately. Detection, event counts, recorded peaks and factor evaluation times
+stay the same, and the archived Frozen V1 files are not rewritten.
+
+- `cooldown-stress.csv` has one row per wave with its start, last stress bar,
+  clearing time, stress bars, duration, and median, tail and breadth peaks.
+  `deeperThanEvent` marks a median drawdown worse than the event's recorded peak.
+  An event without a recorded wave keeps one row with an empty `wave`.
+- In `validate` mode and diagnostic replays, `events.csv` appends `cooldownStatus`,
+  wave and stress-bar counts, unobserved bars, and the worst median drawdown.
+  `research-summary.json` holds the totals and per-event detail under
+  `cooldownStress`.
+
+A wave ends after the same number of consecutive calm bars that closes an event,
+so a shorter pause stays inside one wave. Times are closed-bar known-at times.
+Stress before the exit confirms still belongs to the event. Stress on the first
+covered bar after cooldown opens a new event. A wave that reaches the boundary is
+marked `COOLDOWN_END` and counts only its cooldown bars, so the next event's
+detection time can be later than the start of that stress.
+
+Bars that are absent or below the coverage floor count as `unobserved`. They do
+not advance the cooldown or confirm that a wave cleared. `INCOMPLETE` means the
+history ended first, and `NOT_STARTED` means the event never confirmed an exit.
+Zero waves with unobserved bars means none was observed, not that none occurred.
+Reports written before this change lack these fields.
+
 ## Point-in-time rules for new analyses
 
 - Historical liquidity uses only completed bars available before the universe anchor.

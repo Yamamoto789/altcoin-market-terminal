@@ -1,7 +1,7 @@
 import { analysisVersions } from '../server/version.ts'
 import { BinanceClient } from '../server/binance/client.ts'
 import { modelConfig } from '../server/config/model.ts'
-import { detectEventEpisodes, marketStressDiagnostics } from '../server/domain/eventDetector.ts'
+import { detectEventEpisodes, marketStressDiagnostics, recordCooldownStress } from '../server/domain/eventDetector.ts'
 import { parseArgs, numberList, researchUniverse, timestampArg, toCsv, writeResearchOutput } from '../server/research/cli.ts'
 import { validateFactors } from '../server/research/factorValidation.ts'
 import { ResearchHistoryLoader } from '../server/research/historyLoader.ts'
@@ -89,6 +89,8 @@ const summary = {
   researchHistory: { from: loadFrom, fromIso: new Date(loadFrom).toISOString(), to: loadTo, toIso: new Date(loadTo).toISOString() },
   universe: { totalUniverse: universe.totalUniverse, selectedUniverse: universe.selected.length, loadedSymbols: history.candles.size, failures: [...history.failures], requests: history.requests, cacheHits: history.cacheHits },
   eventEpisode: selectedEpisode ?? { startedAt: eventStartAt, stressPeakAt },
+  cooldownStress: selectedEpisode
+    ? recordCooldownStress(diagnostics, [selectedEpisode], modelConfig.eventStressExitBars, modelConfig.eventCooldownBars)[0] : null,
   evaluationCoverage: result.evaluationCoverage,
   milestoneSamples,
   observationRows: result.observations.length,

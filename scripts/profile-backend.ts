@@ -1,3 +1,4 @@
+import { profileArchive, sampleCapacity } from '../server/storage/capacity.ts'
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
@@ -16,7 +17,7 @@ if (!existsSync(databasePath)) {
     `).all() as Array<{ name: string }>).map((row) => row.name))
     const tables = [
       'instruments', 'candles_15m', 'market_snapshots', 'stress_diagnostics',
-      'events', 'event_symbol_snapshots', 'market_structure_observations',
+      'events', 'event_snapshots', 'event_symbol_snapshots', 'market_structure_observations',
       'venue_health', 'opportunities', 'alert_events',
     ]
     const rowCounts = Object.fromEntries(tables.map((table) => [
@@ -45,6 +46,8 @@ if (!existsSync(databasePath)) {
       databaseBytes: statSync(databasePath).size,
       allocatedBytes: pageSize * pageCount,
       freeBytes: pageSize * freePages,
+      capacity: sampleCapacity(databasePath),
+      archive: existingTables.has('event_snapshots') ? profileArchive(database) : null,
       rowCounts,
       queryProfile: { iterationsPerQuery: 100, totalMs: queryTimingsMs },
       processMemoryBytes: { rss: memory.rss, heapUsed: memory.heapUsed, external: memory.external },
