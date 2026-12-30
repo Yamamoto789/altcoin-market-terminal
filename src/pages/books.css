@@ -1,0 +1,102 @@
+.public-books {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  color: var(--ink-2);
+}
+.book-tabs, .book-capture {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--rule-2);
+}
+.book-tabs button {
+  font-weight: 600;
+  font-size: 13px;
+  min-height: 44px;
+  cursor: pointer;
+  padding: 0 20px;
+  border-bottom: 2px solid transparent;
+}
+.book-tabs button[aria-pressed=true] {
+  color: var(--color-amber);
+  border-bottom-color: currentColor;
+  background: #c99a3a0b;
+}
+.book-capture {
+  gap: 6px 14px;
+  padding: 9px 16px;
+  font-size: 12px;
+  flex-wrap: wrap;
+  background: var(--panel-2);
+}
+.book-capture button { margin-right: auto; }
+.public-books .book-controls select { max-width: 100%; text-overflow: ellipsis; }
+.public-books .book-controls { color: var(--ink-2); }
+.public-books .book-controls button:hover:not(:disabled) { border-color: var(--color-amber); }
+.public-books input[type=range] { accent-color: var(--color-amber); }
+.public-books .rt th:nth-child(3), .public-books .rt td:nth-child(3) { text-align: right; }
+.public-books .rt :is(th,td):nth-child(4) { text-align: left; }
+.public-books .rt :is(th,td) { padding-inline: 12px; }
+.public-books .order-ladder :is(th,td):is(:first-child,:last-child) { width: 21%; }
+.public-books .order-ladder :is(th,td):first-child { text-align: left; }
+
+@media (width < 1200px) {
+  .public-books { min-height: min-content; flex: 1 0 auto; }
+  .public-books .book-controls { gap: 6px 12px; padding: 8px 12px; font-size: 12px; overflow-wrap: anywhere; }
+  .public-books .book-controls :is(button,select,input) { min-height: 42px; min-width: 0; }
+  .public-books .book-controls :is(button,select) { padding-inline: 10px; }
+  .public-books .book-controls form { max-width: 100%; }
+  .public-books .book-controls label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .public-books .book-controls label input { flex: 1; width: 100%; }
+  .public-books [role=region] { flex: 1 0 auto; }
+  .public-books .rt :is(th,td) { padding-inline: 6px; }
+  .public-books .order-ladder { min-width: 0; }
+  .public-books .order-ladder :is(th,td):is(:first-child,:last-child) { width: 22%; }
+  .public-books .order-ladder td:is(:first-child,:last-child) { font-size: 11.5px; }
+  .book-capture { padding: 6px 12px; gap: 3px 9px; }
+  .book-capture button { margin: 0 0 0 auto; }
+}
+@media (width < 800px) {
+  .book-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .book-tabs button { font-size: 12px; padding-inline: 1px; }
+  .book-capture span:last-child { width: 100%; font-size: 11.5px; }
+  .public-books .book-controls > select:first-child, .public-books .book-controls > b + select { flex: 1 1 100%; width: 100%; }
+  .public-books .book-player { display: grid; grid-template-columns: repeat(3,1fr) auto; gap: 4px; }
+  .public-books .book-player > select { width: 78px; font-size: 16px; }
+  .public-books .book-player .book-bound { grid-column: span 2; font-size: 11px; }
+  .public-books .book-player .book-bound:last-child { text-align: right; }
+  .public-books .book-player input { grid-column: 1/-1; grid-row: 3; width: 100%; }
+  .public-books .book-seek { width: 100%; }
+  .public-books .book-seek label { flex: 1; }
+  .public-books .book-seek input { padding-inline: 2px; }
+  .public-books .rt, .public-books .rt :is(thead,tbody) { display: block; }
+  .public-books .rt tr { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .public-books .rt tr > :is(td,th) {
+    width: auto !important;
+    min-width: 0;
+    padding-inline: 4px;
+    display: flex;
+    justify-content: end;
+    align-items: center;
+    font-size: clamp(11px, 2.9vw, 13px);
+    height: 36px;
+  }
+  .public-books .rt tr > :nth-child(4), .public-books .rt tr > :nth-child(5) { justify-content: start; }
+  .public-books .rt tr > :is(:first-child,:last-child) {
+    order: 1;
+    grid-column: span 2;
+    color: var(--ink-3);
+    font-size: 11px;
+    height: 22px;
+  }
+  .public-books .rt tr > :first-child { border-right: 1px solid var(--rule-2); }
+  .public-books .rt tr > :last-child { justify-content: start; }
+  .public-books .rt tbody td:not(:first-child,:last-child) { height: 28px; border-bottom: none; }
+  .public-books .rt thead :is(th:first-child,th:last-child) { display: none; }
+  .public-books .rt tbody td:is(:first-child,:last-child)::before { content: 'ID '; margin-right: 4px; }
+  .public-books .depth-ladder tbody td:is(:first-child,:last-child)::before { content: 'Σ '; }
+  .public-books .order-ladder td:is(:first-child,:last-child) { font-size: clamp(10.5px, 2.8vw, 12px); }
+}

@@ -1,4 +1,4 @@
-import { inflateRawSync } from 'node:zlib'
+import { inflateDepth } from '#book-runtime'
 import type { Level } from '../compute/l2Book.ts'
 import type { VenueId } from '../storage/types.ts'
 import type { NormalizedInstrument } from './types.ts'
@@ -78,7 +78,7 @@ function hyperliquid(value: Row): DepthUpdate {
   }
   const envelope = row(value.data)
   const diff = typeof envelope.c === 'string'
-    ? row(JSON.parse(inflateRawSync(Buffer.from(envelope.c, 'base64'), { maxOutputLength: 128 * 1024 }).toString('utf8')))
+    ? row(JSON.parse(inflateDepth(envelope.c)))
     : row(envelope.u)
   const [bids, asks] = pair(diff.l)
   const [rb, ra] = pair(diff.r)

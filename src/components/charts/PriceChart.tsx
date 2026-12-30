@@ -125,6 +125,8 @@ export function PriceChart({
         vertLine: { color: '#3C4C5E', width: 1, style: LineStyle.Dotted, labelBackgroundColor: '#232B35' },
         horzLine: { color: '#3C4C5E', width: 1, style: LineStyle.Dotted, labelBackgroundColor: '#232B35' },
       },
+      // A finger moving up or down scrolls the page; sideways pans the chart.
+      handleScroll: { vertTouchDrag: false },
       handleScale: { axisPressedMouseMove: { time: true, price: false } },
     })
     chartRef.current = chart
@@ -168,7 +170,7 @@ export function PriceChart({
     seriesRef.current = { candles, ema20, ema200, volume }
 
     const panes = chart.panes()
-    if (panes[1]) panes[1].setHeight(Math.max(56, Math.round((height ?? host.clientHeight) * 0.16)))
+    if (panes[1]) panes[1].setHeight(Math.max(56, Math.round((host.clientHeight || (height ?? 0)) * 0.16)))
 
     chart.subscribeCrosshairMove((param) => {
       const cb = crosshairRef.current
@@ -312,7 +314,7 @@ export function PriceChart({
 /** Numbered legend under the chart — number → event, time, price. */
 export function MarkerLegend({ series }: { series: SymbolSeries }) {
   return (
-    <div className="flex h-14 shrink-0 items-center overflow-hidden border-t border-rule px-2">
+    <div className="m-strip flex h-14 shrink-0 items-center overflow-hidden border-t border-rule px-2 compact:py-2">
       {series.markers.map((m, i) => {
         const ink = MARKER_INK[m.kind] ?? INK.dim
         return (

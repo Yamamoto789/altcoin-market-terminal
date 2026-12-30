@@ -212,12 +212,12 @@ export class VenueDepthStream {
   private readonly config: Partial<ResilientStreamConfig>
   private readonly factory: WebSocketFactory
   private readonly protocol: VenueStreamProtocol
-  private readonly adapter: VenueAdapter
+  private readonly adapter: Pick<VenueAdapter, 'venue' | 'getDepth'>
   private readonly now: () => number
   private readonly snapshotOnly: boolean
 
   constructor(options: {
-    adapter: VenueAdapter; protocol: VenueStreamProtocol; instruments: NormalizedInstrument[]
+    adapter: Pick<VenueAdapter, 'venue' | 'getDepth'>; protocol: VenueStreamProtocol; instruments: NormalizedInstrument[]
     factory: WebSocketFactory; now: () => number; limit: number; config: Partial<ResilientStreamConfig>
     staleMs: number; snapshotOnly: boolean; record?: DepthRecorder
   }) {

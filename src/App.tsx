@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n'
 // Route-level splitting keeps the charting libraries out of the first paint:
 // Overview loads Recharts, Symbol Detail loads Lightweight Charts, and the
 // reserved modules load neither.
+const PublicBooksPage = lazy(() => import('@/pages/PublicBooksPage'))
 const PublicBoard = lazy(() => import('@/pages/PublicBoard'))
 const OverviewPage = lazy(() => import('@/pages/OverviewPage'))
 const RotationPage = lazy(() => import('@/pages/RotationPage'))
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="/rotation" element={current ? <PublicBoard view="rotation" /> : <RotationPage />} />
         <Route path="/symbol/:symbol" element={<SymbolRoute />} />
         <Route path="/map" element={current ? <PublicBoard view="map" /> : <MarketMapPage />} />
+        {direct && <Route path="/books" element={<PublicBooksPage />} />}
         {!direct && <>
         <Route path="/market-structure" element={<MarketStructurePage />} />
         <Route path="/arbitrage" element={<Navigate to="/arbitrage/cross-exchange" replace />} />

@@ -1,4 +1,4 @@
-import { crc32 } from 'node:zlib'
+import { crc32 } from '#book-runtime'
 import { createL3Book, type Order } from '../compute/l3Book.ts'
 import type { OrderRecorder } from '../storage/orderArchive.ts'
 import { decoderFor, type OrderSource } from './orderSources.ts'
@@ -223,7 +223,7 @@ export class RawOrderStream {
   status() {
     const live = !!this.updatedAt && this.now() - this.lastFrame < TIMEOUT
     return { venue: this.external?.venue ?? 'BITFINEX', symbol: this.symbol, market: this.external?.market ?? this.symbol,
-      source: this.external?.source ?? 'R0', engine: this.book.engine, sequence: this.updatedAt ? this.seq : null,
+      source: this.external?.source ?? 'R0' as const, engine: this.book.engine, sequence: this.updatedAt ? this.seq : null,
       state: !this.socket ? 'DISCONNECTED' : live ? 'LIVE' : this.updatedAt ? 'STALE' : 'SYNCING',
       updatedAt: this.updatedAt || null, expiresAt: this.lastFrame + TIMEOUT, checks: this.checks,
       resets: this.resets, error: this.external?.unavailable ?? this.error }

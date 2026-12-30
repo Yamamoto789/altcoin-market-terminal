@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Phones and tablets. The desktop screens are drawn for 1280 and up. */
+@custom-variant compact (@media (width < 1200px));
+
 /* ═══════════════════════════════════════════════════════════════════
    Design tokens — lifted verbatim from the approved design canvas
    (DesignSystem.dc.html). Changing a value here changes the product,
@@ -765,4 +768,350 @@ table.rt :is(tr, th button):focus-visible,
 
 @media (min-width: 1281px) {
   .only-1280 { display:none !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Compact layout: phones and tablets, below 1200px.
+
+   The rail becomes a bottom tab bar, fixed-height rows stack, and anything
+   that has to stay wide scrolls inside its own box. The m-* classes below
+   have no rule outside this block, so they never affect the desktop.
+
+   m-stack  row of panels → stacked, two columns when there is room
+   m-stats  row of StatCells → grid, two columns on a phone, three on a tablet
+   m-strip  row → scrolls sideways on its own
+   m-wrap   fixed-height toolbar → wraps
+   m-pin    table.rt → first column stays put while the rest scrolls
+   m-pin-end  the same for the last column
+   m-chart  box around a chart that otherwise fills its panel
+   m-hide   not shown
+   ═══════════════════════════════════════════════════════════════════ */
+
+@media (width < 1200px) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+  body {
+    overscroll-behavior: none;
+  }
+  a,
+  button {
+    touch-action: manipulation;
+  }
+
+  .m-hide { display: none !important; }
+  .m-stack {
+    display: grid;
+    flex: none;
+    height: auto;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  }
+  .m-stack > * {
+    width: auto;
+    min-width: 0;
+    border-bottom: 1px solid var(--rule-2);
+  }
+  .m-stats {
+    display: grid;
+    height: auto;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .m-stats > * {
+    min-width: 0;
+    padding-block: 12px;
+    border-top: 1px solid var(--rule);
+  }
+  .m-strip {
+    height: auto;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .m-strip > * {
+    flex: none;
+  }
+  .m-wrap {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 8px;
+    padding-block: 10px;
+  }
+  .m-chart {
+    flex: none;
+    height: 360px;
+    min-height: 0;
+  }
+  .m-chart > [role='img'] {
+    height: 100% !important;
+  }
+
+  /* ── shell ─────────────────────────────────────────────────────── */
+  .shell {
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
+    background: var(--panel-2);
+  }
+  .topbar {
+    height: calc(48px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+  .lang {
+    min-width: 40px;
+    height: 44px;
+    font-size: 12px;
+  }
+  .ticker {
+    gap: 18px;
+    height: 40px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .ticker > a {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+  }
+  .rail {
+    order: 1;
+    flex-direction: row;
+    width: auto;
+    overflow-x: auto;
+    border-top: 1px solid var(--rule-2);
+    border-right: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--panel-2);
+    scrollbar-width: none;
+  }
+  .rail > [role='group'] {
+    display: contents;
+  }
+  .rail > :not([role='group']),
+  .rail .grp {
+    display: none;
+  }
+  .rail .nav {
+    flex: 1 0 52px;
+    flex-direction: column;
+    gap: 4px;
+    height: 60px;
+    padding: 7px 2px 0;
+    border-top: 2px solid transparent;
+    border-left: 0;
+    font-size: 10.5px;
+    line-height: 1.1;
+    text-align: center;
+  }
+  .rail .nav.on {
+    border-top-color: var(--accent);
+  }
+  .rail .nav.on svg {
+    color: var(--accent);
+  }
+
+  /* ── type floor ────────────────────────────────────────────────── */
+  :is([class*='text-[9.5px]'], [class*='text-[10px]'], [class*='text-[10.5px]']):not([class*='compact:text-']) {
+    font-size: 12px;
+  }
+  :is([class*='text-[11px]'], [class*='text-[11.5px]'], [class*='text-[12px]']):not([class*='compact:text-']) {
+    font-size: 13px;
+  }
+  .leading-none {
+    line-height: 1.25;
+  }
+  .lbl,
+  [data-locale|='zh'] .lbl,
+  .mk,
+  .kbd {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  /* Some badges carry their desktop size inline. */
+  .b {
+    font-size: 11.5px !important;
+    line-height: 1.35;
+  }
+  .pt,
+  .sec-k {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .sec-k {
+    letter-spacing: 0.08em;
+  }
+  .mv {
+    font-size: 13px;
+  }
+  .inact,
+  .inact-hd {
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .recharts-surface text {
+    font-size: 11px;
+  }
+
+  /* ── panel chrome ──────────────────────────────────────────────── */
+  .ph,
+  .sec {
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    gap: 3px 12px;
+    height: auto;
+    min-height: 38px;
+    padding-block: 8px;
+  }
+  /* The note wraps under the title, in line with it. */
+  .sec > .ml-auto {
+    margin-left: 0;
+    padding-left: 3px;
+  }
+  .mr {
+    gap: 12px;
+    padding-block: 9px;
+  }
+
+  /* ── touch targets ─────────────────────────────────────────────── */
+  .btn {
+    height: auto;
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+  button.f,
+  button.tab,
+  button.iv {
+    min-height: 40px;
+    padding-inline: 12px;
+    font-size: 12.5px;
+  }
+  .sel-ctl,
+  .rotation-filters .sel-ctl {
+    gap: 7px;
+    height: 44px;
+    padding-inline: 12px;
+  }
+  .rotation-filters input.q {
+    width: 100%;
+  }
+  /* 16px is what stops iOS from zooming the page when a field gets focus. */
+  input:not([type='checkbox'], [type='radio']),
+  select,
+  textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  [role^='menuitem'] {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  /* ── tables ────────────────────────────────────────────────────── */
+  table.rt th,
+  [data-locale|='zh'] table.rt th {
+    height: 38px;
+    font-size: 11.5px;
+  }
+  table.rt th button {
+    min-height: 38px;
+  }
+  table.rt td {
+    height: 46px;
+    font-size: 13px;
+  }
+  table.rt td > .btn {
+    min-width: 44px;
+    height: 44px;
+    padding-inline: 4px;
+    border-color: transparent;
+    background: none;
+    font-size: 18px;
+  }
+  table.rt tr[tabindex] {
+    scroll-margin-top: 38px;
+  }
+  .m-pin :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .m-pin-end :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+  }
+  .m-pin th:first-child,
+  .m-pin-end th:last-child {
+    z-index: 3;
+  }
+  .m-pin tbody tr:not(.sel, .cursor) td:first-child {
+    background: var(--panel);
+    box-shadow: 1px 0 0 var(--rule-2);
+  }
+  .m-pin-end tbody tr:not(.sel, .cursor) td:last-child {
+    background: var(--panel);
+    box-shadow: -1px 0 0 var(--rule-2);
+  }
+  .board-table { min-width: 778px; }
+  .board-table th:first-child { width: 104px; }
+  .board-table th:nth-child(2) { width: 92px; }
+  .board-table th:nth-child(8) { width: 170px; }
+  .board-table th:last-child { width: 52px; text-align: center; }
+  .watchlist-table { min-width: 860px; }
+  /* Its column widths are set for 11px figures. */
+  .rotation-table td {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  /* The rank scrolls away; the symbol stays. */
+  .rotation-table :is(th, td):nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .rotation-table th:nth-child(2) {
+    z-index: 3;
+  }
+  .rotation-table tbody tr:not(.sel, .cursor) td:nth-child(2) {
+    background: var(--panel);
+    box-shadow: 1px 0 0 var(--rule-2);
+  }
+
+  /* The inspector covers the table on the desktop. Here it is a sheet above
+     the tab bar, shown for a row that was picked. */
+  .inspector {
+    position: fixed;
+    inset: auto 0 calc(61px + env(safe-area-inset-bottom)) 0;
+    z-index: 20;
+    width: auto;
+    max-height: 68dvh;
+    border-top: 1px solid var(--accent);
+    border-left: 0;
+    box-shadow: 0 -14px 24px rgb(0 0 0 / 60%);
+  }
+  .inspector[data-picked='false'] {
+    display: none;
+  }
+}
+
+@media (560px <= width < 1200px) {
+  .m-stats { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* A phone on its side has the width but not the height. */
+@media (width < 1200px) and (height < 480px) {
+  .topbar { height: calc(44px + env(safe-area-inset-top)); }
+  .ticker { height: 32px; }
+  .rail .nav {
+    flex-direction: row;
+    justify-content: center;
+    gap: 7px;
+    height: 44px;
+    padding-top: 0;
+  }
+  .inspector { bottom: calc(45px + env(safe-area-inset-bottom)); }
 }

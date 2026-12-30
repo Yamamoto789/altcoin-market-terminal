@@ -22,6 +22,8 @@ export type IconName =
   | 'info'
   | 'columns'
   | 'plus'
+  | 'rotation'
+  | 'book'
 
 const PATHS: Record<IconName, string> = {
   search: 'M9 9m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0 M13.5 13.5 L17.5 17.5',
@@ -42,6 +44,8 @@ const PATHS: Record<IconName, string> = {
   info: 'M10 10m-7.5 0a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0 M10 6.2 V11 M10 13.6 V13.7',
   columns: 'M2 4 H18 M2 10 H18 M2 16 H11',
   plus: 'M10 4 V16 M4 10 H16',
+  rotation: 'M3.5 8.5 A6.7 6.7 0 0 1 16 7 M16.3 3 V7.2 H12.1 M16.5 11.5 A6.7 6.7 0 0 1 4 13 M3.7 17 V12.8 H7.9',
+  book: 'M10 2.5 V17.5 M7.3 4.5 H5 M7.3 8.2 H2.5 M7.3 11.9 H4 M7.3 15.6 H3 M12.7 4.5 H16 M12.7 8.2 H14.5 M12.7 11.9 H17.5 M12.7 15.6 H15.5',
 }
 
 export function Icon({

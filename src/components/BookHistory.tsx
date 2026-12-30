@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePollingSnapshot } from '@/data/hooks'
-import { useRepository } from '@/data/repository'
+import { useDataSource, useRepository } from '@/data/repository'
 import type { BookLevel, OrderSides, RecordedFrame, RecordedOrders, RecordingRange, ReplayCursor } from '@/data/terminal-types'
 import { useI18n } from '@/i18n'
 import { Badge, Panel } from '@/components/primitives'
 import { DepthLadder } from '@/components/VenueBookPanel'
-import { DASH, snapshotStamp } from '@/design/format'
+import { bookSpread, DASH, snapshotStamp } from '@/design/format'
 import { scrollRegion } from '@/lib/focus'
 
 function useLabel() {
@@ -13,15 +13,20 @@ function useLabel() {
   return (en: string, tw: string, cn: string) => locale === 'en' ? en : locale === 'zh-CN' ? cn : tw
 }
 
-const controls = 'flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-2 px-4 py-2 text-[11px]'
+const controls = 'book-controls flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-2 px-4 py-2 text-[11px]'
 const field = 'cursor-pointer border border-rule-2 bg-panel-2 px-2 py-1 text-ink-hi disabled:cursor-default disabled:opacity-40'
 const empty = 'm-auto p-8 text-sm text-ink-3'
 const fmt = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 12 })
+const bitfinexLabels: Record<string, string> = {
+  'tBTCF0:USTF0': 'BTC/USDT PERP', 'tETHF0:USTF0': 'ETH/USDT PERP',
+  tBTCUSD: 'BTC/USD SPOT', tETHUSD: 'ETH/USD SPOT',
+}
 const utcInput = (at: number) => new Date(at).toISOString().slice(0, -1)
 const stamp = (at: number) => utcInput(at).replace('T', ' ')
 
 export function OrderPanel() {
   const repo = useRepository(), label = useLabel()
+  const direct = useDataSource() === 'public'
   const [symbol, select] = useState('')
   const result = usePollingSnapshot(repo.getL3Book ? () => repo.getL3Book!(symbol) : undefined, 'orders/' + symbol, 1000)
   const book = result.data?.book
@@ -48,7 +53,7 @@ export function OrderPanel() {
       : book?.error === 'INVALID_CONFIG' ? label('Check the market and server URL.', '請檢查市場與伺服器設定。', '请检查市场与服务器设置。') : null
   const title = label('L3 Orders', 'L3 逐筆委託', 'L3 逐笔委托')
   return <Panel title={title} className="flex-1" right={<Badge variant={orders ? 'q-fresh' : 'b-warn'}>{state === 'DISCONNECTED' ? disconnected : state}</Badge>}>
-    {!!sources?.length && <div className={controls}>
+    {!direct && !!sources?.length && <div className={controls}>
       {sources.map(s => {
         const status = result.error || s.state === 'DISCONNECTED' ? disconnected
           : s.state === 'LIVE' && (result.snapshot?.stale || (s.expiresAt && expired >= s.expiresAt)) ? 'STALE' : s.state
@@ -60,8 +65,8 @@ export function OrderPanel() {
     </div>}
     <div className={controls}>
       {book && <b>{book.venue} · {source}</b>}
-      {(!sources || sources.length > 5 || sources.length !== result.data?.symbols.length) && <select className={field} value={book?.symbol ?? symbol} aria-label={label('Market', '市場', '市场')} onChange={e => select(e.target.value)}>
-        {result.data?.symbols.map(s => <option key={s} value={s}>{s.startsWith('t') ? 'Bitfinex · ' + s : s.replace(':', ' · ')}</option>)}
+      {(direct || !sources || sources.length > 5 || sources.length !== result.data?.symbols.length) && <select className={field} value={book?.symbol ?? symbol} aria-label={label('Market', '市場', '市场')} onChange={e => select(e.target.value)}>
+        {result.data?.symbols.map(s => <option key={s} value={s}>{s.startsWith('t') ? 'Bitfinex · ' + (bitfinexLabels[s] ?? s) : s.replace(':', ' · ') + (direct ? ' · ' + disconnected : '')}</option>)}
       </select>}
       {!unavailable && book && <>
         <span>{book.engine} · {node ? label('Block', '區塊', '区块') : label('Sequence', '序號', '序号')} {book.sequence ?? DASH}</span>
@@ -75,7 +80,7 @@ export function OrderPanel() {
       : label('Up to 100 orders per side. Same-price order follows local observation. Exchange queue position is unknown.',
       '每側最多 100 筆。同價按本機觀測順序顯示，無法確認交易所排隊名次。', '每侧最多 100 笔。同价按本机观测顺序显示，无法确认交易所排队名次。')}</div>}
     {!orders ? <div className={empty} role="status">{unavailable ?? book?.error ?? state}
-      {unavailable && book && <code className="mt-2 block text-center">{node ? 'HYPERLIQUID_L4_WS_URL' : book.venue + '_MBO_WS_URL'}</code>}
+      {!direct && unavailable && book && <code className="mt-2 block text-center">{node ? 'HYPERLIQUID_L4_WS_URL' : book.venue + '_MBO_WS_URL'}</code>}
     </div>
       : <OrderLadder title={title} orders={orders} />}
   </Panel>
@@ -85,7 +90,7 @@ function OrderLadder({ title, orders, highlight }: { title: string; orders: Orde
   const label = useLabel()
   const size = label('Size', '數量', '数量')
   return <div className="min-h-0 flex-1 overflow-auto" {...scrollRegion(title)}>
-        <table className="rt w-full min-w-[820px] table-fixed" aria-label={title}>
+        <table className="rt order-ladder w-full min-w-[820px] table-fixed" aria-label={title}>
           <thead className="sticky top-0 z-10 bg-panel"><tr>
             {['ID', size, label('Bid', '買價', '买价'), label('Ask', '賣價', '卖价'), size, 'ID'].map((h, i) => <th key={i}>{h}</th>)}
           </tr></thead>
@@ -117,6 +122,7 @@ const hasBook = (frame: RecordedFrame) => 'orders' in frame ? !!frame.orders : !
 
 export function ReplayPanel({ level }: { level: BookLevel }) {
   const repo = useRepository(), label = useLabel()
+  const direct = useDataSource() === 'public'
   const [selection, select] = useState('')
   const [revision, refresh] = useState(0)
   const history = usePollingSnapshot(repo.getBookHistory ? () => repo.getBookHistory!(level) : undefined, 'history/' + level + '/' + revision, 5000)
@@ -124,19 +130,19 @@ export function ReplayPanel({ level }: { level: BookLevel }) {
   const range = ranges.find(item => item.id === selection) ?? (!selection ? ranges[0] : undefined)
   const title = level + ' ' + label('Replay', '回放', '回放')
   const state = history.error ? 'OFFLINE' : history.data?.state ?? 'SYNCING'
-  return <Panel title={title} className="flex-1" right={<Badge variant={state === 'RECORDING' ? 'q-fresh' : 'b-warn'}>{state}</Badge>}>
+  return <Panel title={title} className="flex-1" right={!direct && <Badge variant={state === 'RECORDING' ? 'q-fresh' : 'b-warn'}>{state}</Badge>}>
     <div className={controls}>
       {level === 'L3' && range && <b>{range.unit} · {range.unit === 'BITFINEX' ? 'R0' : range.unit === 'HYPERLIQUID' ? 'l4Book' : 'MBO'}</b>}
       <select className={field} aria-label={level === 'L3' ? label('Market', '市場', '市场') : label('Instrument', '合約', '合约')} value={range?.id ?? ''} onChange={e => select(e.target.value)}>
         {!range && <option disabled value="">{DASH}</option>}
-        {ranges.map(r => <option key={r.id}>{r.id}</option>)}
+        {ranges.map(r => <option key={r.id} value={r.id}>{bitfinexLabels[r.id] ?? r.id}</option>)}
       </select>
       <span>{label('Archive limit', '錄製容量上限', '录制容量上限')} {history.data?.maxMiB ?? DASH} MiB</span>
       <button className={field} onClick={() => refresh(v => v + 1)}>{label('Reload window', '重新載入時段', '重新加载时段')}</button>
       <span className="ml-auto">{label('Historical only · UTC', '歷史資料 · UTC', '历史数据 · UTC')}</span>
     </div>
     {range ? <Player key={range.id + '/' + revision} range={range} level={level} />
-      : <div className={empty} role="status">{label('No retained frames', '尚無可回放的資料', '暂无可回放的数据')} · {state}</div>}
+      : <div className={empty} role="status">{label('No retained frames', '尚無可回放的資料', '暂无可回放的数据')}{!direct && ' · ' + state}</div>}
   </Panel>
 }
 
@@ -164,6 +170,13 @@ function Player({ range, level }: { range: RecordingRange; level: BookLevel }) {
   useEffect(() => {
     if (!running) { clock.current = null; return }
     if (!frame || !frames || (!next && pos < 0)) return
+    // Do not make playback wait through an offline interval. Show the gap
+    // before starting a fresh playback clock at the next valid snapshot.
+    if (next && !hasBook(frame)) {
+      clock.current = null
+      const timer = window.setTimeout(() => move(pos + 1), 600)
+      return () => clearTimeout(timer)
+    }
     // Keep a single playback clock across network pages and slow renders.
     // Coalesce overdue display frames, stopping at every explicit data gap.
     if (clock.current?.speed !== speed) {
@@ -207,7 +220,7 @@ function Player({ range, level }: { range: RecordingRange; level: BookLevel }) {
   const book = orders ?? depth
   const unavailable = expired || result.error || (!result.loading && !frame)
   return <>
-    <div className={controls}>
+    <div className={controls + ' book-player'}>
       <button className={field} disabled={!frame || loadingNext || expired || frame.id === firstId} onClick={() => step(-1)}>{label('Previous', '上一筆', '上一笔')}</button>
       <button className={field} disabled={!frame || expired || !!result.error} onClick={() => {
         if (finished) { change({ cursor: { end: lastId } }); move(0) }
@@ -217,13 +230,13 @@ function Player({ range, level }: { range: RecordingRange; level: BookLevel }) {
       <select className={field} aria-label={label('Speed', '速度', '速度')} value={speed} onChange={e => rate(Number(e.target.value))}>
         {[0.25, 0.5, 1, 2, 4, 16].map(s => <option key={s} value={s}>{s}×</option>)}
       </select>
-      <span>{stamp(first)}</span>
+      <span className="book-bound">{stamp(first)}</span>
       <input type="range" className="min-w-40 flex-1" min={first} max={last} step={1} value={position}
         aria-label={label('Seek', '跳轉時間', '跳转时间')} onChange={e => seek(Number(e.target.value))} />
-      <span>{stamp(last)}</span>
+      <span className="book-bound">{stamp(last)}</span>
     </div>
     <div className={controls}>
-      <form className="flex items-center gap-2" onSubmit={event => {
+      <form className="book-seek flex items-center gap-2" onSubmit={event => {
         event.preventDefault()
         const value = new FormData(event.currentTarget).get('utc')
         const target = Date.parse(String(value) + 'Z')
@@ -238,7 +251,7 @@ function Player({ range, level }: { range: RecordingRange; level: BookLevel }) {
       <span>{level === 'L3' && unit === 'HYPERLIQUID' ? label('Block', '區塊', '区块') : label('Sequence', '序號', '序号')} {orderFrame?.sequence ?? depth?.sequence ?? DASH}</span>
       {depth && <span>{label('Source UTC', '來源時間 UTC', '来源时间 UTC')} {stamp(depth.knownAt)}</span>}
       {orderFrame && <OrderChange frame={orderFrame} />}
-      {book && <span>{label('Spread', '價差', '价差')} {fmt.format(book.asks[0].price - book.bids[0].price)}</span>}
+      {book && <span>{label('Spread', '價差', '价差')} {bookSpread(book.asks[0].price, book.bids[0].price)}</span>}
     </div>
     {unavailable || !book ? <div className={empty} role="status">
       {unavailable ? label('Reload history to resume', '請重新載入時段', '请重新加载时段')
