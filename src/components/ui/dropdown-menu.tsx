@@ -24,6 +24,7 @@ export function DropdownMenuContent({
         className={cn(
           'z-50 min-w-[170px] rounded-[1px] border border-rule-2 bg-panel-2 py-1',
           'shadow-[0_6px_22px_rgba(0,0,0,0.6)]',
+          'compact:max-h-(--radix-dropdown-menu-content-available-height) compact:overflow-y-auto',
           className,
         )}
         {...props}

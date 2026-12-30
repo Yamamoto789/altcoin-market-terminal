@@ -95,10 +95,10 @@ function CurrentExtremes({ weakest, strongest, result, locale }: { weakest: Alwa
   const quality = (row: AlwaysOnSymbol) => (stale ? 'STALE' : row.dataQuality.missing.length ? 'PARTIAL' : 'FRESH')
   const zh = locale !== 'en'
   const headers = zh ? [zhText(locale, '標的'),zhText(locale, '價格'),'6h','6h 跌幅',zhText(locale, '相對 EMA20'),zhText(locale, '相對 EMA200'),zhText(locale, '主動買入占比'),zhText(locale, '資料品質')] : ['Symbol','Price','6h','DD 6h','vs EMA20','vs EMA200','Taker','Quality']
-  return <div className="overview-extremes-region flex h-[186px] min-h-0 shrink-0">{[
+  return <div className="overview-extremes-region flex h-[186px] min-h-0 shrink-0 m-stack">{[
     { title: t('overview.weakest6h'), rows: weakest },
     { title: t('overview.strongest6h'), rows: strongest },
-  ].map((group) => <Panel key={group.title} title={group.title} note={t('overview.currentNotEventRelative')} className="w-1/2 min-w-0 border-r border-rule-2 last:border-r-0"><div className="min-h-0 flex-1 overflow-hidden"><table className="rt overview-extremes-table table-fixed w-full"><colgroup>{[94,76,60,66,70,74,60,80].map((width, index) => <col key={index} style={{ width: `${width / 580 * 100}%` }} />)}</colgroup><thead><tr>{headers.map((header, index) => <th key={header} className={index === 0 ? 'l' : ''}>{header}</th>)}</tr></thead><tbody>{group.rows.map((row, index) => <tr key={row.symbol} {...rowProps({ tabbable: index === 0, activate: () => navigate(symbolPath(row.symbol, 'overview')) })}><td className="l n text-ink-hi">{row.symbol}</td><td className="n">{price(row.lastClose)}</td><td className="n">{signedPct(row.returnsPct.h6, 2)}</td><td className="n">{signedPct(row.drawdown6hPct, 2)}</td><td className="n">{signedPct(row.distanceFromEma20Pct, 2)}</td><td className="n">{signedPct(row.distanceFromEma200Pct, 2)}</td><td className="n">{row.takerBuyRatio24h === null ? DASH : pct(row.takerBuyRatio24h * 100, 1)}</td><td><Badge variant={QUALITY_BADGE[quality(row)]}>{enumLabel(quality(row), locale)}</Badge></td></tr>)}{group.rows.length ? null : <EmptyRow colSpan={8} result={result} empty={DASH} />}</tbody></table></div></Panel>)}</div>
+  ].map((group) => <Panel key={group.title} title={group.title} note={t('overview.currentNotEventRelative')} className="w-1/2 min-w-0 border-r border-rule-2 last:border-r-0"><div className="min-h-0 flex-1 overflow-hidden compact:overflow-x-auto"><table className="rt overview-extremes-table table-fixed w-full m-pin compact:min-w-[700px]"><colgroup>{[94,76,60,66,70,74,60,80].map((width, index) => <col key={index} style={{ width: `${width / 580 * 100}%` }} />)}</colgroup><thead><tr>{headers.map((header, index) => <th key={header} className={index === 0 ? 'l' : ''}>{header}</th>)}</tr></thead><tbody>{group.rows.map((row, index) => <tr key={row.symbol} {...rowProps({ tabbable: index === 0, activate: () => navigate(symbolPath(row.symbol, 'overview')) })}><td className="l n text-ink-hi">{row.symbol}</td><td className="n">{price(row.lastClose)}</td><td className="n">{signedPct(row.returnsPct.h6, 2)}</td><td className="n">{signedPct(row.drawdown6hPct, 2)}</td><td className="n">{signedPct(row.distanceFromEma20Pct, 2)}</td><td className="n">{signedPct(row.distanceFromEma200Pct, 2)}</td><td className="n">{row.takerBuyRatio24h === null ? DASH : pct(row.takerBuyRatio24h * 100, 1)}</td><td><Badge variant={QUALITY_BADGE[quality(row)]}>{enumLabel(quality(row), locale)}</Badge></td></tr>)}{group.rows.length ? null : <EmptyRow colSpan={8} result={result} empty={DASH} />}</tbody></table></div></Panel>)}</div>
 }
 
 function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNode; monitor?: ReactNode; eventContent?: (market: CurrentMarketCounts) => ReactNode }) {
@@ -172,17 +172,17 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
   )
   return (
     <>
-      {header ?? <div className="flex h-[108px] shrink-0 border-b border-rule-2 bg-panel">
-        <div className="flex w-[520px] shrink-0 flex-col justify-center gap-2 px-[18px] py-[13px]">
-          <div className="flex items-center gap-[10px]"><Label>{t('overview.marketStatus')}</Label><span className="n text-[9.5px] text-ink-3">{t(face.meta)}{verdict === 'PENDING' ? ` · ${health?.pendingEventId}` : ''}</span></div>
+      {header ?? <div className="flex h-[108px] shrink-0 border-b border-rule-2 bg-panel compact:h-auto compact:flex-col">
+        <div className="flex w-[520px] shrink-0 flex-col justify-center gap-2 px-[18px] py-[13px] compact:w-auto compact:gap-3 compact:px-3">
+          <div className="flex items-center gap-[10px] compact:flex-wrap compact:gap-y-1"><Label>{t('overview.marketStatus')}</Label><span className="n text-[9.5px] text-ink-3">{t(face.meta)}{verdict === 'PENDING' ? ` · ${health?.pendingEventId}` : ''}</span></div>
           <div className="font-sans text-[21px] leading-none font-semibold tracking-[0.03em] text-ink-hi">{t(face.title)}</div>
-          <div className="flex items-center gap-[11px]">
+          <div className="flex items-center gap-[11px] compact:flex-wrap compact:gap-y-1.5">
             <Badge variant={face.badge} style={{ fontSize: 11, padding: '5px 9px', letterSpacing: '.14em', fontWeight: 600 }}>{t(face.status)}</Badge>
             <span className="n text-[10.5px] text-ink-2">{t('overview.lastEvaluated')} {snapshotStamp(observedAt)}</span>
             <span className="n text-[10.5px] text-ink-3">{t('overview.nextClose')} {nextClose}</span>
           </div>
         </div>
-        <div className="flex flex-1 items-stretch">
+        <div className="m-stats flex flex-1 items-stretch">
           {stat(t('common.status'), t(face.status), t(armed ? 'overview.detectorArmed' : 'overview.detectorSuspended'))}
           {stat(t('common.feed'), t(FEED_CELL[feed].short), t('overview.feedSub'), FEED_CELL[feed].ink)}
           {stat(t('common.universe'), discovered ?? DASH, 'USDT-M perp')}
@@ -192,8 +192,8 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
         </div>
       </div>}
 
-      {monitor ?? <div className="flex h-[62px] shrink-0 border-b border-rule-2 bg-panel-2">
-        <div className="flex w-24 shrink-0 items-center border-r border-rule px-[14px]"><Label className="leading-[1.4]">{t('overview.monitorStatus')}</Label></div>
+      {monitor ?? <div className="m-strip flex h-[62px] shrink-0 border-b border-rule-2 bg-panel-2">
+        <div className="m-hide flex w-24 shrink-0 items-center border-r border-rule px-[14px]"><Label className="leading-[1.4]">{t('overview.monitorStatus')}</Label></div>
         {[
           { title: t(FEED_CELL[feed].long), color: FEED_CELL[feed].ink, a: `${t('common.lastCalc')} ${snapshotStamp(statusQuery.snapshot?.computedAt ?? health?.computedAt)}`, b: `${t('common.lastPoll')} ${snapshotStamp(lastPolledAt)}`, dot: true },
           { title: t(face.cell), color: face.ink, a: t(face.a), b: t(face.b) },
@@ -201,7 +201,7 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
           { title: t(armed ? 'overview.detectorArmedLong' : 'overview.detectorSuspendedLong'), color: armed ? INK.blue : INK.amber, a: t('overview.evaluatesBars'), b: `${t('rotation.nextEvaluation')} ${nextClose}` },
           { title: t(COVERAGE_CELL[coverage].label), color: COVERAGE_CELL[coverage].ink, a: `${loaded ?? DASH} ${t('common.loaded')} / ${discovered ?? DASH} ${t('common.discovered')}`, b: `${failed ?? DASH} ${t('common.failed')} · ${t('common.floor')} ${coverageFloor}%` },
         ].map((item) => (
-          <div key={item.title} className="flex flex-1 flex-col justify-center gap-1.5 border-r border-rule px-[13px] last:border-r-0">
+          <div key={item.title} className="flex flex-1 flex-col justify-center gap-1.5 border-r border-rule px-[13px] last:border-r-0 compact:py-3">
             <div className="flex items-center gap-[7px]">{item.dot ? <span className="h-[5px] w-[5px] rounded-full" style={{ background: item.color }} /> : null}<span className="n text-[10px] font-semibold tracking-[.1em]" style={{ color: item.color }}>{item.title}</span></div>
             <span className="n text-[9.5px] text-ink-3">{item.a}</span><span className="n text-[9.5px] text-ink-3">{item.b}</span>
           </div>
@@ -212,16 +212,16 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       <SnapshotNotice title={t('overview.currentMarketError')} results={[statusQuery, breadthQuery, symbolsQuery, stressQuery]} />
       <SectionBand title={t('overview.currentMarket')} rail="#74ADDA" note="closed 15m · always present" />
       <SectionRegion rail="#74ADDA">
-      <div className="flex h-[232px] shrink-0 border-b border-rule-2">
-        <Panel title={t('overview.crossSectionalDistribution')} note={`${t('overview.computed')} ${loaded ?? DASH} / ${discovered ?? DASH}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{distributionRows.map(([window, value]) => <div key={window} className="grid h-[34px] grid-cols-[96px_1fr_1fr_1fr] items-center border-b border-[#10141A]"><span className="text-[10.5px] text-ink-2">{locale !== 'en' && window !== '6h 跌幅' ? `${window} ${zhText(locale, '漲跌幅')}` : window}</span><span className="n text-right text-ink">{signedPct(value?.median, 2)}</span><span className="n text-right text-ink-2">P25 {signedPct(value?.p25, 2)}</span><span className="n text-right text-ink-3">P10 {signedPct(value?.p10, 2)}</span></div>)}</div></Panel>
-        <Panel title={t('overview.stressBreadth')} note={t('overview.shareComputed')} className="min-w-0 flex-1 border-r border-rule-2"><div className="flex flex-col px-3 pt-1.5">{breadthRows.map((row) => <div key={row.label} className="flex h-[31px] items-center gap-2 border-b border-[#10141A]"><span className="min-w-0 flex-1 text-[10px] text-ink-2">{row.label}</span><span className="n w-[48px] shrink-0 text-right text-[11.5px] text-ink">{pct(row.pct ?? null, 1)}</span><MiniBar width={92} height={9} value={row.pct ?? 0} color={INK.blue} /><span className="n w-[42px] shrink-0 text-right text-[9.5px] text-ink-3">{row.count ?? DASH}</span></div>)}</div></Panel>
+      <div className="flex h-[232px] shrink-0 border-b border-rule-2 m-stack">
+        <Panel title={t('overview.crossSectionalDistribution')} note={`${t('overview.computed')} ${loaded ?? DASH} / ${discovered ?? DASH}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{distributionRows.map(([window, value]) => <div key={window} className="grid h-[34px] grid-cols-[96px_1fr_1fr_1fr] items-center border-b border-[#10141A] compact:h-10 compact:grid-cols-[72px_1fr_1.2fr_1.2fr]"><span className="text-[10.5px] text-ink-2">{locale !== 'en' && window !== '6h 跌幅' ? `${window} ${zhText(locale, '漲跌幅')}` : window}</span><span className="n text-right text-ink">{signedPct(value?.median, 2)}</span><span className="n text-right text-ink-2">P25 {signedPct(value?.p25, 2)}</span><span className="n text-right text-ink-3">P10 {signedPct(value?.p10, 2)}</span></div>)}</div></Panel>
+        <Panel title={t('overview.stressBreadth')} note={t('overview.shareComputed')} className="min-w-0 flex-1 border-r border-rule-2"><div className="flex flex-col px-3 pt-1.5">{breadthRows.map((row) => <div key={row.label} className="flex h-[31px] items-center gap-2 border-b border-[#10141A] compact:h-10"><span className="min-w-0 flex-1 text-[10px] text-ink-2">{row.label}</span><span className="n w-[48px] shrink-0 text-right text-[11.5px] text-ink">{pct(row.pct ?? null, 1)}</span><MiniBar width={92} height={9} value={row.pct ?? 0} color={INK.blue} /><span className="n w-[42px] shrink-0 text-right text-[9.5px] text-ink-3">{row.count ?? DASH}</span></div>)}</div></Panel>
         <Panel title={t('overview.stressConditions')} note={enumLabel(marketStatus?.stress.status ?? 'UNAVAILABLE', locale)} className="w-[352px] shrink-0"><div className="border-b border-rule px-3 py-3"><div className="flex items-baseline gap-2"><span className="n text-[26px] text-ink-hi">{marketStatus?.stress.conditionCount ?? DASH}</span><span className="text-[10.5px] text-ink-3">/ 4 {t('overview.conditionsSatisfied')}</span><span className="n ml-auto text-[9.5px] text-ink-3">{t('overview.minOpen')} {marketStatus?.stress.minimumConditions ?? DASH}</span></div></div><div className="px-3 py-2"><Label>{t('overview.latestStressCandidate')}</Label><div className="mt-2 flex items-baseline gap-3"><span className="n text-[20px] text-ink">{candidateText}</span><span className="text-[10px] text-ink-3">{t('overview.median6hDrawdown')}</span></div><div className="n mt-2 text-[9.5px] text-ink-3">{t('overview.observed')} {snapshotStamp(observedAt)} · {triggerText}</div></div></Panel>
       </div>
 
-      <div className="flex h-[200px] shrink-0 border-b border-rule-2">
-        <Panel title={t('overview.emaStructure')} note={`${marketStatus?.ema.coverage ?? DASH} ${t('overview.emaWarm')}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{emaRows.map(([label, value], index) => <div key={label} className="flex h-[31px] items-center border-b border-[#10141A]"><span className="mr-2 h-[2px] w-3 shrink-0" style={{ background: index === 0 || index === 3 ? INK.ema20 : index === 1 || index === 4 ? INK.ema200 : INK.blue }} /><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[11.5px] text-ink">{pct(value, 1)}</span></div>)}</div></Panel>
-        <Panel title={t('overview.volume')} note="closed 15m aggregate · 24h" className="min-w-0 flex-1 border-r border-rule-2"><div className="px-3 pt-1.5">{volumeRows.map(([label, value]) => <div key={label} className="flex h-[31px] items-center border-b border-[#10141A]"><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[11.5px] text-ink">{value}</span></div>)}<div className="hidden max-[1280px]:block">{takerRows.slice(0, 2).map(([label, value]) => <div key={label} className="flex h-[26px] items-center border-b border-[#10141A]"><span className="flex-1 text-[9.5px] text-ink-3">{label}</span><span className="n text-[10.5px] text-ink">{value}</span></div>)}</div></div></Panel>
-        <Panel title={t('overview.takerFlow')} note="closed 15m aggregate · 24h" className="w-[352px] shrink-0 max-[1280px]:hidden"><div className="px-3 pt-2">{takerRows.map(([label, value]) => <div key={label} className="flex h-[42px] items-center border-b border-[#10141A]"><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[12px] text-ink">{value}</span></div>)}</div></Panel>
+      <div className="flex h-[200px] shrink-0 border-b border-rule-2 m-stack">
+        <Panel title={t('overview.emaStructure')} note={`${marketStatus?.ema.coverage ?? DASH} ${t('overview.emaWarm')}`} className="w-[456px] shrink-0 border-r border-rule-2"><div className="px-3 pt-1.5">{emaRows.map(([label, value], index) => <div key={label} className="flex h-[31px] items-center border-b border-[#10141A] compact:h-10"><span className="mr-2 h-[2px] w-3 shrink-0" style={{ background: index === 0 || index === 3 ? INK.ema20 : index === 1 || index === 4 ? INK.ema200 : INK.blue }} /><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[11.5px] text-ink">{pct(value, 1)}</span></div>)}</div></Panel>
+        <Panel title={t('overview.volume')} note="closed 15m aggregate · 24h" className="min-w-0 flex-1 border-r border-rule-2"><div className="px-3 pt-1.5">{volumeRows.map(([label, value]) => <div key={label} className="flex h-[31px] items-center border-b border-[#10141A] compact:h-10"><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[11.5px] text-ink">{value}</span></div>)}<div className="hidden max-[1280px]:block compact:hidden">{takerRows.slice(0, 2).map(([label, value]) => <div key={label} className="flex h-[26px] items-center border-b border-[#10141A]"><span className="flex-1 text-[9.5px] text-ink-3">{label}</span><span className="n text-[10.5px] text-ink">{value}</span></div>)}</div></div></Panel>
+        <Panel title={t('overview.takerFlow')} note="closed 15m aggregate · 24h" className="w-[352px] shrink-0 max-[1280px]:hidden compact:flex"><div className="px-3 pt-2">{takerRows.map(([label, value]) => <div key={label} className="flex h-[42px] items-center border-b border-[#10141A]"><span className="flex-1 text-[10.5px] text-ink-2">{label}</span><span className="n text-[12px] text-ink">{value}</span></div>)}</div></Panel>
       </div>
       <div className="border-b border-rule-2"><CurrentExtremes weakest={weakest} strongest={strongest} result={symbolsQuery} locale={locale} /></div>
       </SectionRegion>
@@ -229,8 +229,8 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       </>}
       {eventContent?.({ tracked: marketStatus?.universeSize ?? null, computed: marketStatus?.computedSymbols ?? null, at: statusQuery.snapshot?.computedAt ?? null }) ?? <>
       <SectionBand title={t('overview.eventRecovery')} rail="#2A323C" note={t('common.inactive')} />
-      <SectionRegion rail="#2A323C" className="flex min-h-0 flex-1">
-      <div className="flex min-h-0 flex-1">
+      <SectionRegion rail="#2A323C" className="flex min-h-0 flex-1 m-stack">
+      <div className="flex min-h-0 flex-1 m-stack">
         <Panel title={t('overview.sectorRecovery')} note={t('common.inactive')} className="w-[904px] shrink-0 border-r border-rule-2"><div className="flex px-[14px] py-2"><Label className="w-24">{t('common.sector')}</Label><Label className="ml-auto">{t('common.inactive')}</Label></div>{['L1','L2','Meme','DeFi','AI','Gaming','Other'].map((sector) => <div key={sector} className="flex h-[22px] items-center border-t border-[#10141A] px-[14px]"><span className="w-24 text-ink-3">{tr(sector)}</span><span className="dash ml-auto">—</span><Badge variant="b-none" className="ml-8">{t('common.inactive')}</Badge></div>)}</Panel>
         <Panel title={t('overview.phaseLog')} note="0"><div className="p-[14px]"><div className="inact-hd">{t('overview.noPhaseLog')}</div><div className="inact mt-3">{REGIME_ORDER.map((regime) => tr(regimeLabel(regime))).join(' → ')}</div></div></Panel>
       </div>
@@ -245,9 +245,9 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
 function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
   const { t, tr, locale } = useI18n()
   return (
-    <div className="flex h-[108px] shrink-0 border-b border-rule-2 bg-panel">
-      <div className="flex w-[520px] shrink-0 flex-col justify-center gap-2 px-[18px] py-[13px]">
-        <div className="flex items-center gap-[10px]">
+    <div className="flex h-[108px] shrink-0 border-b border-rule-2 bg-panel compact:h-auto compact:flex-col">
+      <div className="flex w-[520px] shrink-0 flex-col justify-center gap-2 px-[18px] py-[13px] compact:w-auto compact:gap-3 compact:px-3">
+        <div className="flex items-center gap-[10px] compact:flex-wrap compact:gap-y-1">
           <Label>{t('overview.marketEvent')}</Label>
           <span className="n text-[9.5px] text-ink-3">
             {event.id} · {event.interval} · USDT-M PERP
@@ -256,7 +256,7 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
         <div className="font-sans text-[21px] leading-none font-semibold tracking-[0.03em] text-ink-hi">
           {tr('ALTCOIN DELEVERAGING EVENT')}
         </div>
-        <div className="flex items-center gap-[11px]">
+        <div className="flex items-center gap-[11px] compact:flex-wrap compact:gap-y-1.5">
           <Badge
             variant={regimeClass(event.regime)}
             style={{ fontSize: 11, padding: '5px 9px', letterSpacing: '0.14em', fontWeight: 600 }}
@@ -271,7 +271,7 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
           </span>
         </div>
       </div>
-      <div className="flex flex-1 items-stretch">
+      <div className="m-stats flex flex-1 items-stretch">
         <StatCell label={t('overview.started')} value={utcDate(event.startedAt)} sub={`${utcTime(event.startedAt)} UTC`} />
         <StatCell label={t('overview.eventSample')} value={event.universeSize} sub="USDT-M perp" />
         <StatCell
@@ -310,8 +310,8 @@ function RegimeTrack({ event, now }: { event: MarketEvent; now: number }) {
     [event.phases],
   )
   return (
-    <div className="flex h-[62px] shrink-0 border-b border-rule-2 bg-panel-2">
-      <div className="flex w-24 shrink-0 items-center border-r border-rule px-[14px]">
+    <div className="m-strip flex h-[62px] shrink-0 border-b border-rule-2 bg-panel-2">
+      <div className="m-hide flex w-24 shrink-0 items-center border-r border-rule px-[14px]">
         <Label className="leading-[1.4]">
           {tr('Regime')}
           <br />
@@ -330,7 +330,7 @@ function RegimeTrack({ event, now }: { event: MarketEvent; now: number }) {
         return (
           <div
             key={regime}
-            className="relative flex flex-1 flex-col justify-center gap-[6px] border-r border-rule px-3"
+            className="relative flex flex-1 flex-col justify-center gap-[6px] border-r border-rule px-3 compact:min-w-[136px] compact:py-3"
           >
             <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: bar }} />
             <div className="flex items-center gap-[6px]">
@@ -455,15 +455,16 @@ function BreadthPanel({ metrics }: { metrics: BreadthMetric[] }) {
           return (
             <div
               key={b.key}
-              className="flex h-[34px] items-center gap-3 border-b border-[#10141A]"
+              className="flex h-[34px] items-center gap-3 border-b border-[#10141A] compact:h-auto compact:flex-wrap compact:gap-x-2 compact:gap-y-1.5 compact:py-2.5"
             >
-              <span className="w-[158px] font-sans text-[11px] leading-none text-ink">
+              <span className="w-[158px] compact:w-auto compact:flex-1 font-sans text-[11px] leading-none text-ink">
                 {t(BREADTH_LABEL[b.key])}
               </span>
               <span className="n w-[52px] text-right text-[13px] text-ink-hi">
                 {pct(b.pct, 1)}
               </span>
               <MiniBar
+                className="compact:order-1 compact:h-1.5 compact:w-full"
                 width={228}
                 height={10}
                 value={b.pct}
@@ -504,11 +505,12 @@ function SectorMatrix({ sectors }: { sectors: SectorAggregate[] }) {
       note={tr('median recovery · breadth · sector alpha')}
       className="w-[904px] shrink-0 border-r border-rule-2 max-[1280px]:w-[754px]"
     >
+      <div className="compact:overflow-x-auto"><div className="compact:min-w-[640px]">
       <div className="flex px-[14px] pt-[6px]">
         <Label className="w-24">{t('common.sector')}</Label>
         <Label className="w-10 text-right">N</Label>
-        <Label className="w-[250px] pr-2 text-right">{t('overview.medianRecovery')}</Label>
-        <Label className="w-[210px] pr-2 text-right">% &gt; EMA200</Label>
+        <Label className="w-[250px] pr-2 text-right compact:w-[130px]">{t('overview.medianRecovery')}</Label>
+        <Label className="w-[210px] pr-2 text-right compact:w-[120px]">% &gt; EMA200</Label>
         <Label className="w-[74px] text-right">Alpha</Label>
         <Label className="w-[88px] text-right">{tr('Leaders')}</Label>
         <Label className="flex-1 text-right">{tr('Trend')}</Label>
@@ -518,14 +520,15 @@ function SectorMatrix({ sectors }: { sectors: SectorAggregate[] }) {
         return (
           <div
             key={s.sector}
-            className="flex h-[26px] items-center border-t border-[#10141A] px-[14px]"
+            className="flex h-[26px] items-center border-t border-[#10141A] px-[14px] compact:h-10"
           >
             <span className="w-24 font-sans text-[11px] leading-none font-medium text-ink-hi">
               {tr(s.sector)}
             </span>
             <span className="n w-10 text-right text-[10.5px] text-ink-3">{s.count}</span>
-            <div className="flex w-[250px] items-center justify-end gap-2 pr-2">
+            <div className="flex w-[250px] items-center justify-end gap-2 pr-2 compact:w-[130px]">
               <MiniBar
+                className="compact:w-[60px]"
                 width={150}
                 value={s.medianRecoveryPct}
                 color={recoveryColor(s.medianRecoveryPct)}
@@ -534,8 +537,8 @@ function SectorMatrix({ sectors }: { sectors: SectorAggregate[] }) {
                 {pct(s.medianRecoveryPct, 1)}
               </span>
             </div>
-            <div className="flex w-[210px] items-center justify-end gap-2 pr-2">
-              <MiniBar width={110} value={s.aboveEma200Pct} color={INK.blue} />
+            <div className="flex w-[210px] items-center justify-end gap-2 pr-2 compact:w-[120px]">
+              <MiniBar className="compact:w-[50px]" width={110} value={s.aboveEma200Pct} color={INK.blue} />
               <span className="n w-11 text-right text-[11px] text-ink-2">
                 {pct(s.aboveEma200Pct, 1)}
               </span>
@@ -555,6 +558,7 @@ function SectorMatrix({ sectors }: { sectors: SectorAggregate[] }) {
           </div>
         )
       })}
+      </div></div>
     </Panel>
   )
 }
@@ -573,7 +577,7 @@ function ExtremeList({
   onOpen: (symbol: string) => void
 }) {
   return (
-    <div className="flex w-1/2 flex-col border-r border-rule last:border-r-0">
+    <div className="flex w-1/2 flex-col border-r border-rule last:border-r-0 compact:w-auto">
       <div className="flex items-center gap-[7px] px-3 pt-[9px] pb-[6px]">
         <span className="block h-[10px] w-[2px]" style={{ background: ink }} />
         <Label style={{ color: ink }}>{title}</Label>
@@ -583,10 +587,10 @@ function ExtremeList({
           key={a.symbol}
           type="button"
           onClick={() => onOpen(a.symbol)}
-          className="flex h-[30px] items-center gap-2 border-t border-[#10141A] px-3 text-left hover:bg-[#11161C]"
+          className="flex h-[30px] items-center gap-2 border-t border-[#10141A] px-3 text-left hover:bg-[#11161C] compact:h-11 compact:gap-3"
         >
           <span className="n w-4 text-[9.5px] text-ink-3">{a.rotationRank}</span>
-          <span className="n w-[62px] text-[11.5px] font-medium text-ink-hi">{a.symbol}</span>
+          <span className="n w-[62px] text-[11.5px] font-medium text-ink-hi compact:w-auto compact:min-w-0 compact:flex-1 compact:truncate">{a.symbol}</span>
           <span
             className="n w-[52px] text-right text-[11px]"
             style={{ color: a.relative.deleveragingAlphaPct > 0 ? INK.up : INK.down }}
@@ -596,7 +600,7 @@ function ExtremeList({
           <span className="n w-[46px] text-right text-[11px] text-ink-2">
             {pct(a.recovery.recoveryPct)}
           </span>
-          <span className="ml-auto">
+          <span className="ml-auto compact:ml-0">
             <Badge variant={emaClass(a.trend.state)}>{emaShort(a.trend.state)}</Badge>
           </span>
         </button>
@@ -646,7 +650,7 @@ export default function OverviewPage() {
         <OverviewSkeleton />
       ) : !event && app.health === null ? (
         // Never reached the backend. The shell carries the error and its retry.
-        <div className="flex flex-1 flex-col items-center justify-center gap-3"><Badge variant="b-err">ERROR</Badge><div className="text-[19px] font-semibold tracking-[.03em] text-ink-hi">{t('overview.errorTitle')}</div><div className="inact max-w-[520px] text-center">{t('overview.errorBody')}</div></div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 compact:px-6 compact:py-10 compact:text-center"><Badge variant="b-err">ERROR</Badge><div className="text-[19px] font-semibold tracking-[.03em] text-ink-hi">{t('overview.errorTitle')}</div><div className="inact max-w-[520px] text-center">{t('overview.errorBody')}</div></div>
       ) : !event ? (
         <NoActiveOverview />
       ) : !data && overview.loading ? (
@@ -669,7 +673,7 @@ export default function OverviewPage() {
           <SectionBand title={t('overview.eventRecovery')} rail="#C99A3A" note={`${event.id} · ${tr('event-relative')}`} />
           <SectionRegion rail="#C99A3A">
           <EventSampleNote snapshot={snapshot} market={market} />
-          <div className="flex h-[300px] shrink-0 border-b border-rule-2">
+          <div className="flex h-[300px] shrink-0 border-b border-rule-2 m-stack">
             <BreadthPanel metrics={data.breadth.metrics} />
             <Panel
               title={t('overview.recoveryDistribution')}
@@ -683,7 +687,7 @@ export default function OverviewPage() {
                   medianLabel={`${locale !== 'en' ? zhText(locale, '中位數') : 'MEDIAN'} ${pct(data.recoveryDistribution.median, 1)}`}
                 />
               </div>
-              <div className="flex gap-[14px] px-[14px] pb-[10px]">
+              <div className="flex gap-[14px] px-[14px] pb-[10px] compact:flex-wrap compact:gap-y-1">
                 <span className="n text-[9.5px] text-ink-3">
                   P25 {pct(data.recoveryDistribution.p25, 1)}
                 </span>
@@ -708,7 +712,7 @@ export default function OverviewPage() {
                   medianLabel={`${locale !== 'en' ? zhText(locale, '中位數') : 'MEDIAN'} ${signedPct(data.crashDistribution.median)}`}
                 />
               </div>
-              <div className="flex gap-[14px] px-[14px] pb-[10px]">
+              <div className="flex gap-[14px] px-[14px] pb-[10px] compact:flex-wrap compact:gap-y-1">
                 <span className="n text-[9.5px] text-ink-3">
                   {locale !== 'en' ? '重挫以上' : 'Severe+'} {event.severeCrashCount} {locale !== 'en' ? zhText(locale, '標的') : 'sym'} (
                   {pct((event.severeCrashCount / event.universeSize) * 100, 1)})
@@ -720,12 +724,12 @@ export default function OverviewPage() {
             </Panel>
           </div>
 
-          <div className="flex h-[300px] shrink-0 border-b border-rule-2">
+          <div className="flex h-[300px] shrink-0 border-b border-rule-2 m-stack">
             <Panel
               className="w-[754px] shrink-0 border-r border-rule-2 max-[1280px]:w-[604px]"
               title={t('overview.breadthTimeline')}
               right={
-                <div className="flex gap-[14px]">
+                <div className="flex gap-[14px] compact:flex-wrap compact:gap-y-1">
                   {[
                     { k: '> EMA20', c: INK.ema20 },
                     { k: '> EMA200', c: INK.ema200 },
@@ -748,7 +752,7 @@ export default function OverviewPage() {
               note={t('overview.rankedAlpha')}
               className="min-w-0 flex-1"
             >
-              <div className="flex min-h-0 flex-1">
+              <div className="flex min-h-0 flex-1 m-stack">
                 <ExtremeList
                   title={t('overview.absorbingBid')}
                   ink={INK.up}
@@ -765,7 +769,7 @@ export default function OverviewPage() {
             </Panel>
           </div>
 
-          <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 flex-1 m-stack">
             <SectorMatrix sectors={data.sectors} />
             <Panel
               title={t('overview.phaseLog')}
@@ -780,7 +784,7 @@ export default function OverviewPage() {
                       key={p.regime + p.startedAt}
                       className="flex gap-[10px] border-b border-[#10141A] px-[14px] py-[7px]"
                     >
-                      <span className="n w-[84px] shrink-0 text-[9.5px] text-ink-3">
+                      <span className="n w-[84px] shrink-0 text-[9.5px] text-ink-3 compact:w-[96px]">
                         {utcStamp(p.startedAt)}
                       </span>
                       <span className="block w-[3px] shrink-0" style={{ background: ink }} />
@@ -816,8 +820,8 @@ function OverviewSkeleton() {
   const loaded = health?.universe.loaded ?? 0
   const progress = discovered ? Math.min(100, loaded / discovered * 100) : 0
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-[108px] shrink-0 items-center gap-6 border-b border-rule-2 bg-panel px-[18px]">
+    <div className="flex min-h-0 flex-1 flex-col compact:flex-none">
+      <div className="m-hide flex h-[108px] shrink-0 items-center gap-6 border-b border-rule-2 bg-panel px-[18px]">
         <div className="sk h-[21px] w-[300px]" />
         <div className="ml-auto flex gap-8">
           {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -828,8 +832,8 @@ function OverviewSkeleton() {
           ))}
         </div>
       </div>
-      <div className="h-[62px] shrink-0 border-b border-rule-2 bg-panel-2" />
-      <div className="flex h-[300px] shrink-0 border-b border-rule-2">
+      <div className="m-hide h-[62px] shrink-0 border-b border-rule-2 bg-panel-2" />
+      <div className="m-hide flex h-[300px] shrink-0 border-b border-rule-2">
         <div className="w-[604px] border-r border-rule-2 bg-panel">
           <PanelHeader title={t('overview.eventBreadth')} />
           <div className="px-3 py-[10px]">
@@ -845,11 +849,11 @@ function OverviewSkeleton() {
           <PanelHeader title={t('overview.crashDistribution')} />
         </div>
       </div>
-      <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3">
+      <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3 compact:px-6 compact:py-20 compact:text-center">
         <Badge variant="b-load">{t('shell.initializing')}</Badge>
         <span className="font-sans text-[13px] font-medium text-ink-hi">{t('overview.initializingTitle')}</span>
         <span className="inact">{t('overview.initializingBody')}</span>
-        <div className="h-1.5 w-[360px] bg-[#101419]"><div className="h-full bg-blue" style={{ width: `${progress}%` }} /></div>
+        <div className="h-1.5 w-[360px] bg-[#101419] compact:w-full compact:max-w-[360px]"><div className="h-full bg-blue" style={{ width: `${progress}%` }} /></div>
         <span className="n text-[10px] text-ink-3">{loaded} / {discovered || DASH}</span>
       </div>
     </div>

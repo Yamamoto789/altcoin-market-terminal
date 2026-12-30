@@ -11,7 +11,7 @@ export function HistoricalEventRibbon({ scope, onReturn }: { scope: EventScope; 
   const { event, historical } = scope
   if (!historical || !event) return null
   return (
-    <div className="flex shrink-0 items-center gap-[11px] border-b border-rule-2 bg-[#0a1620] px-3 py-[7px]">
+    <div className="flex shrink-0 items-center gap-[11px] border-b border-rule-2 bg-[#0a1620] px-3 py-[7px] compact:flex-wrap">
       <Badge variant="b-load">{t('scope.historical')}</Badge>
       <span className="n text-[10.5px] text-ink">{event.id}</span>
       <span className="n text-[10px] text-ink-2">

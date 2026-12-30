@@ -43,6 +43,7 @@ export function Panel({
   className,
   bodyClassName,
   style,
+  picked,
 }: {
   title?: string
   note?: ReactNode
@@ -51,9 +52,11 @@ export function Panel({
   className?: string
   bodyClassName?: string
   style?: CSSProperties
+  /** Published as `data-picked`; the compact inspector sheet is shown by it. */
+  picked?: boolean
 }) {
   return (
-    <div className={cn('flex min-h-0 min-w-0 flex-col bg-panel', className)} style={style}>
+    <div className={cn('flex min-h-0 min-w-0 flex-col bg-panel', className)} style={style} data-picked={picked}>
       {title ? <PanelHeader title={title} note={note} right={right} /> : null}
       <div className={cn('flex min-h-0 flex-1 flex-col', bodyClassName)}>{children}</div>
     </div>
@@ -266,6 +269,7 @@ export function MiniBar({
   color,
   midpoint,
   track = INK.grid,
+  className,
 }: {
   width: number
   height?: number
@@ -274,11 +278,12 @@ export function MiniBar({
   color: string
   midpoint?: boolean
   track?: string
+  className?: string
 }) {
   const w = Math.max(0, Math.min(1, value / max)) * width
   return (
     // The figure is always printed next to the bar.
-    <svg width={width} height={height} className="block shrink-0" aria-hidden="true">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className={cn('block shrink-0', className)} aria-hidden="true">
       <rect x={0} y={0} width={width} height={height} fill={track} />
       <rect x={0} y={0} width={w} height={height} fill={color} />
       {midpoint ? <rect x={width / 2} y={0} width={1} height={height} fill="#2B333E" /> : null}
@@ -315,7 +320,7 @@ export function EmptyState({
 }) {
   const { tr } = useI18n()
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-[14px] px-10 py-8">
+    <div className="flex flex-1 flex-col items-center justify-center gap-[14px] px-10 py-8 compact:px-5">
       <Icon name={icon} size={34} color="#2F3946" width={1.3} />
       <div className="text-center">
         <div className="font-sans text-[13px] leading-none font-medium text-ink-hi">{tr(title)}</div>
@@ -325,7 +330,7 @@ export function EmptyState({
           </div>
         ) : null}
       </div>
-      {actions ? <div className="flex gap-2">{actions}</div> : null}
+      {actions ? <div className="flex gap-2 compact:flex-wrap compact:justify-center">{actions}</div> : null}
     </div>
   )
 }
@@ -347,7 +352,7 @@ export function ErrorBanner({
         <path d="M7.5 4 V8.4" stroke="#D2665F" strokeLinecap="round" />
         <circle cx="7.5" cy="10.9" r="0.85" fill="#D2665F" />
       </svg>
-      <div className="flex-1">
+      <div className="flex-1 compact:min-w-0 compact:break-words">
         <div className="font-sans text-[11.5px] leading-none font-medium text-[#E08078]">{tr(title)}</div>
         {detail ? <div className="n mt-[5px] text-[10px] text-ink-2">{detail}</div> : null}
       </div>
@@ -382,7 +387,7 @@ export function CoverageWarning({
 }) {
   const { locale } = useI18n()
   return (
-    <div className="flex items-center gap-[11px] border-b border-[#4C3E1D] bg-[#12100C] px-3 py-[9px]">
+    <div className="flex items-center gap-[11px] border-b border-[#4C3E1D] bg-[#12100C] px-3 py-[9px] compact:flex-wrap">
       <Badge variant="b-warn">{requested - computed} {locale !== 'en' ? '排除' : 'EXCLUDED'}</Badge>
       <span className="n flex-1 text-[10.5px] text-ink-2">
         {locale !== 'en'

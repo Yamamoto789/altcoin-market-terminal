@@ -1,5 +1,29 @@
 # Multi-Venue Streaming
 
+## Browser recording
+
+The [Pages demo](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/books)
+opens one selected L2 feed (BTC, ETH or SOL perpetual on Binance, OKX, Bybit
+or Hyperliquid) and one selected L3 feed (Bitfinex BTC or ETH, spot or
+perpetual). The two feeds run independently of the overview ticker. No
+credentials or node URLs are accepted by the static site. Other L3 sources
+stay disconnected. Access to public feeds depends on the visitor’s network.
+
+Use `#/books?view=l3`, `#/books?view=l2-replay` or `#/books?view=l3-replay`
+to enter a tab directly. Both selected books record accepted revisions while
+the page is visible, including during playback. Hide or leave the page to
+disconnect. Pause recording to keep watching without extending the archive.
+After a gap, playback displays the interruption and skips the offline interval.
+Reload the replay window to include newer data. No history is downloaded.
+
+The browser retains up to 8 MiB of serialized frames for each level across all
+markets. L2 stores the displayed depth. L3 saves checkpoints and changes with
+the full retained tail. Blocks seal each second or after 128 revisions and
+expire oldest first. IndexedDB overhead is additional. Clearing site data removes
+the archive, and an abrupt close may lose the last uncommitted block.
+If storage or the writer lock is unavailable (including another tab holding it),
+the current tab uses memory only. The server archives below are separate.
+
 ## Scope
 
 The backend uses REST for instrument discovery and slower ticker, funding, open

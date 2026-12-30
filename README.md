@@ -2,9 +2,11 @@
 
 English · [繁體中文](README_ZH.md) · [简体中文](README_ZH_CN.md)
 
-[**Open live demo ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview) · [Download v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
+[**Open live demo ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview) · [Order books & replay](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/books) · [Download v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
 
 Altcoin Market Terminal (AMT) tracks market breadth, sector rotation, derivatives positioning and relative value across exchanges. During broad deleveraging events, it measures how quickly individual contracts recover and which sectors lead the rebound.
+
+Open **Order Books** from the bottom bar on mobile. Select BTC, ETH or SOL for L2 on Binance, OKX, Bybit or Hyperliquid. Bitfinex R0 supplies L3 orders for BTC and ETH. Other L3 sources show **Disconnected**. Leave this view visible to record, then choose **L2 Replay** or **L3 Replay**. The browser keeps a rolling 8 MiB per level on this device, or in the tab if storage is unavailable. There is no historical backfill.
 
 [![Binance live ticker and closed-bar market breadth, drawdowns and flow](docs/screens/en-overview.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview)
 
@@ -162,7 +164,7 @@ npm ci
 
 The [Rust calculation engine](docs/DEPLOYMENT.md#rust-snapshot-engine) supports a persistent native snapshot worker and parallel historical features. Venue processing and the browser demo use WebAssembly. Run `npm run verify:core` with Rust and C build tools to build and test both modules. Docker builds them automatically. Source-only installs can use TypeScript.
 
-Open **Venue Health → L2 Order Book** in the live terminal to inspect synchronized depth. Use **L2 Replay** for recorded depth. **L3 Orders** uses public Bitfinex R0 by default. **L3 Replay** steps through saved revisions. Binance, OKX and Bybit show **Disconnected** until you connect an authorized MBO adapter. Hyperliquid requires a node with `l4Book` and records block-end snapshots. See [order source setup](docs/STREAMING.md#optional-order-sources). These views require the backend. The [L2 archive](docs/STREAMING.md#recording-and-replaying-l2) and [L3 archive](docs/STREAMING.md#recording-and-replaying-l3) default to 256 MiB each.
+Open **Venue Health → L2 Order Book** in the live terminal to inspect synchronized depth. Use **L2 Replay** for recorded depth. **L3 Orders** uses public Bitfinex R0 by default. **L3 Replay** steps through saved revisions. Binance, OKX and Bybit show **Disconnected** until you connect an authorized MBO adapter. Hyperliquid requires a node with `l4Book` and records block-end snapshots. See [order source setup](docs/STREAMING.md#optional-order-sources). The backend adds continuous recording and optional node or licensed sources. The [L2 archive](docs/STREAMING.md#recording-and-replaying-l2) and [L3 archive](docs/STREAMING.md#recording-and-replaying-l3) default to 256 MiB each.
 
 No Binance credentials are required. The backend uses public USD-M Futures endpoints.
 

@@ -159,7 +159,7 @@ function RecoveryPathBar({ asset }: { asset: RecoveryAsset }) {
           {pct(recovery.recoveryPct)} of crash range
         </span>
       </div>
-      <svg width={width} height={52} className="block">
+      <svg width={width} height={52} viewBox={`0 0 ${width} 52`} className="block compact:h-auto compact:w-full">
         <rect x={0} y={16} width={width} height={9} fill={INK.grid} />
         <rect
           x={0}
@@ -221,16 +221,21 @@ function Inspector({
   revision,
   watched,
   watchLocked,
+  picked,
   onToggleWatch,
   onOpen,
+  onClose,
 }: {
   asset: RecoveryAsset
   eventId: string | undefined
   revision: number | null
   watched: boolean
   watchLocked: boolean
+  /** Chosen by the reader, not the default first row. Decides whether the compact sheet is up. */
+  picked: boolean
   onToggleWatch: () => void
   onOpen: () => void
+  onClose: () => void
 }) {
   const { tr, locale } = useI18n()
   const groups = useMemo(() => metricGroups(asset, true), [asset])
@@ -241,11 +246,13 @@ function Inspector({
   return (
     <Panel
       title="Symbol Inspector"
-      className="absolute inset-y-0 right-0 z-10 w-[396px] overflow-hidden border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]"
+      picked={picked}
+      className="inspector absolute inset-y-0 right-0 z-10 w-[396px] overflow-hidden border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]"
       right={
         <div className="flex items-center gap-2">
-          <span className="n text-[9.5px] text-ink-3">J / K</span>
-          <span className="n text-[9.5px] text-ink-3">↵ {locale !== 'en' ? zhText(locale, '查看詳情') : 'full detail'}</span>
+          <button type="button" className="btn hidden compact:inline-flex" onClick={onClose}>{locale !== 'en' ? zhText(locale, '關閉') : 'Close'}</button>
+          <span className="m-hide n text-[9.5px] text-ink-3">J / K</span>
+          <span className="m-hide n text-[9.5px] text-ink-3">↵ {locale !== 'en' ? zhText(locale, '查看詳情') : 'full detail'}</span>
         </div>
       }
     >
@@ -341,7 +348,7 @@ function Inspector({
         <button type="button" className="btn pri flex-1" onClick={onOpen}>
           Open Symbol Detail
         </button>
-        <button type="button" className="btn w-24" disabled={watchLocked} onClick={onToggleWatch}>
+        <button type="button" className="btn w-24 compact:w-auto" disabled={watchLocked} onClick={onToggleWatch}>
           {watched ? '✓ Watching' : '+ Watchlist'}
         </button>
       </div>
@@ -373,15 +380,15 @@ function RotationNonActiveState() {
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-panel">
-      <div className="shrink-0 border-b border-rule-2 bg-panel-2">
+      <div className="m-hide shrink-0 border-b border-rule-2 bg-panel-2">
         <div className="rotation-filters flex flex-wrap items-center gap-2 border-b border-rule px-[14px] py-[9px]"><div className="relative flex items-center"><Icon name="search" size={11} color={INK.faint} /><div className="ml-2 flex h-[26px] w-[190px] items-center border border-rule-2 px-2"><span className="n text-[11px] text-[#3A424D]">{t('rotation.searchSymbol')}</span></div></div><div className="h-[18px] w-px bg-rule-2" /><Label>{t('common.sector')}</Label>{SECTORS.map((sector) => <span className="f" key={sector}>{tr(sector)}</span>)}<div className="flex-1" /><Badge variant="b-none">{t('rotation.filtersUnavailable')}</Badge></div>
         <div className="flex items-center gap-2 px-[14px] py-2"><Label>{t('rotation.quick')}</Label><span className="dash">—</span><div className="flex-1" /><Label>{t('rotation.sort')}</Label><span className="dash">—</span></div>
       </div>
-      <div className="flex h-[27px] shrink-0 bg-panel-2">{COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}{STATE_COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}</div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-10">
+      <div className="m-hide flex h-[27px] shrink-0 bg-panel-2">{COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}{STATE_COLUMNS.map((column) => <div key={column.key} className="lbl flex items-center border-r border-rule px-2" style={{ width: column.width }}>{rotationLabel(column.label, locale)}</div>)}</div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-10 compact:px-4 compact:py-10">
         <Icon name="search" size={34} color="#2F3946" width={1.3} />
         <div className="text-center"><div className="text-[13px] font-semibold tracking-[.05em] text-ink-hi">{t(verdict === 'PENDING' ? 'overview.pendingTitle' : verdict === 'UNKNOWN' ? 'overview.unknownTitle' : 'rotation.noActiveTitle')}</div><div className="mt-2.5 max-w-[520px] text-[11px] leading-[1.65] text-ink-3">{t(verdict === 'PENDING' ? 'overview.pendingBody' : verdict === 'UNKNOWN' ? 'overview.unknownBody' : 'rotation.noActiveBody')}</div></div>
-        <div className="mt-1.5 flex border border-rule-2 bg-panel">
+        <div className="m-stats mt-1.5 flex border border-rule-2 bg-panel compact:w-full">
           {[
             [t('rotation.liveMonitoring'), t(verdict === 'UNKNOWN' ? 'shell.unknown' : 'shell.active'), verdict === 'UNKNOWN' ? INK.amber : INK.up],
             [t('common.universe'), String(health?.universe.discovered ?? DASH), INK.hi],
@@ -567,22 +574,22 @@ export default function RotationPage() {
       {/* ── filter bar ───────────────────────────────────────────── */}
       <div className="shrink-0 border-b border-rule-2 bg-panel-2">
         <div className="rotation-filters flex flex-wrap items-center gap-2 border-b border-rule px-[14px] py-[9px]">
-          <div className="relative flex items-center">
+          <div className="relative flex items-center compact:w-full">
             <span className="pointer-events-none absolute left-2">
               <Icon name="search" size={11} color={INK.faint} />
             </span>
             <input
               ref={searchRef}
-              className="q"
+              className="q compact:w-full"
               type="text"
               placeholder={t('rotation.searchSymbol')}
               value={search}
               onChange={(e) => patch({ q: e.target.value.toUpperCase() || null })}
             />
           </div>
-          <div className="h-[18px] w-px bg-rule-2" />
-          <Label>{t('common.sector')}</Label>
-          <div className="flex gap-1">
+          <div className="m-hide h-[18px] w-px bg-rule-2" />
+          <Label className="m-hide">{t('common.sector')}</Label>
+          <div className="m-strip flex gap-1 compact:-mx-[14px] compact:w-[calc(100%+28px)] compact:px-[14px]">
             {SECTORS.map((s) => (
               <Chip
                 key={s}
@@ -593,7 +600,7 @@ export default function RotationPage() {
               </Chip>
             ))}
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <div className="m-strip ml-auto flex flex-wrap items-center gap-1.5 compact:-mx-[14px] compact:w-[calc(100%+28px)] compact:flex-nowrap compact:px-[14px]">
             <FilterMenu
               label={t('rotation.liquidity')}
               value={liquidityLabel(filters.liquidity, t('rotation.anyLiquidity'))}
@@ -639,8 +646,8 @@ export default function RotationPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 px-[14px] py-2">
-          <Label>{t('rotation.quick')}</Label>
-          <div className="flex flex-wrap gap-1">
+          <Label className="m-hide">{t('rotation.quick')}</Label>
+          <div className="m-strip flex flex-wrap gap-1 compact:-mx-[14px] compact:w-[calc(100%+28px)] compact:flex-nowrap compact:px-[14px]">
             {QUICK_FILTERS.map((q) => (
               <Chip
                 key={q.key}
@@ -653,7 +660,7 @@ export default function RotationPage() {
               </Chip>
             ))}
           </div>
-          <div className="flex-1" />
+          <div className="m-hide flex-1" />
           <span className="n text-[10.5px] text-ink-2">
             {data ? (locale !== 'en' ? (locale === 'zh-CN' ? `${data.matched} / ${data.universeSize} 个标的符合条件` : `${data.matched} / ${data.universeSize} 個標的符合條件`) : `${data.matched} of ${data.universeSize} symbols match`) : DASH}
           </span>
@@ -669,7 +676,7 @@ export default function RotationPage() {
       {structure.error ? <SnapshotNotice title={t('rotation.structureError')} results={[structure]} /> : null}
 
       {/* ── split view ───────────────────────────────────────────── */}
-      <div className="relative flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 compact:min-h-[min(420px,75dvh)] compact:shrink-0">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
             <table className="rt rotation-table w-full">
@@ -725,7 +732,7 @@ export default function RotationPage() {
                           onClick={() => select(a.symbol)}
                           onDoubleClick={() => openSymbol(a.symbol)}
                         >
-                          <td className="l" style={{ color: INK.faint, fontSize: 10 }}>
+                          <td className="l text-[10px]" style={{ color: INK.faint }}>
                             {a.rotationRank}
                           </td>
                           <td className="l">
@@ -868,7 +875,7 @@ export default function RotationPage() {
           </div>
 
           {/* aggregates over the FILTERED set */}
-          <div className="flex h-[30px] shrink-0 items-center border-t border-rule-2 bg-panel-2">
+          <div className="m-strip flex h-[30px] shrink-0 items-center border-t border-rule-2 bg-panel-2 compact:h-9">
             {[
               { k: 'Matched', v: data ? String(data.matched) : DASH },
               { k: 'Median recovery', v: data ? pct(data.summary.medianRecoveryPct, 1) : DASH },
@@ -903,9 +910,11 @@ export default function RotationPage() {
             watchLocked={watchlist.locked(selectedAsset.symbol)}
             onToggleWatch={() => watchlist.toggle(selectedAsset.symbol)}
             onOpen={() => openSymbol(selectedAsset.symbol)}
+            picked={selectedAsset.symbol === selected}
+            onClose={() => patch({ symbol: null })}
           />
         ) : (
-          <Panel title="Symbol Inspector" className="absolute inset-y-0 right-0 z-10 w-[396px] border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]">
+          <Panel title="Symbol Inspector" picked={false} className="inspector absolute inset-y-0 right-0 z-10 w-[396px] border-l border-rule-2 shadow-[-14px_0_24px_rgba(0,0,0,0.48)]">
             <div className="flex flex-1 items-center justify-center">
               <span className="n text-[10.5px] text-ink-3">{locale !== 'en' ? zhText(locale, '選擇一列以檢視') : 'Select a row to inspect'}</span>
             </div>

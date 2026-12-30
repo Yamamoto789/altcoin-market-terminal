@@ -2,9 +2,11 @@
 
 [English](README.md) · [繁體中文](README_ZH.md) · 简体中文
 
-[**打开实时行情 ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/overview) · [下载 v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [安装与升级](docs/OPERATIONS_ZH_CN.md) · [兼容性](docs/COMPATIBILITY.md)
+[**打开实时行情 ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/overview) · [订单簿与回放](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/books) · [下载 v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [安装与升级](docs/OPERATIONS_ZH_CN.md) · [兼容性](docs/COMPATIBILITY.md)
 
 Altcoin Market Terminal（AMT）是一套山寨币市场研究终端。你可以用它观察市场涨跌、跟踪板块轮动，并比较不同交易所的价差、资金费率与持仓变化。遇到大规模去杠杆时，AMT 也会跟踪各币种收复跌幅的速度。
+
+手机从底部点选**订单簿**，可切换 Binance、OKX、Bybit、Hyperliquid 的 BTC、ETH、SOL 永续合约 L2 深度。L3 逐单来自 Bitfinex R0，支持 BTC 和 ETH，其余四家显示“未连接”。页面可见时自动录制，选“L2 回放”或“L3 回放”即可查看。两种记录在此浏览器各保留最近 8 MiB，存储不可用时仅保留在标签页内，无法补录打开前的行情。
 
 [![市场总览，显示实时报价、市场宽度、跌幅与主动买卖量](docs/screens/zh-CN-overview.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/overview)
 
@@ -91,6 +93,8 @@ Binance、OKX、Bybit 需接入授权逐单行情适配器。Hyperliquid 需接�
 npm run verify
 npm run build:demo
 node scripts/smoke-demo.mjs
+node scripts/smoke-demo-books.mjs
+node scripts/smoke-mobile.mjs
 ```
 
 第一行会检查类型、代码风格、数据处理、分析模型与研究回归结果，并构建正式版。后两行会构建网页版，并用 Chrome 检查三种语言、断线处理与页面切换。以上测试不会重新运行样本外研究。

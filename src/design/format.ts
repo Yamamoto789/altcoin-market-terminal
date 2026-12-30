@@ -10,6 +10,17 @@
 const MINUS = '−'
 export const DASH = '—'
 
+// A spread cannot have more fractional places than either quoted price.
+function decimals(value: number) {
+  const [digits, exponent] = String(value).split('e')
+  return (digits.split('.')[1]?.length ?? 0) - Number(exponent ?? 0)
+}
+const spreadFormat = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 12 })
+export function bookSpread(ask: number, bid: number) {
+  const places = Math.max(0, decimals(ask), decimals(bid))
+  return spreadFormat.format(Number((ask - bid).toFixed(Math.min(100, places))))
+}
+
 /** Decimals scale with magnitude — see BACKEND_CONTRACT §0. */
 export function price(p: number | null | undefined): string {
   if (p === null || p === undefined || !Number.isFinite(p)) return DASH

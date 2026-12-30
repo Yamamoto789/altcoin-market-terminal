@@ -60,8 +60,8 @@ stream totals cover current connections and reset when streams are replaced.
 To test all three locales offline, run `npm run build` followed by
 `node scripts/smoke-operations.mjs` on a machine with Chrome installed.
 
-The browser demo embeds only the snapshot kernels from `market_browser.wasm`.
-The venue processors stay on the server. The demo falls back to
+The overview embeds the snapshot kernels from `market_browser.wasm`.
+The lazy-loaded order book route embeds `market_core.wasm` for venue processing. The demo falls back to
 TypeScript if WebAssembly is disabled or the module was absent at build time.
 Inspect `document.documentElement.dataset.computeEngine` on the demo to check.
 Rebuild the demo after rebuilding the portable module. See
@@ -188,7 +188,10 @@ When streaming fails it reconnects with backoff and polls tickers every 15 secon
 Access depends on the visitor's network, jurisdiction and IP rate limits.
 A full reload selects up to 48 liquid altcoins and two benchmarks. Subsequent
 bar updates fetch only missing closed bars under normal conditions. Event history
-is bounded by the current 499-bar sample. No server, secrets or database are used.
+is bounded by the current 499-bar sample. The [order books](STREAMING.md#browser-recording) use direct public feeds and
+local IndexedDB. No application server, API keys or remote database are needed.
+Below 1200 CSS pixels, the demo moves navigation to the bottom, stacks panels
+and confines horizontal scrolling to individual wide tables.
 
 After `npm ci`, install Google Chrome if needed. CI intercepts the exchange
 requests with test responses outside the application. The optional live checks
@@ -197,6 +200,11 @@ require public Binance access and the screenshot command requires Chinese fonts.
 ```bash
 npm run build:demo
 node scripts/smoke-demo.mjs
+node scripts/smoke-mobile.mjs
+node scripts/smoke-demo-books.mjs
+node scripts/smoke-demo-books.mjs --ts
+node scripts/smoke-demo-books.mjs --live
+node scripts/smoke-demo-books.mjs --published
 node scripts/smoke-demo.mjs --live
 node scripts/smoke-demo.mjs --screenshots
 node scripts/smoke-demo.mjs --published

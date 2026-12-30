@@ -1,4 +1,4 @@
-import { loadMarketModule } from './loadModule.ts'
+import { bookMode, loadMarketModule } from '#book-runtime'
 
 type Call = (...args: number[]) => number
 interface VenueExports {
@@ -96,7 +96,7 @@ export class VenueCore {
 let loaded: { mode: string | undefined; module: WebAssembly.Module | undefined; core?: VenueCore } | null = null
 
 function current() {
-  const mode = process.env.AMT_COMPUTE_ENGINE
+  const mode = bookMode()
   if (!loaded || loaded.mode !== mode) loaded = { mode, module: loadMarketModule(mode) }
   return loaded
 }

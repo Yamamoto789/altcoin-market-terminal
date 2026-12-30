@@ -4,7 +4,7 @@ import { useRepository } from '@/data/repository'
 import type { DepthSideLevel, VenueBook } from '@/data/terminal-types'
 import { useI18n } from '@/i18n'
 import { Badge, Panel } from '@/components/primitives'
-import { DASH, snapshotStamp } from '@/design/format'
+import { bookSpread, DASH, snapshotStamp } from '@/design/format'
 import { scrollRegion } from '@/lib/focus'
 
 const format = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 12 })
@@ -36,9 +36,9 @@ export function VenueBookPanel() {
   const stale = result.snapshot?.stale || (stamp && expired === stamp) || (validUntil && stamp && validUntil <= stamp)
   const depth = result.error || stale ? null : data?.depth
   const state = result.error ? 'OFFLINE' : stale ? 'STALE' : status?.state ?? (depth ? 'REST' : 'WAITING')
-  const spread = depth ? format.format(depth.asks[0].price - depth.bids[0].price) : DASH
+  const spread = depth ? bookSpread(depth.asks[0].price, depth.bids[0].price) : DASH
   return <Panel title={name} className="flex-1" right={<Badge variant={state === 'LIVE' ? 'q-fresh' : 'b-warn'}>{state}</Badge>}>
-    <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule-2 px-4 py-3 text-[11px]">
+    <div className="book-controls flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule-2 px-4 py-3 text-[11px]">
       <select aria-label={label('Instrument', '合約', '合约')} className="border border-rule-2 bg-panel-2 px-2 py-1 text-ink-hi"
         value={data?.selected ?? instrument} onChange={event => setInstrument(event.target.value)}>
         {data?.instruments.map(item => <option key={item.id} value={item.id}>{item.venue} · {item.symbol}</option>)}
@@ -64,7 +64,7 @@ export function DepthLadder({ name, depth }: { name: string; depth: NonNullable<
   const size = label('Size', '數量', '数量'), sum = label('Cumulative', '累計', '累计')
   const headers = [sum, size, label('Bid', '買價', '买价'), label('Ask', '賣價', '卖价'), size, sum]
   return <div className="min-h-0 flex-1 overflow-auto" {...scrollRegion(name)}>
-      <table className="rt w-full table-fixed" aria-label={name}>
+      <table className="rt depth-ladder w-full table-fixed" aria-label={name}>
         <thead className="sticky top-0 z-10 bg-panel"><tr>{headers.map((title, i) => <th key={i}>{title}</th>)}</tr></thead>
         <tbody>{Array.from({ length: Math.max(bids.length, asks.length) }, (_, index) => {
           const bid = bids[index], ask = asks[index]

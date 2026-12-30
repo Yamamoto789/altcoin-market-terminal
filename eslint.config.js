@@ -50,7 +50,7 @@ export default tseslint.config(
   },
   {
     // Only repository adapters and contracts may depend on exchange modules.
-    files: ['handoff/**/*.ts', 'src/data/public-feed.ts', 'src/data/public-market.ts'],
+    files: ['handoff/**/*.ts', 'src/data/public-feed.ts', 'src/data/public-books.ts', 'src/data/public-market.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
   {
