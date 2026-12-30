@@ -1,5 +1,8 @@
 import type { NormalizedInstrument, NormalizedTopOfBook, VenueHealth } from './types.ts'
-import type { VenueStreamProtocol, VenueStreamSnapshot, WebSocketEventLike, WebSocketFactory, WebSocketLike } from './streamTypes.ts'
+import type {
+  VenueIngestionStats, VenueStreamProtocol, VenueStreamSnapshot, WebSocketEventLike, WebSocketFactory, WebSocketLike,
+} from './streamTypes.ts'
+import { createFeedProcessor, MAX_FRAME_LENGTH, type FeedProcessor, type FeedProcessorFactory } from '../compute/venueFeed.ts'
 
 export interface ResilientStreamConfig {
   staleAfterMs: number
@@ -20,11 +23,16 @@ const messageData = (event: WebSocketEventLike): unknown => {
   return data
 }
 
+/**
+ * Owns the socket, timers and health of one venue. Frames wait in the bounded
+ * queue of a FeedProcessor and are handled together once per event-loop turn.
+ * Everything that reads or changes the connection state flushes first, so the
+ * outcome is the same as handling each frame when it arrived.
+ */
 export class ResilientVenueStream {
   private socket: WebSocketLike | null = null
   private stopped = true
   private connectedAt = 0
-  private readonly sideTimes = new Map<string, { bid: number; ask: number }>()
   private lastMessageAt: number | null = null
   private lastSuccessfulAt: number | null = null
   private failureCount = 0
@@ -34,8 +42,11 @@ export class ResilientVenueStream {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null
   private staleTimer: ReturnType<typeof setInterval> | null = null
   private readonly quotes = new Map<string, NormalizedTopOfBook>()
-  private readonly instrumentMap: ReadonlyMap<string, NormalizedInstrument>
+  private readonly processor: FeedProcessor
   private readonly config: ResilientStreamConfig
+  private flushHandle: ReturnType<typeof setImmediate> | null = null
+  private queuedFrames = 0
+  private readonly stats = { maxQueuedFrames: 0, receivedFrames: 0, batches: 0, backpressureDrains: 0, deferredFrames: 0 }
 
   constructor(
     private readonly protocol: VenueStreamProtocol,
@@ -44,9 +55,11 @@ export class ResilientVenueStream {
     config: Partial<ResilientStreamConfig> = {},
     private readonly now: () => number = Date.now,
     private readonly onChange: (snapshot: VenueStreamSnapshot) => void = () => undefined,
+    createProcessor: FeedProcessorFactory = createFeedProcessor,
   ) {
     this.config = { ...DEFAULT_CONFIG, ...config }
-    this.instrumentMap = new Map(instruments.map((instrument) => [instrument.venueSymbol, instrument]))
+    this.processor = createProcessor(protocol,
+      new Map(instruments.map((instrument) => [instrument.venueSymbol, instrument])), this.config.staleAfterMs)
   }
 
   start(): void {
@@ -54,6 +67,7 @@ export class ResilientVenueStream {
     this.stopped = false
     this.connect()
     this.staleTimer = setInterval(() => {
+      this.flush()
       if (this.socket && this.now() - (this.lastSuccessfulAt ?? this.connectedAt) >= 2 * this.config.staleAfterMs) {
         this.fail(new Error('websocket quote timeout'))
       } else this.emit()
@@ -62,6 +76,7 @@ export class ResilientVenueStream {
 
   stop(): void {
     if (this.stopped) return
+    this.flush()
     this.stopped = true
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
@@ -72,6 +87,23 @@ export class ResilientVenueStream {
   }
 
   snapshot(): VenueStreamSnapshot {
+    this.flush()
+    return this.currentSnapshot()
+  }
+
+  ingestion(): VenueIngestionStats {
+    return { engine: this.processor.engine, queuedFrames: this.queuedFrames, ...this.stats }
+  }
+
+  /** Handle queued frames now. */
+  flush(): void {
+    if (this.flushHandle) clearImmediate(this.flushHandle)
+    this.flushHandle = null
+    if (!this.drain()) return
+    this.emit()
+  }
+
+  private currentSnapshot(): VenueStreamSnapshot {
     const observedAt = this.now()
     let state: VenueHealth['state']
     if (this.stopped || !this.socket) state = 'DISCONNECTED'
@@ -98,10 +130,12 @@ export class ResilientVenueStream {
     socket.addEventListener('open', () => this.open(socket))
     socket.addEventListener('message', (event) => this.message(socket, messageData(event)))
     socket.addEventListener('error', () => {
+      this.flush()
       if (socket !== this.socket || this.stopped) return
       this.fail(new Error('websocket error'))
     })
     socket.addEventListener('close', () => {
+      this.flush()
       if (socket !== this.socket) return
       if (!this.stopped) this.fail(new Error('websocket closed'))
     })
@@ -127,40 +161,44 @@ export class ResilientVenueStream {
   private message(socket: WebSocketLike, data: unknown): void {
     if (socket !== this.socket || this.stopped) return
     const receivedAt = this.now()
-    this.lastMessageAt = receivedAt
-    if (this.protocol.isHeartbeat(data)) { this.emit(); return }
-    let updates: NormalizedTopOfBook[]
-    try { updates = this.protocol.parse(data, this.instrumentMap, receivedAt) }
-    catch (error) { this.fail(error); return }
-    for (const update of updates) {
-      const { instrumentId, observedAt } = update
-      if (!Number.isFinite(observedAt) || observedAt <= 0 || observedAt > receivedAt + 5_000) continue
-      const previous = this.quotes.get(instrumentId)
-      const times = this.sideTimes.get(instrumentId) ?? { bid: 0, ask: 0 }
-      const bidUpdated = update.bid !== null && observedAt >= times.bid
-      const askUpdated = update.ask !== null && observedAt >= times.ask
-      if (!bidUpdated && !askUpdated) continue
-      if (bidUpdated) times.bid = observedAt
-      if (askUpdated) times.ask = observedAt
-      this.sideTimes.set(instrumentId, times)
-      // A delta must never refresh the untouched side or carry size to a new price.
-      const quote = {
-        ...update,
-        bid: bidUpdated ? update.bid : previous?.bid ?? null,
-        ask: askUpdated ? update.ask : previous?.ask ?? null,
-        bidSize: bidUpdated ? update.bidSize : previous?.bidSize ?? null,
-        askSize: askUpdated ? update.askSize : previous?.askSize ?? null,
-        observedAt: Math.min(times.bid, times.ask),
+    if (typeof data === 'string' && data.length > MAX_FRAME_LENGTH) {
+      this.flush()
+      this.fail(new RangeError(`venue frame exceeds ${MAX_FRAME_LENGTH} characters`))
+      return
+    }
+    try {
+      while (!this.processor.push(data, receivedAt)) {
+        // Working here keeps the socket from being read, which is the only way
+        // to slow a WebSocket down. Memory stays bounded and no frame is lost.
+        this.stats.backpressureDrains += 1
+        if (!this.drain()) throw new Error('venue frame does not fit the queue')
+        if (socket !== this.socket) return
       }
-      this.quotes.set(instrumentId, quote)
-      if (!quote.bid || !quote.ask || quote.bid < 0 || quote.ask < quote.bid || !quote.observedAt) continue
-      this.lastSuccessfulAt = Math.max(this.lastSuccessfulAt ?? 0, Math.min(receivedAt, quote.observedAt))
-      if (receivedAt - this.lastSuccessfulAt <= this.config.staleAfterMs) {
+    } catch (error) { this.fail(error); return }
+    this.lastMessageAt = receivedAt
+    this.queuedFrames += 1
+    this.stats.receivedFrames += 1
+    this.stats.maxQueuedFrames = Math.max(this.stats.maxQueuedFrames, this.queuedFrames)
+    this.flushHandle ??= setImmediate(() => this.flush())
+  }
+
+  /** Returns whether there were frames to handle. */
+  private drain(): boolean {
+    if (this.queuedFrames === 0) return false
+    this.queuedFrames = 0
+    this.stats.batches += 1
+    try {
+      const update = this.processor.drain()
+      this.stats.deferredFrames += update.deferred
+      for (const quote of update.quotes) this.quotes.set(quote.instrumentId, quote)
+      this.lastSuccessfulAt = update.lastSuccessfulAt
+      if (update.recovered) {
         this.reconnectAttempt = 0
         this.error = null
       }
-    }
-    this.emit()
+      if (update.failure) this.fail(update.failure.error)
+    } catch (error) { this.fail(error) }
+    return true
   }
 
   private disconnect(): void {
@@ -168,8 +206,11 @@ export class ResilientVenueStream {
     this.heartbeatTimer = null
     const socket = this.socket
     this.socket = null
+    if (this.flushHandle) clearImmediate(this.flushHandle)
+    this.flushHandle = null
+    this.queuedFrames = 0
+    this.processor.reset()
     this.quotes.clear()
-    this.sideTimes.clear()
     this.lastSuccessfulAt = this.lastMessageAt = null
     try { if (socket && socket.readyState < 2) socket.close(1000, 'shutdown') }
     catch { /* The old socket has already been detached. */ }
@@ -186,5 +227,5 @@ export class ResilientVenueStream {
     this.emit()
   }
 
-  private emit(): void { this.onChange(this.snapshot()) }
+  private emit(): void { this.onChange(this.currentSnapshot()) }
 }

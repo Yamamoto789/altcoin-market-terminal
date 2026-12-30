@@ -170,3 +170,17 @@ of a revised hypothesis.
 Market-structure coverage and point-in-time explanatory features live separately in
 [RESEARCH_V2.md](RESEARCH_V2.md). Research V2 does not amend Frozen V1, and its
 initial report evaluates coverage only—no future outcome or Alpha mining.
+
+## Parallel development replay
+
+After building the native addon, `research:events` and `research:validate`
+can use `--workers=3` to distribute historical features across up to three Rust
+threads. The default is the smaller of four and the available CPU count.
+The accepted range is 1 through 8. Each symbol stays on one thread so the
+prefix sum order and gap handling are independent of scheduling. Per-call
+batches are limited to 32 MiB. Use `AMT_COMPUTE_ENGINE=ts` for series longer
+than 599,185 bars per symbol. The CLI reports the engine and peak thread count.
+Liquidity calculated from a closed bar affects membership from the next open.
+TypeScript still orders members, detects episodes and aggregates observations.
+The frozen OOS command retains the reference path and does not enable native
+replay. Use `npm run test:engine` for synthetic parity without network or files.

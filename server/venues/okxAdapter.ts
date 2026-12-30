@@ -1,4 +1,5 @@
-import type { JsonHttpTransport } from './http.ts'
+import { bookDecoder, DecodedLevels } from '../compute/venueBook.ts'
+import type { HttpRequest, JsonHttpTransport } from './http.ts'
 import {
   canonicalId, instrumentId, supported, unsupported,
   type CapabilityResult, type NormalizedDepth, type NormalizedFunding, type NormalizedInstrument,
@@ -23,8 +24,8 @@ export class OkxVenueAdapter implements VenueAdapter {
   readonly capabilities = capabilities
   constructor(private readonly http: JsonHttpTransport, private readonly baseUrl = 'https://www.okx.com') {}
 
-  private async get(path: string, query?: Record<string, string | number>) {
-    const response = await this.http.request<OkxResponse>({ url: `${this.baseUrl}${path}`, query })
+  private async get(path: string, query?: Record<string, string | number>, decode?: HttpRequest['decode']) {
+    const response = await this.http.request<OkxResponse>({ url: `${this.baseUrl}${path}`, query, decode })
     if (response.data.code !== undefined && response.data.code !== '0') throw new Error(`OKX ${path}: ${response.data.code} ${response.data.msg ?? ''}`)
     return { rows: response.data.data ?? [], receivedAt: response.receivedAt }
   }
@@ -137,14 +138,16 @@ export class OkxVenueAdapter implements VenueAdapter {
   }
 
   async getDepth(instrument: NormalizedInstrument, limit = 100): Promise<CapabilityResult<NormalizedDepth>> {
-    const response = await this.get('/api/v5/market/books', { instId: instrument.venueSymbol, sz: Math.min(400, limit) })
+    const response = await this.get('/api/v5/market/books', { instId: instrument.venueSymbol, sz: Math.min(400, limit) }, bookDecoder('OKX'))
     const row = response.rows[0]
     if (!row) throw new Error(`OKX depth missing for ${instrument.venueSymbol}`)
-    const levels = (value: unknown) => Array.isArray(value) ? value.flatMap((level) => {
-      if (!Array.isArray(level)) return []
-      const price = number(level[0]), quantity = number(level[1])
-      return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: instrument.quantityUnit }]
-    }) : []
+    // This parser is the reference for rust/market-core/src/venues/book.rs.
+    const levels = (value: unknown) => value instanceof DecodedLevels ? value.toLevels(instrument.quantityUnit)
+      : Array.isArray(value) ? value.flatMap((level) => {
+        if (!Array.isArray(level)) return []
+        const price = number(level[0]), quantity = number(level[1])
+        return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: instrument.quantityUnit }]
+      }) : []
     return supported('DEPTH', {
       instrumentId: instrument.id, venue: this.venue, venueSymbol: instrument.venueSymbol,
       bids: levels(row.bids), asks: levels(row.asks), sequence: row.seqId === undefined ? null : String(row.seqId),

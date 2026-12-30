@@ -4,5 +4,16 @@
 !package-lock.json
 !server/
 !server/**
+server/compute/*.wasm
+server/compute/*.node
+!rust/
+!rust/market-core/
+!rust/market-core/Cargo.toml
+!rust/market-core/Cargo.lock
+!rust/market-core/native/
+!rust/market-core/native/addon.c
+!rust/market-core/src/
+!rust/market-core/src/**
+rust/market-core/target/
 !handoff/
 !handoff/**

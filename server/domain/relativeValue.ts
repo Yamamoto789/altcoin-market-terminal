@@ -1,4 +1,4 @@
-import { median } from './statistics.ts'
+import { venueMath, type PairPricing, type VenueMath } from '../compute/venueMath.ts'
 import type { VenueId } from '../storage/types.ts'
 import type { MultiVenueFeedSnapshot, VenueInstrumentFeed } from '../venues/feedManager.ts'
 
@@ -109,44 +109,10 @@ export interface RelativeValueSnapshot {
   comparisons: RelativeValueComparison[]
 }
 
-const midpoint = (feed: VenueInstrumentFeed): number | null => {
-  const bid = feed.topOfBook?.bid
-  const ask = feed.topOfBook?.ask
-  if (!feed.topOfBook || feed.topOfBook.instrumentId !== feed.instrument.id || feed.topOfBook.venue !== feed.instrument.venue
-    || !Number.isFinite(feed.topOfBook.observedAt) || feed.topOfBook.observedAt <= 0) return null
-  return bid !== null && bid !== undefined && ask !== null && ask !== undefined && bid > 0 && ask >= bid && Number.isFinite(bid + ask) ? (bid + ask) / 2 : null
-}
-
-const pct = (numerator: number, denominator: number): number | null => denominator > 0 ? numerator / denominator * 100 : null
-const annualizedFundingPct = (rate: number | null, intervalHours: number | null): number | null =>
-  rate !== null && intervalHours !== null && intervalHours > 0 ? rate * (24 / intervalHours) * 365 * 100 : null
-
-function direction(buy: VenueInstrumentFeed, sell: VenueInstrumentFeed): DirectionalSpread {
-  const buyAsk = buy.topOfBook?.ask ?? null
-  const sellBid = sell.topOfBook?.bid ?? null
-  const rawSpread = buyAsk !== null && sellBid !== null ? sellBid - buyAsk : null
-  return {
-    buyVenue: buy.instrument.venue,
-    sellVenue: sell.instrument.venue,
-    buyAsk,
-    sellBid,
-    rawSpread,
-    executableSpreadPct: rawSpread === null || buyAsk === null ? null : pct(rawSpread, buyAsk),
-  }
-}
-
-function fundingWindowMismatch(a: VenueInstrumentFeed, b: VenueInstrumentFeed, config: RelativeValueConfig): boolean | null {
-  const left = a.funding, right = b.funding
-  if (!left || !right || left.intervalHours === null || right.intervalHours === null) return null
-  if (![left.intervalHours, right.intervalHours].every(value => Number.isFinite(value) && value > 0)) return null
-  if (left.intervalHours !== right.intervalHours) return true
-  if (left.nextFundingAt === null || right.nextFundingAt === null || !Number.isFinite(left.nextFundingAt) || !Number.isFinite(right.nextFundingAt)) return null
-  return Math.abs(left.nextFundingAt - right.nextFundingAt) > config.maxFundingTimeSkewMs
-}
-
 export function buildRelativeValueSnapshot(
   input: MultiVenueFeedSnapshot,
   configInput: Partial<RelativeValueConfig> = {},
+  math: VenueMath = venueMath(),
 ): RelativeValueSnapshot {
   const config = { ...DEFAULT_CONFIG, ...configInput }
   const computedAt = input.computedAt
@@ -161,112 +127,118 @@ export function buildRelativeValueSnapshot(
         && (funding.nextFundingAt === null || funding.nextFundingAt > computedAt)
       return valid ? feed : { ...feed, funding: null }
     })
-  const byAsset = new Map<string, VenueInstrumentFeed[]>()
-  for (const feed of perpetuals) {
-    const entries = byAsset.get(feed.instrument.base) ?? []
-    entries.push(feed)
-    byAsset.set(feed.instrument.base, entries)
+  const byAsset = new Map<string, number[]>()
+  const byMarket = new Map<string, number[]>()
+  const group = (groups: Map<string, number[]>, key: string, index: number) => {
+    const entries = groups.get(key) ?? []
+    entries.push(index)
+    groups.set(key, entries)
   }
-  const fairValues: FairValueReference[] = []
-  const fairByMarket = new Map<string, number | null>()
-  const byMarket = new Map<string, VenueInstrumentFeed[]>()
-  for (const feed of perpetuals) {
-    const key = `${feed.instrument.base}|${feed.instrument.quote}|${feed.instrument.settle}`
-    const entries = byMarket.get(key) ?? []
-    entries.push(feed)
-    byMarket.set(key, entries)
+  for (const [index, { instrument }] of perpetuals.entries()) {
+    group(byAsset, instrument.base, index)
+    group(byMarket, `${instrument.base}|${instrument.quote}|${instrument.settle}`, index)
   }
-  for (const [key, feeds] of byMarket) {
+  const marketOf: number[] = []
+  for (const [market, members] of [...byMarket.values()].entries()) for (const index of members) marketOf[index] = market
+  const pairs = [...byAsset.values()].flatMap((members) => {
+    const ordered = [...members].sort((a, b) => perpetuals[a].instrument.venue.localeCompare(perpetuals[b].instrument.venue))
+    return ordered.flatMap((left, i) => ordered.slice(i + 1).map((right): [number, number] => [left, right]))
+  })
+  const pricing = math.relative({
+    computedAt, maxQuoteAgeMs: config.maxQuoteAgeMs, maxFundingTimeSkewMs: config.maxFundingTimeSkewMs,
+    marketCount: byMarket.size, pairs,
+    feeds: perpetuals.map(({ instrument, topOfBook, funding }, index) => ({
+      bid: topOfBook?.bid ?? null, ask: topOfBook?.ask ?? null, observedAt: topOfBook?.observedAt ?? null,
+      identified: topOfBook?.instrumentId === instrument.id && topOfBook.venue === instrument.venue,
+      connected: health.get(instrument.venue) === 'CONNECTED', market: marketOf[index],
+      funding: {
+        rate: funding?.rate ?? null, intervalHours: funding?.intervalHours ?? null, nextFundingAt: funding?.nextFundingAt ?? null,
+      },
+    })),
+  })
+  const fairValues = [...byMarket].map(([key, members], market): FairValueReference => {
     const [asset, quote, settle] = key.split('|')
-    const included = feeds.filter((feed) => {
-      const age = feed.topOfBook ? computedAt - feed.topOfBook.observedAt : Number.POSITIVE_INFINITY
-      return midpoint(feed) !== null && age >= 0 && age <= config.maxQuoteAgeMs && health.get(feed.instrument.venue) === 'CONNECTED'
-    })
-    const values = included.map(midpoint).filter((value): value is number => value !== null)
-    const value = values.length > 0 ? median(values) : null
-    fairByMarket.set(key, value)
-    fairValues.push({
-      asset, quote, settle, price: value,
-      contributingVenues: included.map((feed) => feed.instrument.venue).sort(),
-      excludedVenues: feeds.filter((feed) => !included.includes(feed)).map((feed) => feed.instrument.venue).sort(),
-      computedAt,
-    })
-  }
-
-  const comparisons: RelativeValueComparison[] = []
-  let possiblePairs = 0
-  for (const [asset, feeds] of byAsset) {
-    const ordered = [...feeds].sort((a, b) => a.instrument.venue.localeCompare(b.instrument.venue))
-    possiblePairs += ordered.length * (ordered.length - 1) / 2
-    for (let left = 0; left < ordered.length; left += 1) for (let right = left + 1; right < ordered.length; right += 1) {
-      const a = ordered[left], b = ordered[right]
-      const midA = midpoint(a), midB = midpoint(b)
-      const sameMarket = a.instrument.quote === b.instrument.quote && a.instrument.settle === b.instrument.settle
-      const fairValue = sameMarket ? fairByMarket.get(`${asset}|${a.instrument.quote}|${a.instrument.settle}`) ?? null : null
-      const quoteAgeA = a.topOfBook ? Math.max(0, computedAt - a.topOfBook.observedAt) : null
-      const quoteAgeB = b.topOfBook ? Math.max(0, computedAt - b.topOfBook.observedAt) : null
-      const quoteTimeSkewMs = a.topOfBook && b.topOfBook ? Math.abs(a.topOfBook.observedAt - b.topOfBook.observedAt) : null
-      const futureTimestamp = (a.topOfBook?.observedAt ?? 0) > computedAt + config.maxFutureTimestampMs
-        || (b.topOfBook?.observedAt ?? 0) > computedAt + config.maxFutureTimestampMs
-      const mismatch = fundingWindowMismatch(a, b, config)
-      const issues = new Set<RelativeValueQualityIssue>()
-      if (!a.topOfBook || !b.topOfBook) issues.add('MISSING_TOP_OF_BOOK')
-      if (midA === null || midB === null) issues.add('INVALID_TOP_OF_BOOK')
-      if ((a.topOfBook?.bid ?? 0) > (a.topOfBook?.ask ?? Number.POSITIVE_INFINITY)
-        || (b.topOfBook?.bid ?? 0) > (b.topOfBook?.ask ?? Number.POSITIVE_INFINITY)) issues.add('CROSSED_BOOK')
-      if ((quoteAgeA ?? Number.POSITIVE_INFINITY) > config.maxQuoteAgeMs || (quoteAgeB ?? Number.POSITIVE_INFINITY) > config.maxQuoteAgeMs) issues.add('STALE_QUOTE')
-      if ((quoteTimeSkewMs ?? Number.POSITIVE_INFINITY) > config.maxQuoteSkewMs) issues.add('QUOTE_TIME_SKEW')
-      if (futureTimestamp) issues.add('FUTURE_TIMESTAMP')
-      if (health.get(a.instrument.venue) !== 'CONNECTED' || health.get(b.instrument.venue) !== 'CONNECTED') issues.add('VENUE_NOT_CONNECTED')
-      if (a.instrument.quote !== b.instrument.quote) issues.add('QUOTE_ASSET_MISMATCH')
-      if (a.instrument.settle !== b.instrument.settle) issues.add('SETTLE_ASSET_MISMATCH')
-      if (!a.funding || !b.funding) issues.add('FUNDING_UNAVAILABLE')
-      if (a.funding?.intervalHours === null || b.funding?.intervalHours === null) issues.add('FUNDING_INTERVAL_UNAVAILABLE')
-      if (mismatch === true) issues.add('FUNDING_WINDOW_MISMATCH')
-      const directions: [DirectionalSpread, DirectionalSpread] = [direction(a, b), direction(b, a)]
-      const bestDirection = directions.every((item) => item.executableSpreadPct === null)
-        ? null
-        : [...directions].sort((x, y) => (y.executableSpreadPct ?? Number.NEGATIVE_INFINITY) - (x.executableSpreadPct ?? Number.NEGATIVE_INFINITY))[0]
-      const fatal = ['MISSING_TOP_OF_BOOK', 'INVALID_TOP_OF_BOOK', 'CROSSED_BOOK', 'STALE_QUOTE', 'QUOTE_TIME_SKEW', 'FUTURE_TIMESTAMP', 'VENUE_NOT_CONNECTED']
-        .some((issue) => issues.has(issue as RelativeValueQualityIssue))
-      const comparable = !issues.has('QUOTE_ASSET_MISMATCH') && !issues.has('SETTLE_ASSET_MISMATCH')
-      const executableInputs = !fatal && comparable && bestDirection !== null && bestDirection.executableSpreadPct !== null
-      const rateA = a.funding?.rate ?? null, rateB = b.funding?.rate ?? null
-      const annualizedA = annualizedFundingPct(rateA, a.funding?.intervalHours ?? null)
-      const annualizedB = annualizedFundingPct(rateB, b.funding?.intervalHours ?? null)
-      comparisons.push({
-        id: `${asset}:${a.instrument.venue}:${b.instrument.venue}`,
-        asset, marketType: 'PERPETUAL', venueA: a.instrument.venue, venueB: b.instrument.venue,
-        instrumentA: a.instrument.id, instrumentB: b.instrument.id,
-        quoteA: a.instrument.quote, quoteB: b.instrument.quote, settleA: a.instrument.settle, settleB: b.instrument.settle,
-        midA, midB, fairValue,
-        venueABasisToFairPct: midA !== null && fairValue !== null ? pct(midA - fairValue, fairValue) : null,
-        venueBBasisToFairPct: midB !== null && fairValue !== null ? pct(midB - fairValue, fairValue) : null,
-        rawMidSpread: midA !== null && midB !== null ? midB - midA : null,
-        rawMidSpreadPct: midA !== null && midB !== null ? pct(midB - midA, (midA + midB) / 2) : null,
-        directions, bestDirection,
-        funding: {
-          rateA, rateB,
-          intervalHoursA: a.funding?.intervalHours ?? null, intervalHoursB: b.funding?.intervalHours ?? null,
-          nextFundingAtA: a.funding?.nextFundingAt ?? null, nextFundingAtB: b.funding?.nextFundingAt ?? null,
-          differential: comparable && mismatch === false && rateA !== null && rateB !== null ? rateB - rateA : null,
-          annualizedPctA: annualizedA, annualizedPctB: annualizedB,
-          annualizedDifferentialPct: comparable && mismatch === false && annualizedA !== null && annualizedB !== null ? annualizedB - annualizedA : null,
-          windowMismatch: mismatch,
-        },
-        quoteAgeMs: { venueA: quoteAgeA, venueB: quoteAgeB }, quoteTimeSkewMs,
-        executableInputs,
-        quality: { status: fatal ? 'UNUSABLE' : issues.size > 0 ? 'PARTIAL' : 'GOOD', issues: [...issues] },
-        computedAt,
-      })
+    const venuesWhere = (contributes: boolean) => members.filter((index) => pricing.contributes[index] === contributes)
+      .map((index) => perpetuals[index].instrument.venue).sort()
+    return {
+      asset, quote, settle, price: pricing.fairValues[market],
+      contributingVenues: venuesWhere(true), excludedVenues: venuesWhere(false), computedAt,
     }
-  }
+  })
+
+  const comparisons = pairs.map(([left, right], index) => compare(
+    perpetuals[left], perpetuals[right], [pricing.mids[left], pricing.mids[right]],
+    pricing.fairValues[marketOf[left]], pricing.pairs[index], health, computedAt, config,
+  ))
   const executablePairs = comparisons.filter((comparison) => comparison.executableInputs).length
   return {
     computedAt,
     stale: comparisons.length === 0 || comparisons.every((comparison) => comparison.quality.issues.includes('STALE_QUOTE')),
-    coverage: { perpetualFeeds: perpetuals.length, assets: byAsset.size, possiblePairs, computedPairs: comparisons.length, executablePairs },
+    coverage: { perpetualFeeds: perpetuals.length, assets: byAsset.size, possiblePairs: pairs.length, computedPairs: comparisons.length, executablePairs },
     fairValues: fairValues.sort((a, b) => a.asset.localeCompare(b.asset) || a.quote.localeCompare(b.quote) || a.settle.localeCompare(b.settle)),
     comparisons: comparisons.sort((a, b) => a.id.localeCompare(b.id)),
+  }
+}
+
+// Guards stay here. Every quality issue is derived from the inputs, whichever engine set the prices.
+function compare(
+  a: VenueInstrumentFeed, b: VenueInstrumentFeed, [midA, midB]: (number | null)[], marketFairValue: number | null,
+  pricing: PairPricing, health: ReadonlyMap<VenueId, string>, computedAt: number, config: RelativeValueConfig,
+): RelativeValueComparison {
+  const quoteAgeA = a.topOfBook ? Math.max(0, computedAt - a.topOfBook.observedAt) : null
+  const quoteAgeB = b.topOfBook ? Math.max(0, computedAt - b.topOfBook.observedAt) : null
+  const quoteTimeSkewMs = a.topOfBook && b.topOfBook ? Math.abs(a.topOfBook.observedAt - b.topOfBook.observedAt) : null
+  const futureTimestamp = (a.topOfBook?.observedAt ?? 0) > computedAt + config.maxFutureTimestampMs
+    || (b.topOfBook?.observedAt ?? 0) > computedAt + config.maxFutureTimestampMs
+  const mismatch = pricing.windowMismatch
+  const issues = new Set<RelativeValueQualityIssue>()
+  if (!a.topOfBook || !b.topOfBook) issues.add('MISSING_TOP_OF_BOOK')
+  if (midA === null || midB === null) issues.add('INVALID_TOP_OF_BOOK')
+  if ((a.topOfBook?.bid ?? 0) > (a.topOfBook?.ask ?? Number.POSITIVE_INFINITY)
+    || (b.topOfBook?.bid ?? 0) > (b.topOfBook?.ask ?? Number.POSITIVE_INFINITY)) issues.add('CROSSED_BOOK')
+  if ((quoteAgeA ?? Number.POSITIVE_INFINITY) > config.maxQuoteAgeMs || (quoteAgeB ?? Number.POSITIVE_INFINITY) > config.maxQuoteAgeMs) issues.add('STALE_QUOTE')
+  if ((quoteTimeSkewMs ?? Number.POSITIVE_INFINITY) > config.maxQuoteSkewMs) issues.add('QUOTE_TIME_SKEW')
+  if (futureTimestamp) issues.add('FUTURE_TIMESTAMP')
+  if (health.get(a.instrument.venue) !== 'CONNECTED' || health.get(b.instrument.venue) !== 'CONNECTED') issues.add('VENUE_NOT_CONNECTED')
+  if (a.instrument.quote !== b.instrument.quote) issues.add('QUOTE_ASSET_MISMATCH')
+  if (a.instrument.settle !== b.instrument.settle) issues.add('SETTLE_ASSET_MISMATCH')
+  if (!a.funding || !b.funding) issues.add('FUNDING_UNAVAILABLE')
+  if (a.funding?.intervalHours === null || b.funding?.intervalHours === null) issues.add('FUNDING_INTERVAL_UNAVAILABLE')
+  if (mismatch === true) issues.add('FUNDING_WINDOW_MISMATCH')
+  const direction = (buy: VenueInstrumentFeed, sell: VenueInstrumentFeed, index: 0 | 1): DirectionalSpread => ({
+    buyVenue: buy.instrument.venue, sellVenue: sell.instrument.venue,
+    buyAsk: buy.topOfBook?.ask ?? null, sellBid: sell.topOfBook?.bid ?? null, ...pricing.directions[index],
+  })
+  const directions: [DirectionalSpread, DirectionalSpread] = [direction(a, b, 0), direction(b, a, 1)]
+  const bestDirection = directions.every((item) => item.executableSpreadPct === null)
+    ? null
+    : [...directions].sort((x, y) => (y.executableSpreadPct ?? Number.NEGATIVE_INFINITY) - (x.executableSpreadPct ?? Number.NEGATIVE_INFINITY))[0]
+  const fatal = ['MISSING_TOP_OF_BOOK', 'INVALID_TOP_OF_BOOK', 'CROSSED_BOOK', 'STALE_QUOTE', 'QUOTE_TIME_SKEW', 'FUTURE_TIMESTAMP', 'VENUE_NOT_CONNECTED']
+    .some((issue) => issues.has(issue as RelativeValueQualityIssue))
+  const comparable = !issues.has('QUOTE_ASSET_MISMATCH') && !issues.has('SETTLE_ASSET_MISMATCH')
+  const executableInputs = !fatal && comparable && bestDirection !== null && bestDirection.executableSpreadPct !== null
+  const asset = a.instrument.base
+  return {
+    id: `${asset}:${a.instrument.venue}:${b.instrument.venue}`,
+    asset, marketType: 'PERPETUAL', venueA: a.instrument.venue, venueB: b.instrument.venue,
+    instrumentA: a.instrument.id, instrumentB: b.instrument.id,
+    quoteA: a.instrument.quote, quoteB: b.instrument.quote, settleA: a.instrument.settle, settleB: b.instrument.settle,
+    midA, midB, fairValue: comparable ? marketFairValue : null,
+    venueABasisToFairPct: pricing.basisToFairPct[0], venueBBasisToFairPct: pricing.basisToFairPct[1],
+    rawMidSpread: pricing.rawMidSpread, rawMidSpreadPct: pricing.rawMidSpreadPct,
+    directions, bestDirection,
+    funding: {
+      rateA: a.funding?.rate ?? null, rateB: b.funding?.rate ?? null,
+      intervalHoursA: a.funding?.intervalHours ?? null, intervalHoursB: b.funding?.intervalHours ?? null,
+      nextFundingAtA: a.funding?.nextFundingAt ?? null, nextFundingAtB: b.funding?.nextFundingAt ?? null,
+      differential: pricing.fundingDifferential,
+      annualizedPctA: pricing.annualizedFundingPct[0], annualizedPctB: pricing.annualizedFundingPct[1],
+      annualizedDifferentialPct: pricing.annualizedDifferentialPct,
+      windowMismatch: mismatch,
+    },
+    quoteAgeMs: { venueA: quoteAgeA, venueB: quoteAgeB }, quoteTimeSkewMs,
+    executableInputs,
+    quality: { status: fatal ? 'UNUSABLE' : issues.size > 0 ? 'PARTIAL' : 'GOOD', issues: [...issues] },
+    computedAt,
   }
 }

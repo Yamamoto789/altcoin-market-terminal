@@ -1,6 +1,6 @@
 import { sampleCapacity } from '../capacity.ts'
 import { decodeSnapshot, encodeSnapshot } from '../snapshotCodec.ts'
-import type { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import type { StorageDatabase } from '../database.ts'
 import type {
   AlertEvent, AlertRule, Candle15mRecord, DataCoverageInterval, InstrumentRecord, InstrumentUpsert, MarketStructureObservation,
@@ -100,10 +100,12 @@ export class ExchangeMetadataRepository {
 }
 
 export class CandleRepository {
+  private write?: StatementSync
+  private range?: StatementSync
   constructor(private readonly storage: StorageDatabase) {}
 
   upsertMany(candles: Candle15mRecord[]): void {
-    const statement = this.storage.connection().prepare(`
+    const statement = this.write ??= this.storage.connection().prepare(`
       INSERT INTO candles_15m (
         instrument_id, open_at, close_at, open, high, low, close, base_volume, quote_volume,
         taker_buy_base, taker_buy_quote, trade_count, known_at, ingested_at
@@ -113,6 +115,9 @@ export class CandleRepository {
         close=excluded.close, base_volume=excluded.base_volume, quote_volume=excluded.quote_volume,
         taker_buy_base=excluded.taker_buy_base, taker_buy_quote=excluded.taker_buy_quote, trade_count=excluded.trade_count,
         known_at=excluded.known_at, ingested_at=excluded.ingested_at
+      WHERE (close_at, open, high, low, close, base_volume, quote_volume, taker_buy_base, taker_buy_quote, trade_count, known_at)
+        IS NOT (excluded.close_at, excluded.open, excluded.high, excluded.low, excluded.close, excluded.base_volume,
+          excluded.quote_volume, excluded.taker_buy_base, excluded.taker_buy_quote, excluded.trade_count, excluded.known_at)
     `)
     this.storage.transaction(() => {
       for (const candle of candles) statement.run(
@@ -124,11 +129,12 @@ export class CandleRepository {
   }
 
   listRange(instrumentId: number, from: number, to: number): Candle15mRecord[] {
-    const rows = this.storage.connection().prepare(`
+    const statement = this.range ??= this.storage.connection().prepare(`
       SELECT instrument_id, open_at, close_at, open, high, low, close, base_volume, quote_volume,
              taker_buy_base, taker_buy_quote, trade_count, known_at, ingested_at
       FROM candles_15m WHERE instrument_id = ? AND open_at BETWEEN ? AND ? ORDER BY open_at
-    `).all(instrumentId, from, to) as Record<string, unknown>[]
+    `)
+    const rows = statement.all(instrumentId, from, to) as Record<string, unknown>[]
     return rows.map((row) => ({
       instrumentId: Number(row.instrument_id), openAt: Number(row.open_at), closeAt: Number(row.close_at),
       open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close),
@@ -148,6 +154,8 @@ export class MarketSnapshotRepository {
       INSERT INTO market_snapshots (id, computed_at, stale, coverage_json, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET computed_at=excluded.computed_at, stale=excluded.stale,
         coverage_json=excluded.coverage_json, payload_json=excluded.payload_json
+      WHERE (computed_at, stale, coverage_json, payload_json)
+        IS NOT (excluded.computed_at, excluded.stale, excluded.coverage_json, excluded.payload_json)
     `).run(input.id, timestamp(input.computedAt, 'computedAt'), input.stale ? 1 : 0, encode(input.coverage), encode(input.payload), timestamp(createdAt, 'createdAt'))
   }
 
@@ -221,6 +229,7 @@ export class EventSnapshotRepository {
     this.database.prepare(`
       INSERT INTO event_snapshots (event_id, snapshot_kind, computed_at, payload_json, coverage_json) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(event_id, snapshot_kind, computed_at) DO UPDATE SET payload_json=excluded.payload_json, coverage_json=excluded.coverage_json
+      WHERE (payload_json, coverage_json) IS NOT (excluded.payload_json, excluded.coverage_json)
     `).run(eventId, kind, timestamp(computedAt, 'computedAt'), encodeSnapshot(encode(payload)), encode(coverage))
   }
 
@@ -246,6 +255,7 @@ export class EventSnapshotRepository {
 }
 
 export class EventSymbolRepository {
+  private write?: StatementSync
   constructor(private readonly storage: StorageDatabase) {}
 
   saveMany(eventId: string, computedAt: number, entries: { symbol: string; payload: unknown }[], coverage: unknown): void {
@@ -253,11 +263,12 @@ export class EventSymbolRepository {
   }
 
   saveEncoded(eventId: string, computedAt: number, details: ReadonlyMap<string, string>, coverage: unknown): void {
-    const statement = this.storage.connection().prepare(`
+    const statement = this.write ??= this.storage.connection().prepare(`
       INSERT INTO event_symbol_snapshots (event_id, symbol, computed_at, payload_json, coverage_json)
       VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(event_id, symbol) DO UPDATE SET computed_at=excluded.computed_at,
         payload_json=excluded.payload_json, coverage_json=excluded.coverage_json
+      WHERE (computed_at, payload_json, coverage_json) IS NOT (excluded.computed_at, excluded.payload_json, excluded.coverage_json)
     `)
     const encodedCoverage = encode(coverage)
     this.storage.transaction(() => {

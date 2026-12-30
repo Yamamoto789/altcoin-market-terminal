@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { mkdir, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -77,6 +78,10 @@ try {
     await page.goto(base + '?lang=' + locale + '#/overview')
     await page.locator('[data-price="BTCUSDT"]').waitFor()
     await page.locator('[data-tape]').filter({ hasText: /15m \d+ [A-Z]/ }).waitFor()
+    if (!deployed) {
+      const engine = existsSync('server/compute/market_browser.wasm') ? 'rust-wasm' : 'ts'
+      assert.equal(await page.locator('html').getAttribute('data-compute-engine'), engine)
+    }
     assert.match(await page.title(), /Altcoin Market Terminal$/)
     const overview = { en: /overview/i, 'zh-TW': /總覽/, 'zh-CN': /总览/ }
     await page.locator('nav a.on').filter({ hasText: overview[locale] }).first().waitFor()
@@ -129,6 +134,14 @@ try {
       assert.match(text, /83\.3%/)
       assert.match(text, /resilient|抗跌/)
       assert.match(text, /structural low not confirmed|結構低點未確認|结构低点未确认/)
+      if (locale === 'zh-TW' && existsSync('server/compute/market_browser.wasm')) {
+        // Same production bundle and event, but the browser cannot run Wasm.
+        await page.addInitScript(() => Object.defineProperty(globalThis, 'WebAssembly', { value: undefined }))
+        await page.reload()
+        await note.waitFor()
+        assert.equal(await page.locator('html').getAttribute('data-compute-engine'), 'ts')
+        assert.equal(await note.innerText(), text)
+      }
       blocked = true
       await page.reload()
       await page.getByText(/Binance HTTP 451/).first().waitFor()

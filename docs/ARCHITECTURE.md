@@ -24,6 +24,38 @@ Public Binance USD-M Futures REST data
             React terminal
 ```
 
+### Snapshot computation
+
+`server/services/snapshotEngine.ts` owns one serial, persistent worker. Each
+accepted snapshot establishes an independent packed candle baseline. Initial
+series of 64 KiB or more use a shared buffer, written once by the parent and
+only read by the worker. Small initial series and later changes use transferred
+buffers so worker ownership cannot detach the baseline. On the
+next request the parent compares every field, sends the number of expired and
+retained bars plus the changed suffix, then replaces the baseline only after
+the worker replies. A worker failure invalidates it. An idle worker does not
+keep a CLI process running. Shutdown releases its state.
+
+`server/compute/incremental.ts` retains numeric results for the last batch.
+A rolling high can survive a shifted history if the full window is present.
+EMA continuation requires the original seed, so trimming the left edge
+recomputes that series. Each stress result is reused only for the same
+timestamp and identical ordered drawdown values. Coverage, detector state,
+ranking, event continuity, ticker-dependent values and chart serialization are
+evaluated for each snapshot. Eviction follows the current symbol and bar sets.
+
+`server/compute/marketMath.ts` defines the portable calculation interface.
+Native Node-API and Wasm adapters share Rust kernels in `rust/market-core`.
+The native bridge copies typed arrays into per-thread Rust storage, and Wasm
+uses linear memory. Both bound a single batch to 4,194,304 doubles. Missing
+windows and insufficient peers use internal NaN sentinels. The API preserves
+its existing null and omission conventions. The browser runs the portable
+version, with a TypeScript fallback.
+
+The regular events and validation commands can use parallel Rust historical
+features. Frozen replay retains its original TypeScript selection and scoring
+path. See [engine selection](DEPLOYMENT.md#rust-snapshot-engine).
+
 ### Frontend
 
 `src/` contains the React terminal. Pages obtain data only through the `RotationRepository` boundary in `src/data/repository.tsx`; components do not import the Binance client or backend implementation. `LiveRotationRepository` implements HTTP-backed reads, while the deterministic mock repository supports interface and repository verification.
@@ -126,9 +158,21 @@ as information available at the earlier event onset.
 ### Multi-venue feeds and opportunities
 
 `MultiVenueFeedManager` owns isolated REST/stream runtimes and publishes one cached
-venue snapshot. `relativeValue.ts` performs same-unit fair-value and bid/ask pair
-math. `depthModel.ts` walks bounded normalized books using explicit contract units.
-`roundTrip.ts` models exit liquidity, fees, funding and single-leg unwind risk.
+venue snapshot. Node owns the sockets and HTTP requests. Each stream uses a
+bounded queue. On hitting the frame or byte limit the socket callback drains
+queued work before accepting the next frame. The Wasm engine decodes supported
+top-of-book messages and REST depth snapshots. Unusual frames can be returned
+to the TypeScript parser. A protocol failure resets the stream before reconnect.
+
+`relativeValue.ts` groups comparable instruments. `venueMath.ts` supplies
+same-unit fair values, two-way spreads, depth fills, funding and basis prices.
+The reference path uses `depthModel.ts` and `roundTrip.ts`. The Rust path batches
+prices and book levels in Wasm. TypeScript retains risk flags and classification.
+Each supported instrument uses an incremental [L2 book](STREAMING.md#incremental-l2-depth)
+with its own sequence state. The scanner receives depth and the best prices from
+one published revision. During synchronization, only indicative quotes remain.
+See [Venue Core](VENUE_CORE.md) for supported decoders, queue limits,
+fallback behavior and parity tests.
 `OpportunityService` recomputes scanner rows from memory, persists changed states,
 and feeds threshold-crossing alerts. Unknown fees or missing/stale inputs remain
 theoretical. No module contains order placement or private account operations. See

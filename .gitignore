@@ -51,3 +51,9 @@ research/output/oos/frozen-v1/*
 !research/output/oos/frozen-v1/sensitivity-status.json
 
 demo-dist/
+
+# Local Rust build products and generated WebAssembly.
+rust/market-core/target/
+server/compute/market_core.wasm
+server/compute/market_browser.wasm
+server/compute/market_core.node

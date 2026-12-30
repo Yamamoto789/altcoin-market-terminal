@@ -162,7 +162,7 @@ async function verifyVenueIsolation(): Promise<void> {
   const sockets: FakeSocket[] = []
   const manager = new MultiVenueFeedManager(
     [new FixtureAdapter('BINANCE', false), new FixtureAdapter('OKX', true)], null,
-    { restPollMs: 10_000, stream: { reconnectBaseMs: 5, reconnectMaxMs: 10 } },
+    { l2: false, restPollMs: 10_000, stream: { reconnectBaseMs: 5, reconnectMaxMs: 10 } },
     () => { const socket = new FakeSocket(); sockets.push(socket); return socket },
     [new BinanceStreamProtocol(), new OkxStreamProtocol()],
   )
@@ -187,7 +187,7 @@ async function verifyRestFailureAndRestart(): Promise<void> {
   })
   let now = 1_700_000_000_000
   const sockets: FakeSocket[] = []
-  const manager = new MultiVenueFeedManager([adapter], null, {},
+  const manager = new MultiVenueFeedManager([adapter], null, { l2: false },
     () => { const socket = new FakeSocket(); sockets.push(socket); return socket }, [new BinanceStreamProtocol()], () => now)
   await manager.start()
   try {

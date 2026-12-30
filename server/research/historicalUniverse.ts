@@ -1,3 +1,4 @@
+import { fillHistory, type ReplayEngine } from './replayEngine.ts'
 import type { BinanceSymbol, MarketCandle } from '../binance/types.ts'
 import { isAltcoin } from '../binance/universe.ts'
 import type { EventStressConfig } from '../config/model.ts'
@@ -173,9 +174,10 @@ export interface HistoricalUniverseDiagnosticSet {
 }
 
 export function buildHistoricalFeatureMatrix(input: {
-  instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; universe: HistoricalUniverseConfig; windowBars: number
+  replay?: ReplayEngine; instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; universe: HistoricalUniverseConfig; windowBars: number
 }): HistoricalFeatureMatrix {
-  return {
+  const native = input.replay?.engine === 'native'
+  const matrix: HistoricalFeatureMatrix = {
     intervalMs: input.universe.intervalMs,
     liquidityLookbackDays: input.universe.liquidityLookbackDays,
     preCrashLookbackHours: input.universe.preCrashLookbackHours,
@@ -185,14 +187,17 @@ export function buildHistoricalFeatureMatrix(input: {
       const candles = input.candles.get(instrument.symbol) ?? []
       return {
         instrument,
-        drawdowns: rollingDrawdowns(candles, input.windowBars, input.universe.intervalMs),
-        liquidity: rollingHistoricalLiquidity(candles, input.universe),
+        drawdowns: native ? new Map() : rollingDrawdowns(candles, input.windowBars, input.universe.intervalMs),
+        liquidity: native ? new Map() : rollingHistoricalLiquidity(candles, input.universe),
       }
     }),
   }
+  if (native) fillHistory(matrix, input.candles, input.replay!)
+  return matrix
 }
 
 export function historicalMarketStressDiagnosticsForUniverseSizes(input: {
+  replay?: ReplayEngine
   matrix: HistoricalFeatureMatrix; from: number; to: number
   universeSizes: ReadonlyArray<{ key: string; size: number | null }>
   stress: EventStressConfig; minCoveragePct: number
@@ -222,7 +227,7 @@ export function historicalMarketStressDiagnosticsForUniverseSizes(input: {
         barOpenAt: timestamp, barCloseAt: timestamp + input.matrix.intervalMs - 1,
         values: selected.flatMap(({ drawdown }) => drawdown !== undefined && Number.isFinite(drawdown) ? [drawdown] : []), totalSymbols: expected,
         stress: input.stress, minCoveragePct: input.minCoveragePct,
-      }))
+      }, input.replay?.math))
     }
   }
   return result
@@ -257,12 +262,12 @@ export function historicalMarketStressDiagnosticsLegacy(input: {
 }
 
 export function historicalMarketStressDiagnostics(input: {
-  instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; from: number; to: number
+  replay?: ReplayEngine; instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; from: number; to: number
   universe: HistoricalUniverseConfig; windowBars: number; stress: EventStressConfig; minCoveragePct: number
 }): MarketStressDiagnostic[] {
   const matrix = buildHistoricalFeatureMatrix(input)
   return historicalMarketStressDiagnosticsForUniverseSizes({
-    matrix, from: input.from, to: input.to,
+    replay: input.replay, matrix, from: input.from, to: input.to,
     universeSizes: [{ key: 'requested', size: input.universe.universeSize }],
     stress: input.stress, minCoveragePct: input.minCoveragePct,
   }).get('requested')!.diagnostics

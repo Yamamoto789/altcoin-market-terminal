@@ -12,6 +12,61 @@ npm ci
 npm run dev
 ```
 
+## Rust snapshot engine
+
+With Node.js 26 alone the checkout runs the TypeScript implementation. To
+build the native worker and portable Wasm module, install rustup, a C compiler
+and Node.js 26 headers on macOS or Linux. The build looks under the installed
+Node prefix in `include/node`. Set `NODE_INCLUDE_DIR` if the directory containing
+`node_api.h` is elsewhere.
+
+```bash
+npm ci
+rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
+RUSTUP_TOOLCHAIN=1.92.0 npm run verify:core
+AMT_COMPUTE_ENGINE=native npm run verify
+npm run build:demo
+```
+
+Use `npm run build:rust` to rebuild all three artifacts without the tests.
+`npm run build:core` builds the server and browser Wasm modules.
+`npm run build:native`
+links the same Rust kernels into a Node-API addon for the current OS and CPU.
+The complete verification command builds all three and runs the Rust and
+parity tests. The Rust crate has no third-party dependencies. Docker builds both
+artifacts from source and leaves the compiler out of the runtime stage.
+
+The server reads `AMT_COMPUTE_ENGINE` at startup.
+
+- `auto` (default) prefers native snapshots, then Wasm, then TypeScript as
+  artifacts are available. A broken local build raises an error.
+- `native` requires the Node-API addon for snapshots and research and the Wasm
+  module for venue processing. Build both before starting the API.
+- `wasm` requires the portable module. Historical feature extraction stays serial.
+- `ts` bypasses compiled artifacts, including venue acceleration.
+
+The build outputs `server/compute/market_core.node`,
+`server/compute/market_browser.wasm` and
+`server/compute/market_core.wasm` are local and ignored by Git. Rebuild after
+changing Rust code or switching branches. Remove stale local artifacts when
+returning to a source-only checkout. Restart the API after changing engines.
+Check `compute.ready` in the startup log. In `GET /api/system/operations`,
+`snapshot.operations.compute` reports the worker engine and latest reuse counters.
+`collection.computeEngine` and `opportunities.operations.computeEngine` report
+the venue and scanner engines. `collection.ingestion` includes queue pressure,
+drains and the number of frames passed back to the TypeScript decoder.
+The Operations page displays these counters in the first row of panels. Its
+stream totals cover current connections and reset when streams are replaced.
+To test all three locales offline, run `npm run build` followed by
+`node scripts/smoke-operations.mjs` on a machine with Chrome installed.
+
+The browser demo embeds only the snapshot kernels from `market_browser.wasm`.
+The venue processors stay on the server. The demo falls back to
+TypeScript if WebAssembly is disabled or the module was absent at build time.
+Inspect `document.documentElement.dataset.computeEngine` on the demo to check.
+Rebuild the demo after rebuilding the portable module. See
+[Performance](PERFORMANCE.md) for the offline profiles.
+
 ## Direct production process
 
 Install Node.js 26, create a dedicated unprivileged user and writable data

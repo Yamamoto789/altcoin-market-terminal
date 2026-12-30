@@ -1,4 +1,5 @@
-import type { JsonHttpTransport } from './http.ts'
+import { bookDecoder, DecodedLevels } from '../compute/venueBook.ts'
+import type { HttpRequest, JsonHttpTransport } from './http.ts'
 import {
   canonicalId, instrumentId, supported, unsupported,
   type CapabilityResult, type NormalizedDepth, type NormalizedFunding, type NormalizedInstrument,
@@ -23,8 +24,8 @@ export class HyperliquidVenueAdapter implements VenueAdapter {
   readonly capabilities = capabilities
   constructor(private readonly http: JsonHttpTransport, private readonly baseUrl = 'https://api.hyperliquid.xyz') {}
 
-  private post<T>(body: unknown) {
-    return this.http.request<T>({ method: 'POST', url: `${this.baseUrl}/info`, body })
+  private post<T>(body: unknown, decode?: HttpRequest['decode']) {
+    return this.http.request<T>({ method: 'POST', url: `${this.baseUrl}/info`, body, decode })
   }
 
   async getInstruments(): Promise<CapabilityResult<NormalizedInstrument[]>> {
@@ -146,13 +147,16 @@ export class HyperliquidVenueAdapter implements VenueAdapter {
   getIndexPrice(instrument: NormalizedInstrument) { return this.reference(instrument, 'INDEX') }
 
   async getDepth(instrument: NormalizedInstrument, limit = 20): Promise<CapabilityResult<NormalizedDepth>> {
-    const response = await this.post<Row>({ type: 'l2Book', coin: instrument.venueSymbol })
+    const maxLevels = Math.min(20, limit)
+    const response = await this.post<Row>({ type: 'l2Book', coin: instrument.venueSymbol }, bookDecoder('HYPERLIQUID', maxLevels))
     const levels = Array.isArray(response.data.levels) ? response.data.levels as unknown[] : []
-    const normalize = (side: unknown) => Array.isArray(side) ? side.slice(0, Math.min(20, limit)).flatMap((level) => {
-      if (!level || typeof level !== 'object') return []
-      const row = level as Row, price = number(row.px), quantity = number(row.sz)
-      return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: 'BASE' as const }]
-    }) : []
+    // This parser is the reference for rust/market-core/src/venues/book.rs.
+    const normalize = (side: unknown) => side instanceof DecodedLevels ? side.toLevels('BASE')
+      : Array.isArray(side) ? side.slice(0, maxLevels).flatMap((level) => {
+        if (!level || typeof level !== 'object') return []
+        const row = level as Row, price = number(row.px), quantity = number(row.sz)
+        return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: 'BASE' as const }]
+      }) : []
     return supported('DEPTH', {
       instrumentId: instrument.id, venue: this.venue, venueSymbol: instrument.venueSymbol,
       bids: normalize(levels[0]), asks: normalize(levels[1]), sequence: null,

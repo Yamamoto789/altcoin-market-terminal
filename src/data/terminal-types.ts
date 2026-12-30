@@ -96,7 +96,38 @@ export interface VenueStatus { venue: VenueId; health: { state: string; lastSucc
 export interface DataQualitySnapshot { computedAt: number; status: 'GOOD' | 'DEGRADED' | 'UNAVAILABLE'; semantics: { unavailableEncoding: 'NULL'; measuredZeroEncoding: '0'; confidenceMeaning: 'DATA_COMPLETENESS_ONLY' }; coverage: Record<string, number>; venues: { venue: VenueId; state: string; lastSuccessfulAt: number | null; failureCount: number; requestError: string | null; capabilities: Record<string, string> }[]; instruments: unknown[]; alignment: Record<string, number | null>; historicalCoverage: Record<string, unknown> }
 export interface OperationsSnapshot { computedAt: number; process: { startedAt: number; uptimeMs: number; pid: number; nodeVersion: string; memoryBytes: Record<string, number>; shuttingDown: boolean; shutdownSignal: string | null }; snapshot: Record<string, unknown>; collection: unknown; venues: unknown[]; requests: unknown[]; opportunities: unknown; storageMaintenance: unknown; semantics: Record<string, boolean> }
 
+export interface DepthSideLevel { price: number; quantity: number }
+export interface VenueBook {
+  instruments: { id: string; symbol: string; venue: VenueId; unit: string }[]
+  selected: string | null
+  depth: { knownAt: number; sequence: string | null; bids: DepthSideLevel[]; asks: DepthSideLevel[] } | null
+  l2: { state: string; source: string; engine: string; applied: number; resets: number; error: string | null; staleAfterMs: number } | null
+}
+
+export interface L3Order extends DepthSideLevel { id: string; side: 'bid' | 'ask' }
+export interface OrderSides { bids: L3Order[]; asks: L3Order[] }
+export interface L3Snapshot {
+  symbols: string[]
+  sources?: { symbol: string; venue: string; market: string; state: string; expiresAt?: number; error: string | null }[]
+  book: { symbol: string; venue: string; market?: string; source?: 'R0' | 'L4_NODE' | 'MBO_BRIDGE'; state: string; sequence: number | null; engine: string
+    expiresAt: number; updatedAt: number | null; resets: number; checks: number; error: string | null
+    orders: OrderSides | null } | null
+}
+export interface RecordingRange { id: string; first: number; last: number; firstId: number; lastId: number; unit: string }
+export type BookLevel = 'L2' | 'L3'
+export interface BookHistory { state: string; instruments: RecordingRange[]; maxMiB: number }
+export interface RecordedOrders {
+  id: number; at: number; kind: 'snapshot' | 'update' | 'gap'; sequence: number | null
+  change: L3Order | null; orders: OrderSides | null
+}
+export type RecordedFrame = RecordedOrders | { id: number; at: number; depth: VenueBook['depth'] }
+export interface ReplayCursor { at?: number; after?: number; before?: number; end: number }
+
 export interface TerminalRepositoryMethods {
+  getL3Book(symbol?: string): Promise<Snapshot<L3Snapshot>>
+  getBookHistory(level: BookLevel): Promise<Snapshot<BookHistory>>
+  getReplay(instrument: string, cursor: ReplayCursor, level?: BookLevel): Promise<Snapshot<{ instrument: string; frames: RecordedFrame[] }>>
+  getVenueBook(instrument?: string): Promise<Snapshot<VenueBook>>
   getMarketStatus(): Promise<Snapshot<AlwaysOnMarketStatus>>
   getMarketBreadth(): Promise<Snapshot<MarketBreadthSnapshot>>
   getMarketSymbols(search?: string): Promise<Snapshot<{ rows: AlwaysOnSymbol[]; matched: number; offset: number; limit: number }>>

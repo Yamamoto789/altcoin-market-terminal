@@ -7,7 +7,7 @@ import type {
   AlertEvent, AlertRule, ArchivedStructure, AlwaysOnMarketStatus, AlwaysOnSymbol, DataQualitySnapshot,
   MarketBreadthSnapshot, MarketStressSnapshot, OperationsSnapshot, Opportunity,
   OpportunityKind, OpportunityStatus, RelativeValueSnapshot, StructureDetail,
-  StructureMarket, TerminalSnapshot, VenueStatus,
+  StructureMarket, TerminalSnapshot, VenueBook, VenueStatus, L3Snapshot, BookLevel, BookHistory, RecordedFrame, ReplayCursor,
 } from './terminal-types'
 import { ApiError } from './errors'
 
@@ -176,6 +176,21 @@ export class LiveRotationRepository implements RotationRepository {
     return this.request<TerminalSnapshot<AlertEvent[]>>(`/alerts/events${query}`)
   }
   acknowledgeAlert(id: string) { return this.request<TerminalSnapshot<AlertEvent>>(`/alerts/events/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }) }
+  getL3Book(symbol?: string) {
+    return this.request<TerminalSnapshot<L3Snapshot>>('/venues/l3' + (symbol ? '?symbol=' + encodeURIComponent(symbol) : ''))
+  }
+  getBookHistory(level: BookLevel) {
+    return this.request<TerminalSnapshot<BookHistory>>(level === 'L3' ? '/venues/l3/history' : '/venues/history')
+  }
+  getReplay(instrument: string, cursor: ReplayCursor, level: BookLevel = 'L2') {
+    const path = level === 'L3' ? '/venues/l3/replay?' : '/venues/replay?'
+    const query = new URLSearchParams({ instrument })
+    for (const [key, value] of Object.entries(cursor)) query.set(key, String(value))
+    return this.request<TerminalSnapshot<{ instrument: string; frames: RecordedFrame[] }>>(path + query)
+  }
+  getVenueBook(instrument?: string) {
+    return this.request<TerminalSnapshot<VenueBook>>('/venues/depth' + (instrument ? '?instrument=' + encodeURIComponent(instrument) : ''))
+  }
   getVenueStatus() { return this.request<TerminalSnapshot<VenueStatus[]>>('/venues/status') }
   async getDataQuality() {
     const data = await this.request<DataQualitySnapshot>('/data-quality')

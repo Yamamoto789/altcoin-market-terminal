@@ -1,5 +1,4 @@
 import type { VenueInstrumentFeed } from '../venues/feedManager.ts'
-import type { RelativeValueComparison } from './relativeValue.ts'
 import { estimateDepthExecution } from './depthModel.ts'
 import type { OpportunityDepthTier } from './opportunityScanner.ts'
 
@@ -13,9 +12,15 @@ export interface RoundTripScenario {
   netEdgePct: number | null
 }
 
+export interface FundingLeg {
+  rate: number | null
+  intervalHours: number | null
+  nextFundingAt: number | null
+}
+
 // All percentage points are relative to the long entry's filled notional.
 // At most one announced funding payment per venue can be estimated.
-function fundingPayment(rate: number | null, next: number | null, interval: number | null, now: number, end: number) {
+function fundingPayment({ rate, nextFundingAt: next, intervalHours: interval }: FundingLeg, now: number, end: number) {
   if (end === now) return 0
   if (next === null || !Number.isFinite(next) || next <= now) return null
   if (next > end) return 0
@@ -26,7 +31,7 @@ function fundingPayment(rate: number | null, next: number | null, interval: numb
 export function estimateRoundTrip(
   buy: VenueInstrumentFeed, sell: VenueInstrumentFeed, entry: OpportunityDepthTier,
   fees: { buy: number | null; sell: number | null }, entryNetPct: number | null,
-  comparison: RelativeValueComparison, now: number, holdingMinutes: number,
+  funding: { buy: FundingLeg; sell: FundingLeg }, now: number, holdingMinutes: number,
 ): RoundTripScenario | null {
   if (!entry.sufficientLiquidity || !entry.buy.vwap || !entry.sell.vwap) return null
   const quantity = entry.buy.baseQuantity
@@ -46,13 +51,11 @@ export function estimateRoundTrip(
   const exitSpreadAndImpactPct = (closeAsk - closeBid) / basis * 100
   const exitFeesPct = fees.buy === null || fees.sell === null ? null : (closeBid * fees.buy + closeAsk * fees.sell) / basis
 
-  const f = comparison.funding
   const end = now + holdingMinutes * 60_000
-  const a = fundingPayment(f.rateA, f.nextFundingAtA, f.intervalHoursA, now, end)
-  const b = fundingPayment(f.rateB, f.nextFundingAtB, f.intervalHoursB, now, end)
-  const longIsA = buy.instrument.venue === comparison.venueA
-  const fundingCostPct = a === null || b === null ? null
-    : ((longIsA ? a - b : b - a) * convergencePrice / basis) * 100
+  const longPayment = fundingPayment(funding.buy, now, end)
+  const shortPayment = fundingPayment(funding.sell, now, end)
+  const fundingCostPct = longPayment === null || shortPayment === null ? null
+    : ((longPayment - shortPayment) * convergencePrice / basis) * 100
 
   // Stress scenario: one leg fills and the hedge fails. Immediately reverse
   // that fill against the current book. Do not assign a success probability.

@@ -1,3 +1,4 @@
+import { replayEngine } from '../server/research/replayEngine.ts'
 import { BinanceClient } from '../server/binance/client.ts'
 import { modelConfig } from '../server/config/model.ts'
 import { parseArgs, numberList, researchUniverse, timestampArg, toCsv, writeResearchOutput } from '../server/research/cli.ts'
@@ -23,6 +24,7 @@ const eventStress = stressProfile === 'PHASE2_LIVE' ? modelConfig.eventStress : 
 const cooldownBars = Number(args.get('cooldown-bars') ?? 96)
 if (!['HISTORICAL_BREADTH', 'PHASE2_LIVE'].includes(stressProfile)) throw new Error('--stress-profile must be HISTORICAL_BREADTH or PHASE2_LIVE')
 const research: MultiEventResearchConfig = { from, to, universeSize, liquidityLookbackDays, evaluationHours, forwardHours, stressProfile, eventStress, cooldownBars }
+const replay = mode === 'download' ? undefined : replayEngine(undefined, args.has('workers') ? Number(args.get('workers')) : undefined)
 const client = new BinanceClient({ timeoutMs: modelConfig.requestTimeoutMs, retryLimit: modelConfig.retryLimit })
 const universe = await researchUniverse(client, null)
 const prehistoryMs = Math.max(liquidityLookbackDays * 86_400_000, modelConfig.preCrashLookbackHours * 3_600_000, 200 * modelConfig.intervalMs)
@@ -39,7 +41,7 @@ if (mode === 'download') {
   const audit = [...history.candles].map(([symbol, candles]) => auditCandleSeries(symbol, candles, modelConfig.intervalMs))
   await writeResearchOutput('multi-event/cache-audit.csv', toCsv(audit))
   if (mode === 'events') {
-  const detection = detectHistoricalEvents({ instruments: universe.selected, candles: history.candles, model: modelConfig, research })
+  const detection = detectHistoricalEvents({ replay, instruments: universe.selected, candles: history.candles, model: modelConfig, research })
   const universeConfig: HistoricalUniverseConfig = { universeSize, liquidityLookbackDays, preCrashLookbackHours: modelConfig.preCrashLookbackHours, emaWarmupBars: 200, intervalMs: modelConfig.intervalMs }
   const events = detection.episodes.map((episode) => {
     const eventId = `EVT-${episode.eventDetectedAt}`
@@ -49,9 +51,9 @@ if (mode === 'download') {
   const cooldownStress = historicalCooldownStress(detection, modelConfig, cooldownBars)
   await writeResearchOutput('multi-event/events.csv', toCsv(events))
   await writeResearchOutput('multi-event/cooldown-stress.csv', toCsv(cooldownStressRows(cooldownStress)))
-  console.log(JSON.stringify({ mode, history: { from: loadFrom, to: loadTo, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures] }, events, cooldownStress }, null, 2))
+  console.log(JSON.stringify({ mode, engine: replay?.engine, featureThreads: replay?.parallelism, history: { from: loadFrom, to: loadTo, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures] }, events, cooldownStress }, null, 2))
   } else if (mode === 'validate') {
-  const result = await runMultiEventValidation({ instruments: universe.selected, candles: history.candles, model: modelConfig, research })
-  console.log(JSON.stringify({ mode, history: { from: loadFrom, to: loadTo, symbols: history.candles.size, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures], invalidSeries: audit.filter((row) => !row.valid).length }, eventsDetected: result.summary.eventsDetected, eventsUsable: result.summary.eventsUsable, cooldownStress: result.summary.cooldownStress, observations: result.observations.length }, null, 2))
+  const result = await runMultiEventValidation({ replay, instruments: universe.selected, candles: history.candles, model: modelConfig, research })
+  console.log(JSON.stringify({ mode, engine: replay?.engine, featureThreads: replay?.parallelism, history: { from: loadFrom, to: loadTo, symbols: history.candles.size, requests: history.requests, cacheHits: history.cacheHits, failures: [...history.failures], invalidSeries: audit.filter((row) => !row.valid).length }, eventsDetected: result.summary.eventsDetected, eventsUsable: result.summary.eventsUsable, cooldownStress: result.summary.cooldownStress, observations: result.observations.length }, null, 2))
   } else throw new Error(`Unknown research mode: ${mode}`)
 }

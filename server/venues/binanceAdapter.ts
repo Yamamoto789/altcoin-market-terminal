@@ -1,3 +1,4 @@
+import { bookDecoder, DecodedLevels } from '../compute/venueBook.ts'
 import type { JsonHttpTransport } from './http.ts'
 import {
   canonicalId, instrumentId, supported, unsupported,
@@ -178,12 +179,15 @@ export class BinanceVenueAdapter implements VenueAdapter {
     const family = this.family(instrument)
     const response = await this.http.request<Row>({
       url: `${family.base}${family.prefix}/depth`, query: { symbol: instrument.venueSymbol, limit },
+      decode: bookDecoder('BINANCE'),
     })
-    const levels = (value: unknown) => Array.isArray(value) ? value.flatMap((level) => {
-      if (!Array.isArray(level)) return []
-      const price = number(level[0]), quantity = number(level[1])
-      return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: instrument.quantityUnit }]
-    }) : []
+    // This parser is the reference for rust/market-core/src/venues/book.rs.
+    const levels = (value: unknown) => value instanceof DecodedLevels ? value.toLevels(instrument.quantityUnit)
+      : Array.isArray(value) ? value.flatMap((level) => {
+        if (!Array.isArray(level)) return []
+        const price = number(level[0]), quantity = number(level[1])
+        return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: instrument.quantityUnit }]
+      }) : []
     return supported('DEPTH', {
       instrumentId: instrument.id, venue: this.venue, venueSymbol: instrument.venueSymbol,
       bids: levels(response.data.bids), asks: levels(response.data.asks),

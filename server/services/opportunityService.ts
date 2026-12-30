@@ -7,6 +7,7 @@ import {
 import type { StorageRepositories } from '../storage/types.ts'
 import type { MultiVenueFeedManager } from '../venues/feedManager.ts'
 import { evaluateAlertRules, type AlertOpportunityState } from '../domain/alerts.ts'
+import { venueMath } from '../compute/venueMath.ts'
 
 export type OpportunityKind = 'CROSS_EXCHANGE' | 'FUNDING' | 'BASIS'
 
@@ -17,6 +18,7 @@ const emptySnapshot = (): OpportunityScanSnapshot => ({
 })
 
 export class OpportunityService {
+  private readonly math = venueMath()
   private current = emptySnapshot()
   private timer: ReturnType<typeof setInterval> | null = null
   private lastError: string | null = null
@@ -53,7 +55,7 @@ export class OpportunityService {
     this.calculationAttempts += 1
     try {
       const feeds = this.venueFeeds.snapshot()
-      this.current = scanOpportunities(buildRelativeValueSnapshot(feeds), feeds, this.config)
+      this.current = scanOpportunities(buildRelativeValueSnapshot(feeds, {}, this.math), feeds, this.config, this.math)
       this.persistChanged()
       this.evaluateAlerts()
       this.lastError = null
@@ -96,6 +98,7 @@ export class OpportunityService {
           lastDurationMs: this.lastDurationMs },
         storage: { writes: this.persistedWrites, writeFailures: this.storageWriteFailures },
         alertsDetected: this.alertsDetected,
+        computeEngine: this.math.engine,
       },
     }
   }

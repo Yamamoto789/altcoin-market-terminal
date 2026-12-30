@@ -1,9 +1,33 @@
 # Performance and Retention
 
 The backend keeps current API state in memory and writes continuity/history data to
-SQLite. API reads do not wait on exchange requests. Rust is not warranted by the
-measured workload; bounded I/O, retention, and indexed queries address the observed
-growth source without adding a second runtime.
+SQLite. API reads do not wait on exchange requests. Rust handles numerical
+batches, and prepared statements and conditional writes reduce redundant
+storage work. The API, SQLite repositories and exchange clients run in Node.
+
+## Offline engine measurements
+
+- `npm run profile:incremental` compares a new worker against a persistent
+  worker for six rolling updates on 500 synthetic symbols with 500 bars each.
+  Each pair must produce exactly equal results. The scenario has no active crash.
+  It includes transfer, computation and worker startup on the cold side.
+- `npm run profile:venues` checks feed and scan parity, then measures batches
+  of 50,000 synthetic frames per venue and scans for one and 25 base assets.
+  The UTF-8 copy across the Wasm boundary can outweigh parsing savings on
+  short frames. Compare each venue separately.
+- `npm run profile:core` compares direct TypeScript and Wasm snapshot calls on
+  a synthetic crash, including chart serialization, without worker startup.
+- `npm run profile:recovery` and `npm run profile:recovery -- --bars=2880`
+  exercise worker startup, event persistence, backup and restore on temporary
+  databases. Every symbol detail is checked against the restored archive.
+
+Pass `--check-baseline` to the recovery profiles to use default model settings
+and compare the event, rankings, overview, map and all 315 charts against the
+pre-refactor fixture from `428305f`. CI checks both history lengths. A mismatch
+requires reviewing the changed model output before updating the fixture.
+
+These workloads measure different paths. None measure live venue latency.
+Run the profiles separately and repeat on the target machine before sizing it.
 
 ## Reproducible local profile
 

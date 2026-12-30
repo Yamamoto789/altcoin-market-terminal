@@ -24,7 +24,9 @@ function quote(
   }]
 }
 
+// These parsers are the reference for rust/market-core/src/venues/feed.rs.
 abstract class BaseProtocol implements VenueStreamProtocol {
+  readonly nativeDecoder = true
   abstract readonly venue: VenueId
   abstract readonly url: string
   abstract subscribe(instruments: NormalizedInstrument[]): string[]

@@ -163,6 +163,20 @@ export async function registerRoutes(
     const snapshot = venueFeeds.snapshot()
     return wrap(snapshot.venues, snapshot.computedAt)
   })
+  app.get<{ Querystring: { instrument?: string } }>('/api/venues/depth', async (request, reply) => {
+    if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
+    const { feeds, computedAt } = venueFeeds.snapshot()
+    const id = request.query.instrument
+    const selected = id ? feeds.find(feed => feed.instrument.id === id) : feeds[0]
+    if (id && !selected) return reply.code(404).send({ error: { code: 'BOOK_NOT_FOUND', message: 'Instrument is not tracked.' } })
+    const instruments = feeds.map(({ instrument }) => ({
+      id: instrument.id, symbol: instrument.venueSymbol, venue: instrument.venue,
+      unit: instrument.quantityUnit === 'BASE' ? instrument.base : instrument.quantityUnit === 'QUOTE' ? instrument.quote : 'CONTRACTS',
+    }))
+    reply.header('Cache-Control', 'no-store')
+    return wrap({ instruments, selected: selected?.instrument.id ?? null,
+      l2: selected?.l2 ?? null, depth: selected?.depth ?? null }, computedAt)
+  })
   app.get('/api/venues/feeds', async (_request, reply) => {
     if (!venueFeeds) return reply.code(503).send({ error: { code: 'VENUE_FEEDS_UNAVAILABLE', message: 'Multi-venue feeds are unavailable.' } })
     const snapshot = venueFeeds.snapshot()

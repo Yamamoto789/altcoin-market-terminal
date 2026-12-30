@@ -20,12 +20,16 @@ assert.equal(packageJson.scripts?.start, 'node --import tsx server/index.ts')
 assert.equal(packageJson.dependencies?.tsx, '^4.23.12', 'production TypeScript runner must survive npm ci --omit=dev')
 assert.equal(packageJson.devDependencies?.tsx, undefined)
 for (const contract of [
+  'COPY --from=core /core/market_core.node ./server/compute/market_core.node',
+  'cargo rustc --no-default-features --locked --offline --release --lib --crate-type staticlib',
+  'cargo build --locked --offline --release --target wasm32-unknown-unknown',
+  'COPY --from=core /core/target/wasm32-unknown-unknown/release/market_core.wasm ./server/compute/market_core.wasm',
   'FROM node:26-bookworm-slim', 'npm ci --omit=dev', 'NODE_ENV=production',
   'API_HOST=0.0.0.0', 'DATABASE_PATH=/app/data/deleveraging-monitor.sqlite',
   'USER node', 'VOLUME ["/app/data"]', 'HEALTHCHECK', '/api/health', '!b.storage?.enabled',
   'CMD ["node", "--import", "tsx", "server/index.ts"]',
 ]) assert.equal(dockerfile.includes(contract), true, `Dockerfile is missing ${contract}`)
-for (const excluded of ['*', '!server/**', '!handoff/**', '!package-lock.json']) {
+for (const excluded of ['server/compute/*.node', '!rust/market-core/native/addon.c', '!rust/market-core/src/**', 'rust/market-core/target/', 'server/compute/*.wasm', '*', '!server/**', '!handoff/**', '!package-lock.json']) {
   assert.equal(dockerignore.includes(excluded), true, `.dockerignore is missing ${excluded}`)
 }
 for (const contract of ['npm ci', 'npm run dev', 'npm start', 'docker build', '/app/data', 'SIGTERM', '/api/system/operations']) {

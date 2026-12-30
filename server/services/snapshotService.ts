@@ -1,12 +1,9 @@
-import { setImmediate as yieldToIO } from 'node:timers/promises'
 import { decodeSnapshot } from '../storage/snapshotCodec.ts'
 import type {
   MarketEvent, OverviewSnapshot, RecoveryAsset, SymbolDetail, UniverseCoverage,
 } from '../../handoff/types.ts'
 import type { RecoveryModelConfig } from '../config/model.ts'
-import { packCandles } from './candleTransfer.ts'
-import { Worker } from 'node:worker_threads'
-import type { WorkerResult } from './snapshotWorker.ts'
+import { SnapshotEngine } from './snapshotEngine.ts'
 import { eventId, type AnalysisInput } from '../domain/analysis.ts'
 import type { buildMarketMap } from '../domain/aggregates.ts'
 import { median } from '../domain/statistics.ts'
@@ -45,6 +42,8 @@ export class ModelNotReadyError extends Error {
 }
 
 export class SnapshotService {
+  private readonly engine = new SnapshotEngine()
+  readonly computeEngine = this.engine.engine === 'ts' ? 'ts' : 'rust-' + this.engine.engine
   private current: CurrentModelSnapshot | null = null
   private marketCurrent: AlwaysOnMarketSnapshot | null = null
   private initialized = false
@@ -161,30 +160,12 @@ export class SnapshotService {
     if (this.tickerTimer) clearInterval(this.tickerTimer)
     this.tickerTimer = null
     this.marketStructure?.stop()
+    void this.engine.stop()
   }
 
-  async settle(): Promise<void> { await Promise.all([this.inflight, this.marketStructure?.settle()]) }
-
-  private async compute(input: AnalysisInput): Promise<WorkerResult> {
-    const candles = new Map<string, ArrayBuffer>()
-    let deadline = performance.now() + 6
-    for (const [symbol, series] of input.candles) {
-      candles.set(symbol, packCandles(series))
-      if (performance.now() >= deadline) {
-        await yieldToIO()
-        deadline = performance.now() + 6
-      }
-    }
-    return new Promise((resolve, reject) => {
-      // Node 26 strips types natively. Keep CLI/test flags out of the worker.
-      const worker = new Worker(new URL('./snapshotWorker.ts', import.meta.url), {
-        workerData: { input: { ...input, candles }, config: this.config },
-        transferList: [...candles.values()], execArgv: [],
-      })
-      worker.once('message', resolve)
-      worker.once('error', reject)
-      worker.once('exit', code => reject(new Error(`Analysis worker exited before returning a snapshot (${code})`)))
-    })
+  async settle(): Promise<void> {
+    await Promise.all([this.inflight, this.marketStructure?.settle()])
+    if (this.stopped) await this.engine.stop()
   }
 
   async rebuild(): Promise<CurrentModelSnapshot | null> {
@@ -207,10 +188,10 @@ export class SnapshotService {
         }
       }
       this.marketStructure?.ingestTakerFromCache()
-      const result = await this.compute({
+      const result = await this.engine.run({
         ranking: cached.ranking, candles: cached.candles, tickers: cached.tickers,
         failures: cached.failures, prior: this.prior,
-      })
+      }, this.config)
       const { market } = result
       if (result.kind === 'unavailable' || market.computedAt !== expected || cached.universeError) {
         this.lastError = cached.universeError ?? 'Insufficient aligned closed candles'
@@ -460,6 +441,7 @@ export class SnapshotService {
 
   operationalStatus() {
     return {
+      compute: this.engine.status(),
       rebuilds: {
         attempts: this.rebuildAttempts, successes: this.rebuildSuccesses, failures: this.rebuildFailures,
         lastStartedAt: this.lastRebuildStartedAt, lastCompletedAt: this.lastRebuildCompletedAt,

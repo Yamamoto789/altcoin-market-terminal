@@ -1,9 +1,11 @@
 import type { MarketCandle } from '../binance/types.ts'
 
-// Keep the transferable layout symmetric without dynamic property lookups.
+// Large initial histories can share the parent-owned immutable baseline
+// instead of allocating a second full copy just for transfer to the worker.
 const stride = 11
-export function packCandles(rows: MarketCandle[]) {
-  const values = new Float64Array(rows.length * stride)
+export function packCandles(rows: MarketCandle[], initial = false) {
+  const bytes = rows.length * stride * Float64Array.BYTES_PER_ELEMENT
+  const values = new Float64Array(initial && bytes >= 64 * 1024 ? new SharedArrayBuffer(bytes) : new ArrayBuffer(bytes))
   let i = 0
   for (const row of rows) {
     values[i++] = row.t
@@ -21,7 +23,7 @@ export function packCandles(rows: MarketCandle[]) {
   return values.buffer
 }
 
-export function unpackCandles(buffer: ArrayBuffer): MarketCandle[] {
+export function unpackCandles(buffer: ArrayBufferLike): MarketCandle[] {
   const values = new Float64Array(buffer)
   const rows: MarketCandle[] = []
   for (let i = 0; i < values.length; i += stride) {
@@ -35,4 +37,25 @@ export function unpackCandles(buffer: ArrayBuffer): MarketCandle[] {
     rows.push(row)
   }
   return rows
+}
+
+export interface CandlePatch {
+  drop: number
+  keep: number
+  tail: ArrayBufferLike
+}
+
+// Never compare against caller-owned objects. A reused Map, array, or
+// candle may already contain the next tick by the time the worker responds.
+export function candlePatch(previous: Float64Array | undefined, next: Float64Array): CandlePatch {
+  let drop = 0, keep = 0
+  if (previous && next.length) {
+    while (drop < previous.length && previous[drop] < next[0]) drop += stride
+    const limit = Math.min(previous.length - drop, next.length)
+    while (keep < limit && Object.is(previous[drop + keep], next[keep])) keep++
+    keep -= keep % stride
+  }
+  const tail = !keep && next.buffer instanceof SharedArrayBuffer && !next.byteOffset && next.byteLength === next.buffer.byteLength
+    ? next.buffer : next.slice(keep).buffer
+  return { drop: drop / stride, keep: keep / stride, tail }
 }

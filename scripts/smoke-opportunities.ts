@@ -12,10 +12,16 @@ const manager = new MultiVenueFeedManager(
 try {
   await manager.start()
   const deadline = Date.now() + 20_000
-  while (Date.now() < deadline && !manager.snapshot().venues.every((venue) => venue.health.state === 'CONNECTED')) {
+  while (Date.now() < deadline) {
+    const snapshot = manager.snapshot()
+    if (snapshot.venues.every(venue => venue.health.state === 'CONNECTED') && snapshot.feeds.length === 4
+      && snapshot.feeds.every(feed => feed.l2?.state === 'LIVE')) break
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
   const feeds = manager.snapshot()
+  if (feeds.feeds.length !== 4 || feeds.feeds.some(feed => feed.l2?.state !== 'LIVE' || !feed.depth)) {
+    throw new Error('Incomplete BTC L2 synchronization ' + JSON.stringify(feeds.feeds.map(feed => feed.l2)))
+  }
   const scan = scanOpportunities(buildRelativeValueSnapshot(feeds), feeds, opportunityScannerConfigFromEnv({}))
   console.log(JSON.stringify({
     checkedAt: scan.computedAt,

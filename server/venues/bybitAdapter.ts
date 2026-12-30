@@ -1,3 +1,4 @@
+import { bookDecoder, DecodedLevels } from '../compute/venueBook.ts'
 import type { JsonHttpTransport } from './http.ts'
 import {
   canonicalId, instrumentId, supported, unsupported,
@@ -144,15 +145,17 @@ export class BybitVenueAdapter implements VenueAdapter {
   async getDepth(instrument: NormalizedInstrument, limit = 100): Promise<CapabilityResult<NormalizedDepth>> {
     const response = await this.http.request<BybitResponse>({ url: `${this.baseUrl}/v5/market/orderbook`, query: {
       category: this.category(instrument), symbol: instrument.venueSymbol, limit: Math.min(500, limit),
-    } })
+    }, decode: bookDecoder('BYBIT') })
     if (response.data.retCode !== undefined && response.data.retCode !== 0) throw new Error(`Bybit orderbook: ${response.data.retCode} ${response.data.retMsg ?? ''}`)
     const row = response.data.result
     if (!row) throw new Error(`Bybit depth missing for ${instrument.venueSymbol}`)
-    const levels = (value: unknown) => Array.isArray(value) ? value.flatMap((level) => {
-      if (!Array.isArray(level)) return []
-      const price = number(level[0]), quantity = number(level[1])
-      return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: instrument.quantityUnit }]
-    }) : []
+    // This parser is the reference for rust/market-core/src/venues/book.rs.
+    const levels = (value: unknown) => value instanceof DecodedLevels ? value.toLevels(instrument.quantityUnit)
+      : Array.isArray(value) ? value.flatMap((level) => {
+        if (!Array.isArray(level)) return []
+        const price = number(level[0]), quantity = number(level[1])
+        return price === null || quantity === null ? [] : [{ price, quantity, quantityUnit: instrument.quantityUnit }]
+      }) : []
     return supported('DEPTH', {
       instrumentId: instrument.id, venue: this.venue, venueSymbol: instrument.venueSymbol,
       bids: levels(row.b), asks: levels(row.a), sequence: row.u === undefined ? null : String(row.u),

@@ -1,3 +1,4 @@
+import type { ReplayEngine } from './replayEngine.ts'
 import { analysisVersions } from '../version.ts'
 import type { BinanceSymbol, MarketCandle } from '../binance/types.ts'
 import type { EventStressConfig, RecoveryModelConfig } from '../config/model.ts'
@@ -111,6 +112,7 @@ function cooldownSummary(records: CooldownStressRecord[], cooldownBars: number, 
 }
 
 export function detectHistoricalEvents(input: {
+  replay?: ReplayEngine
   instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; model: RecoveryModelConfig; research: MultiEventResearchConfig
 }): HistoricalEventDetection {
   const universe: HistoricalUniverseConfig = {
@@ -118,6 +120,7 @@ export function detectHistoricalEvents(input: {
     preCrashLookbackHours: input.model.preCrashLookbackHours, emaWarmupBars: 200, intervalMs: input.model.intervalMs,
   }
   const diagnostics = historicalMarketStressDiagnostics({
+    replay: input.replay,
     instruments: input.instruments, candles: input.candles, from: input.research.from, to: input.research.to,
     universe, windowBars: Math.round(input.model.eventDrawdownWindowHours * 3_600_000 / input.model.intervalMs),
     stress: input.research.eventStress, minCoveragePct: input.model.eventMinCoveragePct,
@@ -127,6 +130,7 @@ export function detectHistoricalEvents(input: {
 }
 
 export async function runMultiEventValidation(input: {
+  replay?: ReplayEngine
   instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; model: RecoveryModelConfig; research: MultiEventResearchConfig
   outputPrefix?: string; writeOutputs?: boolean; summaryMetadata?: Record<string, unknown>
   /** Precomputed using the same frozen detector inputs; avoids a repeated full-history scan. */
@@ -148,6 +152,7 @@ export async function runMultiEventValidation(input: {
     })
     universeRows.push(...universe.rows)
     const validation = validateFactors({
+      math: input.replay?.math,
       instruments: universe.selected, candles: input.candles, tickers: new Map(), config: input.model, totalUniverse: universe.selected.length,
       options: {
         eventId, eventStartAt: episode.eventOnsetAt, eventOnsetAt: episode.eventOnsetAt, eventDetectedAt: episode.eventDetectedAt,
@@ -204,6 +209,7 @@ export async function runMultiEventValidation(input: {
       'Stress that returns during cooldown is recorded separately. It does not change event counts, recorded peaks or factor evaluation times, so forward outcomes can span a later wave.',
       'Results are descriptive and do not include costs, execution, funding, or multiple-testing optimization.',
     ],
+    ...(input.replay && { computation: { engine: input.replay.engine, featureThreads: input.replay.parallelism } }),
     ...input.summaryMetadata,
     ...analysisVersions,
   }
