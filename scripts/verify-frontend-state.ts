@@ -17,7 +17,7 @@ import type { EmaState, FeedStatus, HealthStatus, MarketEvent, RecoveryAsset } f
 import { mockAssets } from '../handoff/mock-repository'
 import { compactFundingTimes, compactStamp, DASH, deltaPp, imbalance, pct, signedPct, snapshotStamp, utcFull } from '../src/design/format'
 import { metricGroups } from '../src/design/metricGroups'
-import { INK, REGIME_ORDER, regimeInk, takerColor, tone, volumeTone } from '../src/design/state'
+import { INK, QUADRANT_GRID, QUADRANT_REST, quadrantMeta, regimeInk, takerColor, tone, volumeTone } from '../src/design/state'
 import { translateLiteral } from '../src/i18n/literals'
 import { parameterTemplate, parseAlertParameters, ALERT_PARAMETERS } from '../src/data/alert-parameters'
 import { ApiError, isNotFound } from '../src/data/errors'
@@ -267,8 +267,8 @@ assert.equal(translateLiteral('Losing Bid', 'zh-TW'), '收復落後')
 writeLocale('zh-TW', storage)
 assert.equal(storage.getItem(LOCALE_STORAGE_KEY), 'zh-TW')
 assert.equal(readInitialLocale(storage), 'zh-TW')
-assert.equal(en['overview.noActiveTitle'], 'NO ACTIVE DELEVERAGING EVENT')
-assert.equal(zhTW['overview.noActiveTitle'], '目前沒有去槓桿事件')
+assert.equal(en['overview.noActiveTitle'], 'NO ACTIVE DRAWDOWN EVENT')
+assert.equal(zhTW['overview.noActiveTitle'], '目前沒有回撤事件')
 
 // Locale is display-only: repository/wire enums remain byte-for-byte unchanged.
 const backendEnum: EmaState = 'EMA200_REJECTED'
@@ -382,7 +382,10 @@ assert.equal(zhTW['shell.arbitrage'], '套利機會')
 assert.equal(zhTW['symbol.currentMarket'], '當前市場')
 assert.equal(zhTW['overview.stressConditions'], '急跌判定條件')
 assert.equal(zhTW['rotation.savedScreens'], '已存篩選')
-assert.equal(translateLiteral('EARLY TURN', 'zh-TW'), '初步轉強')
+for (const key of [...QUADRANT_GRID, ...QUADRANT_REST]) for (const locale of ['zh-TW', 'zh-CN'] as const) {
+  const { label, blurb } = quadrantMeta(key)
+  for (const text of [label, blurb]) assert.notEqual(translateLiteral(text, locale), text, `${locale} translates ${text}`)
+}
 assert.equal(translateLiteral('Node', 'zh-TW'), 'Node.js 版本')
 assert.match(display, /FRESH: '資料即時'/)
 
@@ -430,7 +433,7 @@ for (const surface of surfaces) {
 assert.ok(contrast(token('ink-2'), token('panel')) > contrast(token('ink-3'), token('panel')) * 1.3, 'secondary and tertiary text stay distinguishable')
 assert.equal(INK.dim.toLowerCase(), token('ink-2'), 'charts and CSS share one ink')
 assert.equal(INK.faint.toLowerCase(), token('ink-3'))
-for (const regime of REGIME_ORDER) readable(regimeInk(regime, false)[1], token('panel-2'), regime)
+for (const regime of ['LOW_RECOVERY','EARLY_RECOVERY','BROAD_RECOVERY','ADVANCED_RECOVERY','FOMO','DELEVERAGING','ROTATION','RISK_OFF'] as const) readable(regimeInk(regime, false)[1], token('panel-2'), regime)
 for (const [, rule] of css.matchAll(/((?:\.(?:b|q|ms|cls)-[a-z]+[,\s]*)+\{[^}]*\})/g)) {
   const [ink, background] = [/[^-]color:\s*(#[0-9a-f]{6})/.exec(rule)?.[1], /background:\s*(#[0-9a-f]{6})/.exec(rule)?.[1]]
   if (ink && background) readable(ink, background, rule.split('{')[0].trim())

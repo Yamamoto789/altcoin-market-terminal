@@ -55,7 +55,7 @@ jobs:
           AMT_COMPUTE_ENGINE=ts npm run test:order-sources
           AMT_COMPUTE_ENGINE=ts npm run test:order-archive
           AMT_COMPUTE_ENGINE=ts npm run test:opportunities
-      - name: Compare recovery to the pre-refactor output and verify SQLite backups
+      - name: Compare recovery to the recovery-2 fixtures and verify SQLite backups
         run: |
           npm run profile:recovery -- --check-baseline
           npm run profile:recovery -- --bars=2880 --check-baseline

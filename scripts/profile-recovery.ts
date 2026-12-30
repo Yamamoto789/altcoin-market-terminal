@@ -17,11 +17,11 @@ const bars = Number(process.argv.find(arg => arg.startsWith('--bars='))?.slice(7
 assert(bars === 500 || bars === 2880, 'Use --bars=500 or --bars=2880')
 const checkBaseline = process.argv.includes('--check-baseline')
 const modelConfig = resolveModelConfig(checkBaseline ? {} : process.env)
-// Captured before the engine refactor at 428305f. Covers the event, ranking,
+// Recovery-2 fixture, checked with both TS and native. Covers the event, ranking,
 // overview, market map and every decoded chart, independent of SQLite layout.
 const baseline = {
-  500: '1e3551fb9e33044856d5383afebba6d567e37c34ffa9d7625370c7dde2f5533d',
-  2880: 'b42c2240b54b1ca86da2a34fec8d71a75da064afe0192d5ba7edd985a5059b04',
+  500: '1bca514e5e9d9fd3c2a14cf314dcc8ae87e96c463b317a75c0e6b134fc3c56d5',
+  2880: 'a716fc5a525e15dfd06fbb244362a31c55916028f13cc50c4b655363ee3aee75',
 }
 const directory = mkdtempSync(join(tmpdir(), 'recovery-profile-'))
 const db = new StorageDatabase({ path: join(directory, 'test.sqlite'), busyTimeoutMs: 1000 })
@@ -115,7 +115,7 @@ try {
       }
     } finally { restored.close() }
     const checksum = digest.digest('hex')
-    if (checkBaseline) assert.equal(checksum, baseline[bars], 'Recovery output differs from the pre-refactor fixture')
+    if (checkBaseline) assert.equal(checksum, baseline[bars], 'Recovery output differs from the recovery-2 fixture')
     console.log(JSON.stringify({ engine: snapshots.computeEngine, bars, symbols: input.ranking.length, qualified: snapshot.assets.length, event: snapshot.event.id,
       checksum, updateMs: +elapsed.toFixed(2), peakRssMiB, archive, capacity,
       timerGapMs: summary(gaps), healthWithQueueMs: summary(latency) }))

@@ -18,6 +18,7 @@ export interface AlwaysOnSymbol {
   dataQuality: { candleCount: number; missing: string[]; tickerAvailable: boolean; ema20Available: boolean; ema200Available: boolean }
 }
 export interface AlwaysOnMarketStatus {
+  regimeV2?: import('../../handoff/regime').MarketRegimeV2
   universeSize: number; computedSymbols: number; coveragePct: number
   returnsPct: { m15: NullableDistribution; h1: NullableDistribution; h6: NullableDistribution; h24: NullableDistribution }
   drawdown6hPct: NullableDistribution

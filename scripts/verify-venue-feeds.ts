@@ -212,7 +212,35 @@ async function verifyRestFailureAndRestart(): Promise<void> {
   } finally { manager.stop() }
 }
 
+async function verifySpotPair() {
+  const adapter = new FixtureAdapter('OKX', false)
+  const perp = instrument('OKX', 'BTC-USDT-SWAP')
+  const spot = {...perp, id:'OKX:SPOT:BTC-USDT',venueSymbol:'BTC-USDT',marketType:'SPOT' as const,contractType:'SPOT' as const}
+  let now = 1_700_000_000_000, rise = 0
+  adapter.getInstruments = async () => supported('INSTRUMENTS', [{...spot,id:'wrong',quote:'USD'},spot,perp], 'fixture', now)
+  const ticker = adapter.getTicker.bind(adapter)
+  adapter.getTicker = async value => {
+    assert.ok(value.id !== 'wrong')
+    const result = await ticker(value)
+    if (result.status === 'SUPPORTED') {
+      result.data.observedAt = now
+      result.data.last = 100 + (value.id === spot.id ? rise : rise / 5)
+    }
+    return result
+  }
+  const manager = new MultiVenueFeedManager([adapter], null, {restPollMs:10_000, l2:false}, undefined, [], () => now)
+  await manager.refresh()
+  assert.equal(manager.regimeEvidence()?.spotCount, 0)
+  rise = 1
+  now += 10_000
+  await manager.refresh()
+  assert.equal(manager.regimeEvidence()?.signals[0]?.signal,'SPOT_LED_RALLY')
+  manager.stop()
+  assert.equal(manager.regimeEvidence(),null)
+}
+
 verifyProtocols()
+await verifySpotPair()
 await verifyPartialAndSilentStream()
 await verifyRestFailureAndRestart()
 await verifyReconnectStaleAndShutdown()

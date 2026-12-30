@@ -1,3 +1,4 @@
+import { marketRegime } from './marketRegime.ts'
 import type { UniverseCoverage } from '../../handoff/types.ts'
 import type { BinanceSymbol, BinanceTicker, MarketCandle } from '../binance/types.ts'
 import type { RecoveryModelConfig } from '../config/model.ts'
@@ -47,6 +48,7 @@ export interface AlwaysOnMarketSnapshot {
   computedAt: number
   coverage: UniverseCoverage
   status: {
+    regimeV2: ReturnType<typeof marketRegime>
     universeSize: number
     computedSymbols: number
     coveragePct: number
@@ -212,6 +214,8 @@ export function buildAlwaysOnMarketSnapshot(input: AlwaysOnMarketInput, config: 
   )
   const computedAt = states.length ? Math.max(...states.map((state) => state.lastClosedAt)) : 0
   const latestStress = diagnostics.at(-1)?.knownAt === computedAt ? diagnostics.at(-1)! : null
+  const btc = input.candles.get('BTCUSDT')
+  const regimeV2 = marketRegime(usableSeries, input.ranking, btc && validClosedSeries(btc, config.intervalMs) ? btc : undefined, computedAt, config.eventMinCoveragePct)
   const above20 = countMetric(states, (state) => state.aboveEma20)
   const above200 = countMetric(states, (state) => state.aboveEma200)
   const emaAlignment = countMetric(states, (state) => state.ema20AboveEma200)
@@ -236,6 +240,7 @@ export function buildAlwaysOnMarketSnapshot(input: AlwaysOnMarketInput, config: 
   return {
     computedAt, coverage,
     status: {
+      regimeV2,
       universeSize: input.ranking.length, computedSymbols: states.length,
       coveragePct: input.ranking.length ? states.length / input.ranking.length * 100 : 0,
       returnsPct: {

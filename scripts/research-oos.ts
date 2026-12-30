@@ -226,7 +226,7 @@ const summary = {
   },
   historicalContractCoverage: historicalCoverage,
   limitations: [
-    'Diagnostic replay only. Corrected universe, missing-data and path rules differ from the archived Frozen V1 implementation.',
+    'Diagnostic replay only. Corrected universe, missing-data, path and tie rules differ from the archived Frozen V1 implementation.',
     'Historical contract onboard/delist bounds are inferred from official archive months rather than exact intramonth listing timestamps.',
     'Sector classifications are static and many symbols remain Other.',
     'Event-level inference remains low-power when the frozen detector finds few OOS episodes.',

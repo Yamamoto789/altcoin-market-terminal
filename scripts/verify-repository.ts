@@ -124,11 +124,18 @@ const run = async () => {
     detailLines.push(`${sym}: ${kinds.join('/')}`)
   }
 
-  // ── market map: quadrants partition, none empty ──
+  // ── market map: every point is counted once, each side of the medians is populated ──
   const map = (await mockRepository.getMarketMap(EVENT)).data
+  const moves: number[] = []
   const qSum = map.quadrants.reduce((a, q) => a + q.count, 0)
   ok(qSum === map.points.length, `quadrants sum ${qSum} vs ${map.points.length} points`)
-  ok(map.quadrants.every((q) => q.count > 0), 'a quadrant is empty')
+  ok(map.quadrants.every((q) => q.count > 0 || q.quadrant === 'NEUTRAL' || q.quadrant === 'UNAVAILABLE'), 'a quadrant is empty')
+  for (const point of map.points) {
+    const closes = (await mockRepository.getSymbolDetail(EVENT, point.symbol)).data.series.candles.map((c) => c.c)
+    ok(point.y !== null && Number.isFinite(point.y), `${point.symbol}: no 1h move`)
+    moves.push((closes.at(-1)! / closes.at(-5)! - 1) * 100 - (point.y ?? 0))
+  }
+  ok(moves.every((center) => Math.abs(center - moves[0]) < 1e-9), 'map moves differ from the demo candles')
 
   // ── overview ──
   const ov = (await mockRepository.getOverview(EVENT)).data

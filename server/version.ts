@@ -6,6 +6,6 @@ const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.
 // Frozen research protocols keep their own specId and specHash.
 export const analysisVersions = Object.freeze({
   softwareVersion: manifest.version,
-  modelVersion: 'recovery-1',
+  modelVersion: 'recovery-2',
 })
 export const apiVersion = 1

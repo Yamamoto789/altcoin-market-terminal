@@ -4,7 +4,9 @@ English · [繁體中文](README_ZH.md) · [简体中文](README_ZH_CN.md)
 
 [**Open live demo ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/overview) · [Order books & replay](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/books) · [Download v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [Install or upgrade](docs/OPERATIONS.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-Altcoin Market Terminal (AMT) tracks market breadth, sector rotation, derivatives positioning and relative value across exchanges. During broad deleveraging events, it measures how quickly individual contracts recover and which sectors lead the rebound.
+Altcoin Market Terminal (AMT) tracks market breadth, sector rotation, derivatives positioning and relative value across exchanges. During drawdown episodes, it measures how quickly individual contracts recover and which sectors lead the rebound.
+
+**[Market regime V2](docs/REGIME_V2.md)** in the source build compares closed 15m, 1h, 4h and 24h windows. It separates price patterns from recovery phases. The API can add contract-level evidence when synchronized data are available. Pages shows price and volume only for this panel.
 
 Open **Order Books** from the bottom bar on mobile. Select BTC, ETH or SOL for L2 on Binance, OKX, Bybit or Hyperliquid. Bitfinex R0 supplies L3 orders for BTC and ETH. Other L3 sources show **Disconnected**. Leave this view visible to record, then choose **L2 Replay** or **L3 Replay**. The browser keeps a rolling 8 MiB per level on this device, or in the tab if storage is unavailable. There is no historical backfill.
 
@@ -19,7 +21,7 @@ Click any screenshot to open the view. These are real captures, so prices and ev
 | [Rotation](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/rotation) | [Market map](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/map) |
 | --- | --- |
 | [![Latest trades and closed-bar returns](docs/screens/en-rotation.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/rotation) | [![Altcoin 24-hour change heatmap](docs/screens/en-map.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/map) |
-| Sort by volume or change and open a contract to inspect its chart. | Colour shows the 24-hour move. During an active deleveraging event both views switch to recovery analysis. |
+| Sort by volume or change and open a contract to inspect its chart. | Colour shows the 24-hour move. During an active drawdown event both views switch to recovery analysis. |
 
 [**Inspect BTCUSDT on 15-minute candles**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=en#/symbol/BTCUSDT) — The latest trade in the header may differ from the last completed candle on the chart.
 
@@ -35,7 +37,7 @@ The terminal is for research and monitoring only. It cannot place orders. Softwa
 
 - Detects market-wide stress from cross-sectional drawdown and crash breadth.
 - Exposes an always-on closed-15m market status, breadth, symbol, EMA, volume,
-  taker-flow, and stress layer even when no deleveraging event is active.
+  taker-flow, and stress layer even when no drawdown event is active.
 - Measures FOMO high, wick low, confirmed structural low, recovery, milestones, and recovery speed.
 - Tracks EMA20/EMA200 structure, including tests, reclaims, holds, and rejections.
 - Compares relative recovery against BTC, ETH, and a maintained sector taxonomy.

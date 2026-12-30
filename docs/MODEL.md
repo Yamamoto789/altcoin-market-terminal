@@ -2,7 +2,11 @@
 
 This document describes the implemented analytical vocabulary at an engineering level. Frozen research parameters and hypotheses remain authoritative in `research/specs/frozen-v1.json`; this document does not amend them.
 
-All live calculations use closed 15-minute Binance USD-M Futures candles. Percentages are represented in percentage points, timestamps are epoch milliseconds, and unavailable research values remain `null` rather than being replaced with zero.
+The price layer uses closed 15-minute Binance USD-M Futures candles. See [Market Regime V2](REGIME_V2.md) for the separate contract evidence clocks. Percentages are represented in percentage points, timestamps are epoch milliseconds, and unavailable research values remain `null` rather than being replaced with zero.
+
+## Recovery-2
+
+Equal recovery values share competition rank and the midpoint percentile of the tied positions. A singleton has percentile 50. Display order remains unique. The event map uses relative one-hour momentum on its vertical axis. Both endpoints must align with the event sample. Sector and liquidity filters preserve the original reference median. [API migration](API.md#recovery-2-views).
 
 ## Market breadth and event times
 

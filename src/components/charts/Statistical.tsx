@@ -33,9 +33,10 @@ import type {
   RecoveryPathPoint,
   RelativeStrengthSeries,
 } from '@contracts/types'
-import { INK, quadrantMeta, recoveryColor, sectorColor } from '@/design/state'
-import { hours, pct, ratio, signedPct, utcDate, utcTime } from '@/design/format'
+import { INK, QUADRANT_GRID, quadrantMeta, recoveryColor, sectorColor } from '@/design/state'
+import { hours, pct, ratio, signed, utcDate, utcTime } from '@/design/format'
 import { useI18n } from '@/i18n'
+import { bucketLabel, medianPosition, symmetricExtent } from './scales'
 
 const AXIS_TICK = { fill: INK.faint, fontSize: 9.5, fontFamily: 'IBM Plex Mono, monospace' } as const
 const AXIS_LINE = { stroke: INK.rule2 } as const
@@ -78,7 +79,7 @@ export function DistributionHistogram({
   const buckets = distribution.buckets
 
   const data = useMemo(
-    () => buckets.map((b, i) => ({ i, ...b, fill: ramp[i] ?? ramp[ramp.length - 1] })),
+    () => buckets.map((b, i) => ({ i, ...b, label: bucketLabel(b), fill: ramp[i] ?? ramp[ramp.length - 1] })),
     [buckets, ramp],
   )
 
@@ -87,23 +88,11 @@ export function DistributionHistogram({
    * bucket centre — that offset is the whole point of showing it. A numeric
    * x-axis is what makes the fractional placement possible.
    */
-  const medianX = useMemo(() => {
-    const m = Math.abs(distribution.median)
-    const idx = buckets.findIndex((b) => {
-      const lo = b.lower
-      const hi = b.upper ?? Number.POSITIVE_INFINITY
-      return m >= lo && m < hi
-    })
-    if (idx < 0) return null
-    const b = buckets[idx]
-    const hi = b.upper ?? b.lower * 1.5
-    const frac = Math.min(1, Math.max(0, (m - b.lower) / Math.max(1e-9, hi - b.lower)))
-    return idx - 0.5 + frac
-  }, [buckets, distribution.median])
+  const medianX = medianPosition(buckets, distribution.median)
 
   return (
     <Figure
-      label={`${medianLabel}. ${buckets.map((b) => `${b.key}: ${b.count}`).join(', ')}`}
+      label={`${medianLabel}. ${data.map((b) => `${b.label}: ${b.count}`).join(', ')}`}
       height={height}
     >
       <BarChart accessibilityLayer={false} data={data} margin={{ top: 22, right: 4, bottom: 30, left: 4 }} barCategoryGap={0}>
@@ -128,7 +117,7 @@ export function DistributionHistogram({
                   fontSize={10}
                   fontFamily="IBM Plex Mono, monospace"
                 >
-                  {d.key}
+                  {d.label}
                 </text>
                 <text
                   y={26}
@@ -187,6 +176,8 @@ export function DistributionHistogram({
    ══════════════════════════════════════════════════════════════════════ */
 
 const PHASE_TINT: Record<string, string> = {
+  LOW_RECOVERY: 'rgba(184,79,73,0.06)',
+  ADVANCED_RECOVERY: 'rgba(67,200,146,0.06)',
   DELEVERAGING: 'rgba(184,79,73,0.06)',
   EARLY_RECOVERY: 'rgba(206,122,69,0.05)',
   BROAD_RECOVERY: 'rgba(201,154,58,0.05)',
@@ -195,7 +186,9 @@ const PHASE_TINT: Record<string, string> = {
   RISK_OFF: 'rgba(184,79,73,0.06)',
 }
 const PHASE_SHORT: Record<string, string> = {
-  DELEVERAGING: 'DELEVERAGING',
+  DELEVERAGING: 'LEGACY DRAWDOWN',
+  LOW_RECOVERY: 'LOW RECOVERY',
+  ADVANCED_RECOVERY: 'ADVANCED RECOVERY',
   EARLY_RECOVERY: 'EARLY REC',
   BROAD_RECOVERY: 'BROAD REC',
   ROTATION: 'ROTATION',
@@ -474,30 +467,23 @@ export function RecoveryPathChart({
 }
 
 /* ══════════════════════════════════════════════════════════════════════
-   Market map — recovery percentile × deleveraging alpha
+   Market map — recovery percentile × 1h price change vs the event median
    ══════════════════════════════════════════════════════════════════════ */
 
 interface BubbleDatum extends MarketMapPoint {
+  y: number
   fill: string
   selected: boolean
   labelled: boolean
 }
 
-const QUADRANT_BOX: Record<Quadrant, { x1: number; x2: number; y1: number; y2: number; fill: string }> =
-  {
-    LEADER: { x1: 50, x2: 100, y1: 0, y2: 20, fill: 'rgba(67,200,146,0.030)' },
-    EARLY_TURN: { x1: 0, x2: 50, y1: 0, y2: 20, fill: 'rgba(91,147,196,0.028)' },
-    MARKET_BETA: { x1: 50, x2: 100, y1: -20, y2: 0, fill: 'rgba(201,154,58,0.022)' },
-    LAGGARD: { x1: 0, x2: 50, y1: -20, y2: 0, fill: 'rgba(184,79,73,0.028)' },
-  }
-
-const QUADRANT_LABEL: Record<Quadrant, { x: number; y: number; anchor: 'start' | 'end'; ink: string }> =
-  {
-    EARLY_TURN: { x: 2, y: 18.4, anchor: 'start', ink: '#5B86A8' },
-    LEADER: { x: 98, y: 18.4, anchor: 'end', ink: '#3F9474' },
-    LAGGARD: { x: 2, y: -18.4, anchor: 'start', ink: '#B56A64' },
-    MARKET_BETA: { x: 98, y: -18.4, anchor: 'end', ink: '#9A7D3C' },
-  }
+/** `right` and `up` place the area. The y scale follows the data. */
+const QUADRANT_AREA: Partial<Record<Quadrant, { right: boolean; up: boolean; fill: string; ink: string }>> = {
+  HIGH_RECOVERY_1H_ABOVE: { right: true, up: true, fill: 'rgba(67,200,146,0.030)', ink: '#3F9474' },
+  LOW_RECOVERY_1H_ABOVE: { right: false, up: true, fill: 'rgba(91,147,196,0.028)', ink: '#5B86A8' },
+  HIGH_RECOVERY_1H_BELOW: { right: true, up: false, fill: 'rgba(201,154,58,0.022)', ink: '#9A7D3C' },
+  LOW_RECOVERY_1H_BELOW: { right: false, up: false, fill: 'rgba(184,79,73,0.028)', ink: '#B56A64' },
+}
 
 export function MarketMapScatter({
   points,
@@ -510,7 +496,7 @@ export function MarketMapScatter({
   colorBy: 'EMA State' | 'Sector'
   onSelect: (symbol: string) => void
 }) {
-  const { tr } = useI18n()
+  const { t, tr } = useI18n()
   const emaInk: Record<string, string> = {
     LEADER: '#5FE2B0',
     TREND_RECOVERED: '#3EB88C',
@@ -524,68 +510,69 @@ export function MarketMapScatter({
 
   const data: BubbleDatum[] = useMemo(
     () =>
-      points.map((p) => ({
+      // A symbol without a 1h reading has no position. The page counts it instead.
+      points.flatMap((p) => p.y === null ? [] : [{
         ...p,
+        y: p.y,
         fill: colorBy === 'Sector' ? sectorColor(p.sector) : (emaInk[p.emaState] ?? '#8A94A2'),
         selected: p.symbol === selected,
-        labelled: p.size >= 150e6 || p.symbol === selected,
-      })),
+        labelled: (p.size ?? 0) >= 150e6 || p.symbol === selected,
+      }]),
     // emaInk is a module-stable literal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [points, colorBy, selected],
   )
 
-  const maxSize = Math.max(...points.map((p) => p.size), 1)
-  const chosen = points.find((p) => p.symbol === selected)
+  const maxSize = Math.max(...data.map((p) => p.size ?? 0), 1)
+  const chosen = data.find((p) => p.symbol === selected)
+  const extent = symmetricExtent(data.map((p) => p.y))
+  const areas = QUADRANT_GRID.flatMap((q) => {
+    const area = QUADRANT_AREA[q]
+    return area ? [{ q, ...area }] : []
+  })
 
   return (
     <Figure
-      label={`${tr('Recovery × Alpha Cross-Section')}: ${points.length}. ${chosen ? `${tr('Selected')} ${chosen.symbol}, P${chosen.x.toFixed(0)}, ${signedPct(chosen.y)}` : ''}`}
+      label={`${t('map.crossSection')}: ${data.length}. ${chosen ? `${tr('Selected')} ${chosen.symbol}, P${chosen.x.toFixed(0)}, ${signed(chosen.y, 2, 'pp')}` : ''}`}
       height="100%"
     >
       <ScatterChart accessibilityLayer={false} margin={{ top: 22, right: 24, bottom: 34, left: 8 }}>
-        {(Object.keys(QUADRANT_BOX) as Quadrant[]).map((q) => {
-          const box = QUADRANT_BOX[q]
-          return (
-            <ReferenceArea
-              key={q}
-              x1={box.x1}
-              x2={box.x2}
-              y1={box.y1}
-              y2={box.y2}
-              fill={box.fill}
-              stroke="none"
-            />
-          )
-        })}
+        {areas.map(({ q, right, up, fill }) => (
+          <ReferenceArea
+            key={q}
+            x1={right ? 50 : 0}
+            x2={right ? 100 : 50}
+            y1={up ? 0 : -extent}
+            y2={up ? extent : 0}
+            fill={fill}
+            stroke="none"
+          />
+        ))}
         {[0, 25, 75, 100].map((x) => (
           <ReferenceLine key={`x${x}`} x={x} stroke="#151A20" />
         ))}
-        {[-20, -10, 10, 20].map((y) => (
+        {[-extent, -extent / 2, extent / 2, extent].map((y) => (
           <ReferenceLine key={`y${y}`} y={y} stroke="#151A20" />
         ))}
         <ReferenceLine x={50} stroke="#39424E" />
         <ReferenceLine y={0} stroke="#39424E" />
-        {(Object.keys(QUADRANT_LABEL) as Quadrant[]).map((q) => {
-          const l = QUADRANT_LABEL[q]
-          return (
-            <ReferenceDot
-              key={`lbl-${q}`}
-              x={l.x}
-              y={l.y}
-              r={0}
-              label={{
-                value: quadrantMeta(q).label,
-                position: l.anchor === 'start' ? 'right' : 'left',
-                fill: l.ink,
-                fontSize: 11,
-                fontWeight: 500,
-                letterSpacing: '0.14em',
-                fontFamily: 'IBM Plex Mono, monospace',
-              }}
-            />
-          )
-        })}
+        {areas.map(({ q, right, up, ink }) => (
+          <ReferenceDot
+            key={`lbl-${q}`}
+            x={right ? 98 : 2}
+            y={(up ? 0.92 : -0.92) * extent}
+            r={0}
+            label={{
+              value: tr(quadrantMeta(q).label),
+              position: right ? 'left' : 'right',
+              fill: ink,
+              fontSize: 10,
+              fontWeight: 500,
+              letterSpacing: '0.06em',
+              fontFamily: 'IBM Plex Mono, monospace',
+            }}
+          />
+        ))}
         <XAxis
           type="number"
           dataKey="x"
@@ -597,7 +584,7 @@ export function MarketMapScatter({
           tickFormatter={(v: number) => `P${v}`}
           height={34}
           label={{
-            value: 'RECOVERY PERCENTILE',
+            value: t('map.axisRecovery'),
             position: 'insideBottom',
             offset: -18,
             fill: INK.dim,
@@ -609,15 +596,15 @@ export function MarketMapScatter({
         <YAxis
           type="number"
           dataKey="y"
-          domain={[-20, 20]}
-          ticks={[-20, -10, 0, 10, 20]}
+          domain={[-extent, extent]}
+          ticks={[-extent, -extent / 2, 0, extent / 2, extent]}
           axisLine={AXIS_LINE}
           tickLine={false}
           tick={AXIS_TICK}
-          tickFormatter={(v: number) => (v > 0 ? `+${v}%` : `${v}%`)}
+          tickFormatter={(v: number) => signed(v, Number.isInteger(extent / 2) ? 0 : 1)}
           width={44}
           label={{
-            value: 'DELEVERAGING ALPHA %',
+            value: t('map.axisMomentum'),
             angle: -90,
             position: 'insideLeft',
             fill: INK.dim,
@@ -634,7 +621,7 @@ export function MarketMapScatter({
           shape={(props: unknown) => {
             const p = props as { cx: number; cy: number; payload: BubbleDatum; size?: number }
             const d = p.payload
-            const r = 5 + Math.sqrt(d.size / maxSize) * 15
+            const r = 5 + Math.sqrt((d.size ?? 0) / maxSize) * 15
             return (
               <g className="dot" onClick={() => onSelect(d.symbol)}>
                 <circle

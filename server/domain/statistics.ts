@@ -34,14 +34,26 @@ export function robustZ(value: number, population: number[]): number {
 
 export interface RankedValue<T> {
   item: T
+  /** Unique display position. Only this field uses `tieOf` to order equal values. */
+  order: number
+  /** Competition rank: equal values share the best one, e.g. 1, 1, 3. */
   rank: number
+  /** Mid-rank percentile, 0..100. Equal values share it. A lone or fully tied sample sits at 50. */
   percentile: number
 }
 
 export function rankDescending<T>(items: T[], valueOf: (item: T) => number, tieOf: (item: T) => string): RankedValue<T>[] {
   const sorted = [...items].sort((a, b) => valueOf(b) - valueOf(a) || tieOf(a).localeCompare(tieOf(b)))
-  const denominator = Math.max(1, sorted.length - 1)
-  return sorted.map((item, index) => ({ item, rank: index + 1, percentile: ((sorted.length - 1 - index) / denominator) * 100 }))
+  const last = sorted.length - 1
+  const ranked: RankedValue<T>[] = []
+  for (let start = 0; start < sorted.length;) {
+    let end = start
+    while (end < last && valueOf(sorted[end + 1]) === valueOf(sorted[start])) end += 1
+    const percentile = last ? (last - (start + end) / 2) / last * 100 : 50
+    for (let index = start; index <= end; index += 1) ranked.push({ item: sorted[index], order: index + 1, rank: start + 1, percentile })
+    start = end + 1
+  }
+  return ranked
 }
 
 function averageRanks(values: number[]): number[] {
@@ -57,6 +69,7 @@ function averageRanks(values: number[]): number[] {
   return ranks
 }
 
+/** Null when undefined: fewer than three pairs, or either side is constant. */
 export function spearmanRankCorrelation(x: number[], y: number[]): number | null {
   if (x.length !== y.length || x.length < 3) return null
   const rx = averageRanks(x), ry = averageRanks(y)
@@ -68,5 +81,5 @@ export function spearmanRankCorrelation(x: number[], y: number[]): number | null
     covariance += dx * dy; varianceX += dx * dx; varianceY += dy * dy
   }
   const denominator = Math.sqrt(varianceX * varianceY)
-  return denominator === 0 ? 0 : covariance / denominator
+  return denominator === 0 ? null : covariance / denominator
 }

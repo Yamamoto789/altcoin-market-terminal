@@ -41,6 +41,11 @@ export class ModelNotReadyError extends Error {
   constructor() { super('The first Binance model snapshot is still being built.') }
 }
 
+function endEvent(event: MarketEvent, closedAt: number): MarketEvent {
+  return { ...event, status: 'CLOSED', closedAt,
+    phases: event.phases.map(p => p.endedAt === null ? { ...p, endedAt: closedAt } : p) }
+}
+
 export class SnapshotService {
   private readonly engine = new SnapshotEngine()
   readonly computeEngine = this.engine.engine === 'ts' ? 'ts' : 'rust-' + this.engine.engine
@@ -116,7 +121,7 @@ export class SnapshotService {
     if (stored?.status === 'ACTIVE' && stored.eventDetectedAt <= prior.detected) {
       this.storage!.events.upsert({
         ...stored, status: 'CLOSED', closedAt: stored.updatedAt,
-        payload: { ...(stored.payload as MarketEvent), status: 'CLOSED', closedAt: stored.updatedAt, closeReason: 'HISTORY_LIMIT' },
+        payload: { ...endEvent(stored.payload as MarketEvent, stored.updatedAt), closeReason: 'HISTORY_LIMIT' },
       })
       this.storageWrites += 1
     }
@@ -357,7 +362,7 @@ export class SnapshotService {
           const closedAt = snapshot.event.eventDetectedAt
           storage.events.upsert({
             ...previous, status: 'CLOSED', closedAt, updatedAt: closedAt,
-            payload: { ...(previous.payload as MarketEvent), status: 'CLOSED', closedAt },
+            payload: endEvent(previous.payload as MarketEvent, closedAt),
           })
         }
         const existing = storage.events.get(snapshot.event.id)

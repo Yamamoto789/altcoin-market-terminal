@@ -79,7 +79,7 @@ const version = await app.inject({ method: 'GET', url: '/api/version' })
 assert.equal(version.statusCode, 200)
 assert.deepEqual(version.json(), {
   softwareVersion: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
-  apiVersion: 1, modelVersion: 'recovery-1', schemaVersion: null,
+  apiVersion: 1, modelVersion: 'recovery-2', schemaVersion: null,
 })
 const health = await app.inject({ method: 'GET', url: '/api/health' })
 assert.equal(health.statusCode, 200)

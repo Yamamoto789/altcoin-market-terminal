@@ -96,6 +96,14 @@ try {
   assert.equal(mapResponse.statusCode, 200)
   assert(mapResponse.json().data.points.every((point: { symbol: string }) => point.symbol.endsWith('USDT')))
 
+  assert.equal(mapResponse.json().data.quadrants.length, 4)
+  const v2 = await app.inject({ url: `/api/events/${event.id}/map?view=2` })
+  assert.equal(v2.json().data.quadrants.length, 6)
+  assert.ok(v2.json().data.quadrants.every((q: object) => 'medianMomentumPct' in q))
+  for (const view of ['1', '2']) {
+    const empty = await app.inject({method:'POST',url:`/api/events/${event.id}/rotation?view=${view}`, payload:{search:'no-such-symbol'}})
+    assert.equal(empty.json().data.summary.medianRecoveryPct, view === '2' ? null : 0)
+  }
   const floor = 40_000_000
   const liquid = await app.inject({ method: 'GET', url: `/api/events/${event.id}/map?minLiquidityUsd=${floor}` })
   assert.equal(liquid.statusCode, 200)

@@ -23,6 +23,8 @@ export type Interval = '5m' | '15m' | '1h' | '4h' | '1d'
 
 /** Universe-wide state. Exactly one is active per event. */
 export type MarketRegime =
+  | 'LOW_RECOVERY'
+  | 'ADVANCED_RECOVERY'
   | 'FOMO'
   | 'DELEVERAGING'
   | 'EARLY_RECOVERY'
@@ -70,6 +72,7 @@ export type Venue = 'BINANCE' | 'OKX' | 'BYBIT'
  * not zero — see the "no active event" state in the design.
  */
 export interface MarketEvent {
+  pressure?: { eligible: number; total: number; down10Pct: number; scope: 'BROAD' | 'CONCENTRATED' }
   id: string                          // 'EVT-2608-21A'
   status: 'ACTIVE' | 'CLOSED'
   closeReason?: 'HISTORY_LIMIT'
@@ -92,6 +95,8 @@ export interface MarketEvent {
 }
 
 export interface EventPhase {
+  recoveryPct?: number
+  sample?: number
   regime: MarketRegime
   startedAt: number
   endedAt: number | null              // null = current phase
@@ -120,8 +125,8 @@ export interface CrashMetrics {
 export interface RecoveryMetrics {
   recoveryPct: number                 // (last - structuralLow) / (fomoHigh - structuralLow) * 100
   maxRecoveryPct: number              // best reached since the low — exposes give-back
-  recoveryPercentile: number          // 0..100 within the event universe
-  recoveryRank: number                // 1 = best
+  recoveryPercentile: number          // 0..100 within the event universe; ties share it, a lone symbol is 50
+  recoveryRank: number                // 1 = best; ties share the best rank
   t25Hours: number | null             // hours from structural low to 25% recovery
   t50Hours: number | null
   t80Hours: number | null
@@ -137,6 +142,12 @@ export interface RelativeStrengthMetrics {
   vsSectorPct: number | null
   deleveragingAlphaPct: number        // vs the universe median recovery path
   alphaZ: number                      // cross-sectional z-score
+  /**
+   * Trailing 1h close-to-close return minus the event cohort median, both read
+   * at the same closed bar. null = the symbol lacks either close. Absent from
+   * events archived before this field existed.
+   */
+  momentum1hVsEventPct?: number | null
   sectorRank: number
   sectorSize: number
 }
@@ -286,15 +297,17 @@ export interface MarketBreadth {
 
 export interface BreadthTimelinePoint {
   t: number
-  aboveEma20Pct: number
-  aboveEma200Pct: number
-  recoveryGt50Pct: number
-  regime: MarketRegime
+  eligible?: number
+  aboveEma20Pct: number | null
+  aboveEma200Pct: number | null
+  recoveryGt50Pct: number | null
+  regime: MarketRegime | null
 }
 
+/** Holds lower <= value < upper. */
 export interface DistributionBucket {
-  key: string                         // '50-80%'
-  lower: number
+  key: string                         // '50-80%', '≥100%'
+  lower: number | null                // null = open-ended
   upper: number | null                // null = open-ended
   count: number
   pct: number
@@ -302,6 +315,7 @@ export interface DistributionBucket {
   severity?: CrashSeverity
 }
 
+/** Recovery values keep their sign. Crash values are drawdown depths, so 18.7 means −18.7%. */
 export interface Distribution {
   buckets: DistributionBucket[]
   median: number
@@ -312,11 +326,11 @@ export interface Distribution {
 export interface SectorAggregate {
   sector: Sector
   count: number
-  medianRecoveryPct: number
-  aboveEma200Pct: number
-  medianAlphaPct: number
+  medianRecoveryPct: number | null
+  aboveEma200Pct: number | null
+  medianAlphaPct: number | null
   leaderCount: number
-  trend: 'ROTATING_IN' | 'IN_LINE' | 'LAGGING' | 'ROTATING_OUT'
+  trend: null | 'ROTATING_IN' | 'IN_LINE' | 'LAGGING' | 'ROTATING_OUT'
 }
 
 export interface OverviewSnapshot {
@@ -331,15 +345,25 @@ export interface OverviewSnapshot {
 
 /* ─────────────────────────── market map ─────────────────────────── */
 
-export type Quadrant = 'LEADER' | 'MARKET_BETA' | 'EARLY_TURN' | 'LAGGARD'
+/**
+ * The side of each event median a point sits on. A description of two
+ * readings, not a forecast or a trade signal.
+ */
+export type Quadrant =
+  | 'HIGH_RECOVERY_1H_ABOVE'
+  | 'HIGH_RECOVERY_1H_BELOW'
+  | 'LOW_RECOVERY_1H_ABOVE'
+  | 'LOW_RECOVERY_1H_BELOW'
+  | 'NEUTRAL'                         // on either median: ties, or a one-symbol event
+  | 'UNAVAILABLE'                     // y is null, so the point cannot be plotted
 
 export interface MarketMapPoint {
   symbol: string
   base: string
   sector: Sector
   x: number                           // recoveryPercentile, 0..100
-  y: number                           // deleveragingAlphaPct
-  size: number                        // quoteVolume24h
+  y: number | null                    // momentum1hVsEventPct; never derived from x
+  size: number | null                 // quoteVolume24h
   emaState: EmaState
   recoveryPct: number
   quadrant: Quadrant
@@ -348,8 +372,8 @@ export interface MarketMapPoint {
 export interface QuadrantAggregate {
   quadrant: Quadrant
   count: number
-  medianRecoveryPct: number
-  medianAlphaPct: number
+  medianRecoveryPct: number | null    // null when count is 0
+  medianMomentumPct: number | null    // null when count is 0 or UNAVAILABLE
 }
 
 /* ────────────────────── arbitrage (Q4, reserved) ────────────────── */
@@ -443,8 +467,8 @@ export interface RotationPage {
   universeSize: number
   /** Aggregates over the FILTERED set — the footer strip renders these. */
   summary: {
-    medianRecoveryPct: number
-    medianAlphaPct: number
+    medianRecoveryPct: number | null
+    medianAlphaPct: number | null
     aboveEma200Count: number
     newHighCount: number
   }
