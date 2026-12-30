@@ -34,6 +34,8 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - run: npm ci --no-fund --no-audit
+      - name: Test Hyperliquid deployment scripts offline
+        run: bash deploy/hyperliquid/test-offline.sh
       - name: Build and test the Rust engines against TypeScript
         run: |
           rustup toolchain install 1.92.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown

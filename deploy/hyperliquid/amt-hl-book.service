@@ -1,0 +1,15 @@
+[Unit]
+Description=Hyperliquid perpetual order book for AMT (loopback only)
+After=amt-hl-node.service
+PartOf=amt-hl-node.service
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h
+ExecCondition=/usr/bin/systemctl --user is-active --quiet amt-hl-node.service
+ExecStart=%h/.local/bin/amt-hl-book --address 127.0.0.1 --port 8000 --websocket-compression-level 0
+Restart=always
+RestartSec=15
+UMask=0077
+NoNewPrivileges=yes
+Environment=RUST_LOG=warn

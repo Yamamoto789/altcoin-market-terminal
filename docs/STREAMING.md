@@ -235,6 +235,11 @@ by simply renumbering subsequent updates.
 
 ### Hyperliquid node
 
+The [optional node deployment guide](../deploy/hyperliquid/README.md) covers
+host checks, packaging, installation, activation and verification. Run
+`bash deploy/hyperliquid/test-offline.sh` to check the scripts without
+network access. The terminal and CI do not activate a node.
+
 Use the [order_book_server](https://github.com/hyperliquid-dex/order_book_server)
 WebSocket, for example `HYPERLIQUID_L4_WS_URL=ws://127.0.0.1:8000/ws` for a
 local instance. The [public subscriptions](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions)
