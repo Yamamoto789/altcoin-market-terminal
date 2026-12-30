@@ -4,8 +4,9 @@ import { zhText } from '@/i18n/labels'
  * is the recovery" before any symbol is named.
  */
 
-import { useMemo, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { MarketRegimePanel } from '@/components/MarketRegimePanel'
 import { AppShell } from '@/components/shell/AppShell'
 import {
   Badge,
@@ -30,7 +31,6 @@ import { symbolPath } from '@/lib/navigation'
 import { useI18n, type TranslationKey } from '@/i18n'
 import {
   INK,
-  REGIME_ORDER,
   emaClass,
   emaShort,
   recoveryColor,
@@ -172,6 +172,8 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
   )
   return (
     <>
+      {marketStatus?.regimeV2 && <MarketRegimePanel data={marketStatus.regimeV2}
+        stale={Boolean(statusQuery.error || statusQuery.snapshot?.stale || now - marketStatus.regimeV2.asOf > 20 * 60_000)} />}
       {header ?? <div className="flex h-[108px] shrink-0 border-b border-rule-2 bg-panel compact:h-auto compact:flex-col">
         <div className="flex w-[520px] shrink-0 flex-col justify-center gap-2 px-[18px] py-[13px] compact:w-auto compact:gap-3 compact:px-3">
           <div className="flex items-center gap-[10px] compact:flex-wrap compact:gap-y-1"><Label>{t('overview.marketStatus')}</Label><span className="n text-[9.5px] text-ink-3">{t(face.meta)}{verdict === 'PENDING' ? ` · ${health?.pendingEventId}` : ''}</span></div>
@@ -232,7 +234,7 @@ function NoActiveOverview({ header, monitor, eventContent }: { header?: ReactNod
       <SectionRegion rail="#2A323C" className="flex min-h-0 flex-1 m-stack">
       <div className="flex min-h-0 flex-1 m-stack">
         <Panel title={t('overview.sectorRecovery')} note={t('common.inactive')} className="w-[904px] shrink-0 border-r border-rule-2"><div className="flex px-[14px] py-2"><Label className="w-24">{t('common.sector')}</Label><Label className="ml-auto">{t('common.inactive')}</Label></div>{['L1','L2','Meme','DeFi','AI','Gaming','Other'].map((sector) => <div key={sector} className="flex h-[22px] items-center border-t border-[#10141A] px-[14px]"><span className="w-24 text-ink-3">{tr(sector)}</span><span className="dash ml-auto">—</span><Badge variant="b-none" className="ml-8">{t('common.inactive')}</Badge></div>)}</Panel>
-        <Panel title={t('overview.phaseLog')} note="0"><div className="p-[14px]"><div className="inact-hd">{t('overview.noPhaseLog')}</div><div className="inact mt-3">{REGIME_ORDER.map((regime) => tr(regimeLabel(regime))).join(' → ')}</div></div></Panel>
+        <Panel title={t('overview.phaseLog')} note="0"><div className="p-[14px]"><div className="inact-hd">{t('overview.noPhaseLog')}</div></div></Panel>
       </div>
       </SectionRegion>
       </>}
@@ -250,11 +252,11 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
         <div className="flex items-center gap-[10px] compact:flex-wrap compact:gap-y-1">
           <Label>{t('overview.marketEvent')}</Label>
           <span className="n text-[9.5px] text-ink-3">
-            {event.id} · {event.interval} · USDT-M PERP
+            {event.id} · {event.interval} · {tr('Detected')} {utcStamp(event.eventDetectedAt)} UTC
           </span>
         </div>
         <div className="font-sans text-[21px] leading-none font-semibold tracking-[0.03em] text-ink-hi">
-          {tr('ALTCOIN DELEVERAGING EVENT')}
+          {tr(!event.pressure ? 'ALTCOIN DRAWDOWN' : event.pressure.scope === 'BROAD' ? 'BROAD DRAWDOWN' : 'CONCENTRATED SELLOFF')}
         </div>
         <div className="flex items-center gap-[11px] compact:flex-wrap compact:gap-y-1.5">
           <Badge
@@ -264,10 +266,10 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
             {tr(regimeLabel(event.regime))}
           </Badge>
           <span className="n text-[10.5px] text-ink-2">
-            {locale !== 'en' ? zhText(locale, '本階段始於') : 'regime since'} {utcStamp(event.regimeSince)} UTC · {duration(now - event.regimeSince)}
+            {locale !== 'en' ? zhText(locale, '本階段始於') : 'regime since'} {utcStamp(event.regimeSince)} UTC · {duration((event.closedAt ?? now) - event.regimeSince)}
           </span>
           <span className="n text-[10.5px] text-ink-3">
-            {locale !== 'en' ? zhText(locale, '階段') : 'phase'} {REGIME_ORDER.indexOf(event.regime) + 1} / {REGIME_ORDER.length}
+            {event.pressure && `${tr('Drawdown')} ≤ −10% · ${pct(event.pressure.down10Pct, 1)} (${Math.round(event.pressure.eligible * event.pressure.down10Pct / 100)}/${event.pressure.eligible})`}
           </span>
         </div>
       </div>
@@ -305,49 +307,19 @@ function EventHeader({ event, now }: { event: MarketEvent; now: number }) {
 
 function RegimeTrack({ event, now }: { event: MarketEvent; now: number }) {
   const { tr } = useI18n()
-  const byRegime = useMemo(
-    () => new Map(event.phases.map((p) => [p.regime, p])),
-    [event.phases],
-  )
   return (
-    <div className="m-strip flex h-[62px] shrink-0 border-b border-rule-2 bg-panel-2">
-      <div className="m-hide flex w-24 shrink-0 items-center border-r border-rule px-[14px]">
-        <Label className="leading-[1.4]">
-          {tr('Regime')}
-          <br />
-          {tr('Path')}
-        </Label>
+    <div className="m-strip flex h-[66px] shrink-0 overflow-x-auto border-b border-rule-2 bg-panel-2" {...scrollRegion(tr('Recovery phases'))}>
+      <div className="m-hide flex w-24 shrink-0 items-center border-r border-rule px-3">
+        <Label>{tr('Recovery phases')}</Label>
       </div>
-      {REGIME_ORDER.map((regime) => {
-        const phase = byRegime.get(regime)
-        const active = event.regime === regime && phase?.endedAt === null
+      {[...event.phases].reverse().map(({regime, startedAt, endedAt}) => {
+        const active = endedAt === null && event.closedAt === null
         const [bar, fg] = regimeInk(regime, active)
-        const note = !phase
-          ? tr('not triggered')
-          : phase.endedAt === null
-            ? `${tr('current')} · ${duration(now - phase.startedAt)}`
-            : duration(phase.endedAt - phase.startedAt)
         return (
-          <div
-            key={regime}
-            className="relative flex flex-1 flex-col justify-center gap-[6px] border-r border-rule px-3 compact:min-w-[136px] compact:py-3"
-          >
-            <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: bar }} />
-            <div className="flex items-center gap-[6px]">
-              <span
-                className="n text-[10px] leading-none font-semibold tracking-[0.1em]"
-                style={{ color: fg }}
-              >
-                {tr(regimeLabel(regime))}
-              </span>
-              {active ? (
-                <span className="block h-1 w-1 rounded-full" style={{ background: fg }} />
-              ) : null}
-            </div>
-            <span className="n text-[9.5px] text-ink-3">
-              {phase ? utcStamp(phase.startedAt) : DASH}
-            </span>
-            <span className="n text-[9.5px] text-ink-3">{note}</span>
+          <div key={startedAt} className="flex min-w-[160px] flex-1 flex-col justify-center gap-1 border-t-2 border-r border-r-rule px-3 text-[11px] text-ink-2 compact:py-3" style={{borderTopColor: bar}}>
+            <strong style={{color: fg}}>{tr(regimeLabel(regime))}{active && ' •'}</strong>
+            <span>{utcStamp(startedAt)} UTC</span>
+            <span>{active && tr('current') + ' · '}{duration((endedAt ?? event.closedAt ?? now) - startedAt)}</span>
           </div>
         )
       })}
@@ -490,7 +462,7 @@ function BreadthPanel({ metrics }: { metrics: BreadthMetric[] }) {
 
 /* ── sector matrix ─────────────────────────────────────────────────── */
 
-const SECTOR_TREND: Record<SectorAggregate['trend'], { label: string; cls: string }> = {
+const SECTOR_TREND: Record<NonNullable<SectorAggregate['trend']>, { label: string; cls: string }> = {
   ROTATING_IN: { label: 'ROTATING IN', cls: 'b-leader' },
   IN_LINE: { label: 'IN LINE', cls: 'b-mild' },
   LAGGING: { label: 'LAGGING', cls: 'b-rejected' },
@@ -516,7 +488,7 @@ function SectorMatrix({ sectors }: { sectors: SectorAggregate[] }) {
         <Label className="flex-1 text-right">{tr('Trend')}</Label>
       </div>
       {sectors.map((s) => {
-        const trend = SECTOR_TREND[s.trend]
+        const trend = s.trend ? SECTOR_TREND[s.trend] : null
         return (
           <div
             key={s.sector}
@@ -527,33 +499,33 @@ function SectorMatrix({ sectors }: { sectors: SectorAggregate[] }) {
             </span>
             <span className="n w-10 text-right text-[10.5px] text-ink-3">{s.count}</span>
             <div className="flex w-[250px] items-center justify-end gap-2 pr-2 compact:w-[130px]">
-              <MiniBar
+              {s.medianRecoveryPct !== null && <MiniBar
                 className="compact:w-[60px]"
                 width={150}
                 value={s.medianRecoveryPct}
                 color={recoveryColor(s.medianRecoveryPct)}
-              />
+              />}
               <span className="n w-11 text-right text-[11px] text-ink">
                 {pct(s.medianRecoveryPct, 1)}
               </span>
             </div>
             <div className="flex w-[210px] items-center justify-end gap-2 pr-2 compact:w-[120px]">
-              <MiniBar className="compact:w-[50px]" width={110} value={s.aboveEma200Pct} color={INK.blue} />
+              {s.aboveEma200Pct !== null && <MiniBar className="compact:w-[50px]" width={110} value={s.aboveEma200Pct} color={INK.blue} />}
               <span className="n w-11 text-right text-[11px] text-ink-2">
                 {pct(s.aboveEma200Pct, 1)}
               </span>
             </div>
             <span
               className="n w-[74px] text-right text-[11px]"
-              style={{ color: s.medianAlphaPct > 0 ? INK.up : INK.down }}
+              style={{ color: s.medianAlphaPct === null ? INK.faint : s.medianAlphaPct > 0 ? INK.up : INK.down }}
             >
               {signedPct(s.medianAlphaPct)}
             </span>
             <span className="n w-[88px] text-right text-[10.5px] text-ink-2">
-              {s.leaderCount} / {s.count}
+              {s.count ? `${s.leaderCount} / ${s.count}` : DASH}
             </span>
             <span className="flex-1 text-right">
-              <Badge variant={trend.cls}>{tr(trend.label)}</Badge>
+              {trend ? <Badge variant={trend.cls}>{tr(trend.label)}</Badge> : DASH}
             </span>
           </div>
         )
@@ -702,14 +674,14 @@ export default function OverviewPage() {
             </Panel>
             <Panel
               title={t('overview.crashDistribution')}
-              note={`${tr('median')} ${signedPct(data.crashDistribution.median)}`}
+              note={`${tr('median')} ${signedPct(-data.crashDistribution.median)}`}
               className="min-w-0 flex-1"
             >
               <div className="flex-1 px-[14px] pt-[6px]">
                 <DistributionHistogram
                   distribution={data.crashDistribution}
                   kind="crash"
-                  medianLabel={`${locale !== 'en' ? zhText(locale, '中位數') : 'MEDIAN'} ${signedPct(data.crashDistribution.median)}`}
+                  medianLabel={`${locale !== 'en' ? zhText(locale, '中位數') : 'MEDIAN'} ${signedPct(-data.crashDistribution.median)}`}
                 />
               </div>
               <div className="flex gap-[14px] px-[14px] pb-[10px] compact:flex-wrap compact:gap-y-1">
@@ -773,7 +745,7 @@ export default function OverviewPage() {
             <SectorMatrix sectors={data.sectors} />
             <Panel
               title={t('overview.phaseLog')}
-              note={`${event.phases.length} ${tr('transitions')}`}
+              note={`${event.phases.length} · ${event.pressure ? tr('Reconstructed from closes') : tr('Recovery phases')}`}
               className="min-w-0 flex-1"
             >
               <div className="min-h-0 flex-1 overflow-auto" {...scrollRegion(t('overview.phaseLog'))}>
@@ -793,10 +765,10 @@ export default function OverviewPage() {
                           className="n text-[10.5px] leading-[1.2] font-medium tracking-[0.06em]"
                           style={{ color: ink }}
                         >
-                          {tr(p.headline)}
+                          {tr(regimeLabel(p.regime))}
                         </div>
                         <div className="mt-[3px] font-sans text-[10.5px] leading-[1.45] text-ink-2">
-                          {tr(p.detail)}
+                          {p.recoveryPct == null ? tr(p.detail) : `${t('overview.medianRecovery')} ${pct(p.recoveryPct)} · n=${p.sample}`}
                         </div>
                       </div>
                     </div>

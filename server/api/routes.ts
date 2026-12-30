@@ -1,10 +1,12 @@
+import { regimeEvidence } from '../domain/regimeEvidence.ts'
 import { analysisVersions, apiVersion } from '../version.ts'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type {
   MarketEvent, OverviewSnapshot, RecoveryAsset, RotationQuery, Sector,
   SymbolDetail, UniverseCoverage,
 } from '../../handoff/types.ts'
-import { buildMarketMap, filterRotation, QUICK_FILTERS } from '../domain/aggregates.ts'
+import { mapView, overviewView, rotationView, type ViewQuery } from './eventViews.ts'
+import { filterRotation, QUICK_FILTERS } from '../domain/aggregates.ts'
 import { ModelNotReadyError, type SnapshotService } from '../services/snapshotService.ts'
 import type { StorageRepositories } from '../storage/types.ts'
 import { randomUUID } from 'node:crypto'
@@ -245,7 +247,11 @@ export async function registerRoutes(
   app.get('/api/market/status', async (_request, reply) => {
     try {
       const snapshot = service.getMarketSnapshot()
-      return wrap(snapshot.status, snapshot.computedAt, snapshot.coverage)
+      const status = snapshot.status
+      if (!status.regimeV2) return wrap(status, snapshot.computedAt, snapshot.coverage)
+      const evidence = regimeEvidence(service.getMarketStructureMarket?.()?.rows ?? [], snapshot.computedAt,
+        Date.now(), venueFeeds?.regimeEvidence?.())
+      return wrap({ ...status, regimeV2: { ...status.regimeV2, evidence } }, snapshot.computedAt, snapshot.coverage)
     } catch (error) { return sendError(reply, error) }
   })
   app.get('/api/market/breadth', async (_request, reply) => {
@@ -355,16 +361,16 @@ export async function registerRoutes(
       return wrap(context.event, context.computedAt, context.coverage)
     } catch (error) { return sendError(reply, error) }
   })
-  app.get<{ Params: { id: string } }>('/api/events/:id/overview', async (request, reply) => {
+  app.get<{ Params: { id: string }; Querystring: ViewQuery }>('/api/events/:id/overview', async (request, reply) => {
     try {
       const current = currentSnapshot()
-      if (current?.event.id === request.params.id) return wrap(current.overview, current.computedAt, current.coverage)
+      if (current?.event.id === request.params.id) return wrap(overviewView(current.overview, request.query), current.computedAt, current.coverage)
       const stored = storage?.eventSnapshots.latest(request.params.id, 'OVERVIEW')
       if (!stored) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event or overview snapshot.' } })
-      return wrap(stored.payload as OverviewSnapshot, stored.computedAt, stored.coverage as UniverseCoverage)
+      return wrap(overviewView(stored.payload as OverviewSnapshot, request.query), stored.computedAt, stored.coverage as UniverseCoverage)
     } catch (error) { return sendError(reply, error) }
   })
-  app.post<{ Params: { id: string }; Body: RotationQuery }>('/api/events/:id/rotation', async (request, reply) => {
+  app.post<{ Params: { id: string }; Querystring: ViewQuery; Body: RotationQuery }>('/api/events/:id/rotation', async (request, reply) => {
     try {
       const stored = eventAssets(request.params.id)
       if (!stored) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event or rotation snapshot.' } })
@@ -377,14 +383,14 @@ export async function registerRoutes(
           [query.crashSeverity, query.recoveryState, query.emaState].some(a => a !== undefined && (!Array.isArray(a) || !a.every(v => typeof v === 'string')))) {
         return reply.code(400).send({ error: { code: 'INVALID_ROTATION_QUERY', message: 'Invalid rotation filters or pagination.' } })
       }
-      return wrap(filterRotation(stored.assets, { ...query, eventId: request.params.id }), stored.computedAt, stored.coverage)
+      return wrap(rotationView(filterRotation(stored.assets, { ...query, eventId: request.params.id }), request.query), stored.computedAt, stored.coverage)
     } catch (error) { return sendError(reply, error) }
   })
-  app.get<{ Params: { id: string } }>('/api/events/:id/rotation', async (request, reply) => {
+  app.get<{ Params: { id: string }; Querystring: ViewQuery }>('/api/events/:id/rotation', async (request, reply) => {
     try {
       const stored = eventAssets(request.params.id)
       if (!stored) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event or rotation snapshot.' } })
-      return wrap(filterRotation(stored.assets, { eventId: request.params.id }), stored.computedAt, stored.coverage)
+      return wrap(rotationView(filterRotation(stored.assets, { eventId: request.params.id }), request.query), stored.computedAt, stored.coverage)
     } catch (error) { return sendError(reply, error) }
   })
   app.get<{ Params: { id: string; symbol: string } }>('/api/events/:id/symbols/:symbol', async (request, reply) => {
@@ -413,7 +419,7 @@ export async function registerRoutes(
     if (!archived || archived.computedAt !== rotationAt) return wrap(null, rotationAt ?? event.updatedAt)
     return wrap(archived.payload, archived.computedAt, archived.coverage)
   })
-  app.get<{ Params: { id: string }; Querystring: { sector?: Sector | 'All'; minLiquidityUsd?: string } }>('/api/events/:id/map', async (request, reply) => {
+  app.get<{ Params: { id: string }; Querystring: ViewQuery & { sector?: Sector | 'All'; minLiquidityUsd?: string } }>('/api/events/:id/map', async (request, reply) => {
     try {
       const stored = eventAssets(request.params.id)
       if (!stored) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event or map snapshot.' } })
@@ -422,7 +428,7 @@ export async function registerRoutes(
       if (floor === null) return reply.code(400).send({ error: { code: 'INVALID_LIQUIDITY', message: 'Expected a non-negative USD amount.' } })
       const assets = stored.assets.filter(asset => (!sector || sector === 'All' || asset.sector === sector)
         && (!floor || (asset.quoteVolume24h !== null && asset.quoteVolume24h >= floor)))
-      return wrap(buildMarketMap(assets), stored.computedAt, stored.coverage)
+      return wrap(mapView(assets, request.query), stored.computedAt, stored.coverage)
     } catch (error) { return sendError(reply, error) }
   })
   app.get('/api/watchlist', async () => wrap(storage?.watchlists.get() ?? watchlist, Date.now()))

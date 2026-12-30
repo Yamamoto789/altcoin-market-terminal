@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Market regime V2
+
+- Separate multi-horizon market observations, drawdown recovery and contract evidence (#69, #70, #75). Preserve phase re-entry and missing samples (#72).
+- Show aligned relative 1h momentum on the event map, share tied ranks, correct bucket edges and exclude undefined correlations and overlapping quintiles (#71, #73, #74).
+- New computations report `recovery-2`. API v1 and SQLite schema 5 remain. The terminal requests [view=2](docs/API.md#recovery-2-views) on three event resources. Upgrade the client and server together. Existing archived payloads and frozen research results remain unchanged.
+
 ## v1.0.2 — Long-event performance and recovery coverage
 
 - Reduce peak memory and main-thread stalls during long rebuilds. Run the isolated 500-contract benchmark with 500 or 2,880 bars (#50).

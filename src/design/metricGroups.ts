@@ -84,7 +84,7 @@ export function metricGroups(a: RecoveryAsset, compact = false): MetricGroupSpec
       color: dir(relative.vsSectorPct),
     },
     {
-      key: 'Deleveraging alpha',
+      key: 'Recovery alpha',
       value: signedPct(relative.deleveragingAlphaPct),
       color: dir(relative.deleveragingAlphaPct),
       hint: 'Recovery versus the universe median path. Provisional excess-recovery measure — see BACKEND_CONTRACT §6.',

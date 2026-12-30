@@ -4,7 +4,9 @@
 
 [**打开实时行情 ↗**](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/overview) · [订单簿与回放](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/books) · [下载 v1.0.2](https://github.com/Yamamoto789/altcoin-market-terminal/releases/tag/v1.0.2) · [安装与升级](docs/OPERATIONS_ZH_CN.md) · [兼容性](docs/COMPATIBILITY.md)
 
-Altcoin Market Terminal（AMT）是一套山寨币市场研究终端。你可以用它观察市场涨跌、跟踪板块轮动，并比较不同交易所的价差、资金费率与持仓变化。遇到大规模去杠杆时，AMT 也会跟踪各币种收复跌幅的速度。
+Altcoin Market Terminal（AMT）是一套山寨币市场研究终端。你可以用它观察市场涨跌、跟踪板块轮动，并比较不同交易所的价差、资金费率与持仓变化。遇到市场回撤时，AMT 也会跟踪各币种收复跌幅的速度。
+
+源码版的**[市场状态 V2](docs/REGIME_V2.md)** 可切换 15 分钟、1 小时、4 小时和 24 小时。总览分别显示当前价量状态和事件收复阶段。完整版有同步数据时才会显示单个合约的去杠杆等线索。Pages 的这个面板只使用价量数据。
 
 手机从底部点选**订单簿**，可切换 Binance、OKX、Bybit、Hyperliquid 的 BTC、ETH、SOL 永续合约 L2 深度。L3 逐单来自 Bitfinex R0，支持 BTC 和 ETH，其余四家显示“未连接”。页面可见时自动录制，选“L2 回放”或“L3 回放”即可查看。两种记录在此浏览器各保留最近 8 MiB，存储不可用时仅保留在标签页内，无法补录打开前的行情。
 
@@ -17,7 +19,7 @@ Altcoin Market Terminal（AMT）是一套山寨币市场研究终端。你可以
 | [轮动排行](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/rotation) | [市场地图](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/map) |
 | --- | --- |
 | [![各币种的最新成交价与不同时段涨跌幅](docs/screens/zh-CN-rotation.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/rotation) | [![用颜色表示各币种过去 24 小时的涨跌幅](docs/screens/zh-CN-map.png)](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/map) |
-| 按成交额或涨跌幅排序。点击币种，就能查看走势。 | 颜色反映过去 24 小时的涨跌幅。去杠杆事件发生后，地图会改为比较跌幅收复率与相对强弱。 |
+| 按成交额或涨跌幅排序。点击币种，就能查看走势。 | 颜色反映过去 24 小时的涨跌幅。回撤事件发生后，地图会改为比较跌幅收复率与相对强弱。 |
 
 **为什么图上的价格和顶端报价不同？** [打开 BTCUSDT 图表](https://yamamoto789.github.io/altcoin-market-terminal/?lang=zh-CN#/symbol/BTCUSDT)就能看到，顶端显示最新成交价，图表只显示已收盘的 15 分钟 K 线。每根 K 线收盘后才会更新均线与市场指标。
 
@@ -71,7 +73,7 @@ Binance、OKX、Bybit 需接入授权逐单行情适配器。Hyperliquid 需接�
 
 [运维手册](docs/OPERATIONS_ZH_CN.md) · [安全设置](docs/SECURITY.md) · [部署与发版](docs/DEPLOYMENT.md) · [版本记录](CHANGELOG.md)
 
-## 如何判读去杠杆事件
+## 如何判读回撤事件
 
 1. **起跌时间**是回头推估市场普遍转弱的起点。**检测时间**是第一根足以判定事件成立的 K 线收盘时间。研究时必须区分这两个时间，才能避免用到当时还不知道的信息。
 2. 系统分别记录跌幅中位数、尾部跌幅与重挫币种占比的高峰。这三项指标可能在不同时间达到高峰。

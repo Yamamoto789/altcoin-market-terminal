@@ -134,6 +134,7 @@ try {
       const expired: StoredEvent = archive.events.get(id)!
       assert.equal(expired.status, 'CLOSED')
       assert.equal(expired.closedAt, previous.updatedAt)
+      assert.equal((expired.payload as { phases: {endedAt: number | null}[] }).phases.at(-1)?.endedAt, expired.closedAt)
       assert.equal((expired.payload as { closeReason: string }).closeReason, 'HISTORY_LIMIT')
     } finally {
       resumed.stop()

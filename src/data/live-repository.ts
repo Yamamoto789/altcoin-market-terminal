@@ -117,15 +117,15 @@ export class LiveRotationRepository implements RotationRepository {
   }
   getEvent(id: string) { return this.request<Snapshot<MarketEvent>>(`/events/${encodeURIComponent(id)}`) }
   listEvents(limit = 20) { return this.request<Snapshot<MarketEvent[]>>(`/events?limit=${encodeURIComponent(limit)}`) }
-  getOverview(eventId: string) { return this.request<Snapshot<OverviewSnapshot>>(`/events/${encodeURIComponent(eventId)}/overview`) }
+  getOverview(eventId: string) { return this.request<Snapshot<OverviewSnapshot>>(`/events/${encodeURIComponent(eventId)}/overview?view=2`) }
   queryRotation(query: RotationQuery) {
-    return this.request<Snapshot<RotationPage>>(`/events/${encodeURIComponent(query.eventId)}/rotation`, { method: 'POST', body: JSON.stringify(query) })
+    return this.request<Snapshot<RotationPage>>(`/events/${encodeURIComponent(query.eventId)}/rotation?view=2`, { method: 'POST', body: JSON.stringify(query) })
   }
   getSymbolDetail(eventId: string, symbol: string) {
     return this.request<Snapshot<SymbolDetail>>(`/events/${encodeURIComponent(eventId)}/symbols/${encodeURIComponent(symbol)}`)
   }
   getMarketMap(eventId: string, sector: Sector | 'All' = 'All', minLiquidityUsd = 0) {
-    const query = new URLSearchParams({ sector })
+    const query = new URLSearchParams({ sector, view: '2' })
     if (minLiquidityUsd) query.set('minLiquidityUsd', String(minLiquidityUsd))
     return this.request<Snapshot<{ points: MarketMapPoint[]; quadrants: QuadrantAggregate[] }>>(`/events/${encodeURIComponent(eventId)}/map?${query}`)
   }

@@ -119,6 +119,7 @@ export interface FactorSummary extends Record<string, unknown> {
   finalAnalysisSample: number
   spearman: number | null
   orientedSpearman: number | null
+  /** Can exceed a fifth of the sample when the cutoff value is tied. 0 = no valid split. */
   topQuintileCount: number
   bottomQuintileCount: number
   topMedian: number | null
@@ -240,6 +241,22 @@ const structuralCount = (excluded: { reason: string; count: number }[], computed
 
 const rate = (numerator: number, denominator: number) => denominator ? numerator / denominator * 100 : 0
 
+/**
+ * Indexes of the strongest and weakest fifth, chosen by signal value alone.
+ * A tie at a cutoff brings in its whole group, so symbol names and input order
+ * cannot decide membership. When one tied group reaches both cutoffs there is
+ * no top-versus-bottom contrast and both sides are empty.
+ */
+export function quintileSplit(signals: number[]): { top: number[]; bottom: number[] } {
+  if (signals.length < 5) return { top: [], bottom: [] }
+  const ordered = [...signals].sort((a, b) => b - a)
+  const size = Math.floor(signals.length * 0.2)
+  const topCut = ordered[size - 1], bottomCut = ordered[ordered.length - size]
+  if (topCut === bottomCut) return { top: [], bottom: [] }
+  const where = (test: (signal: number) => boolean) => signals.flatMap((signal, index) => test(signal) ? [index] : [])
+  return { top: where((signal) => signal >= topCut), bottom: where((signal) => signal <= bottomCut) }
+}
+
 export function summarizeFactors(observations: FactorObservation[], coverage: EvaluationCoverage[]): FactorSummary[] {
   const summaries: FactorSummary[] = []
   for (const group of observationGroups(observations)) {
@@ -255,10 +272,9 @@ export function summarizeFactors(observations: FactorObservation[], coverage: Ev
       const rawFactor = paired.map((row) => row[factor.key] as number)
       const oriented = rawFactor.map((value) => factor.direction === 'LOWER_IS_STRONGER' ? -value : value)
       const outcomes = paired.map((row) => row[target] as number)
-      const ordered = paired.map((row, index) => ({ row, signal: oriented[index], outcome: outcomes[index] }))
-        .sort((a, b) => b.signal - a.signal || a.row.symbol.localeCompare(b.row.symbol))
-      const quintile = ordered.length >= 5 ? Math.max(1, Math.floor(ordered.length * 0.2)) : 0
-      const top = quintile ? ordered.slice(0, quintile) : [], bottom = quintile ? ordered.slice(-quintile) : []
+      const split = quintileSplit(oriented)
+      const member = (index: number) => ({ row: paired[index], outcome: outcomes[index] })
+      const top = split.top.map(member), bottom = split.bottom.map(member)
       const topMedian = top.length ? median(top.map((item) => item.outcome)) : null
       const bottomMedian = bottom.length ? median(bottom.map((item) => item.outcome)) : null
       const topRows = top.map((item) => item.row)

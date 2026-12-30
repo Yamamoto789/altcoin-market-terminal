@@ -90,7 +90,8 @@ closeTo(robustZ(10, [10, 10, 10]), 0, 'zero MAD fallback')
 ok(Math.abs(robustZ(11, [9, 10, 10, 11, 100_000])) < 1, 'extreme outlier must not dominate robust z')
 const tied = rankDescending([{ s: 'B', v: 5 }, { s: 'A', v: 5 }, { s: 'C', v: 1 }], (item) => item.v, (item) => item.s)
 ok(tied.map((item) => item.item.s).join('') === 'ABC', 'ties sort deterministically by symbol')
-ok(tied[0].percentile === 100 && tied.at(-1)!.percentile === 0, 'rank percentile endpoints')
+ok(tied.map((item) => item.order).join() === '1,2,3' && tied.map((item) => item.rank).join() === '1,1,3', 'tied values share a rank, not a display position')
+ok(tied.map((item) => item.percentile).join() === '75,75,0', 'tied values share the mid-rank percentile')
 closeTo(spearmanRankCorrelation([1, 2, 3, 4], [8, 6, 4, 2])!, -1, 'Spearman rank correlation')
 
 // Breadth-aware event detection: breadth may open an event even when the median does not.
@@ -354,7 +355,7 @@ const overview = buildOverview(event, analyzed.assets, analyzed.details)
 ok(overview.recoveryDistribution.buckets.reduce((sum, bucket) => sum + bucket.count, 0) === analyzed.assets.length, 'recovery distribution total')
 ok(overview.crashDistribution.buckets.reduce((sum, bucket) => sum + bucket.count, 0) === analyzed.assets.length, 'crash distribution total')
 const page = filterRotation(analyzed.assets, { eventId: event.id, search: 'GOOD' })
-closeTo(page.summary.medianRecoveryPct, analyzed.assets[0].recovery.recoveryPct, 'filtered recovery summary')
+closeTo(page.summary.medianRecoveryPct!, analyzed.assets[0].recovery.recoveryPct, 'filtered recovery summary')
 
 console.log(failures.length ? `✗ ${failures.length} model failure(s):\n  ${failures.join('\n  ')}` : '✓ recovery model verified')
 process.exit(failures.length ? 1 : 0)

@@ -9,13 +9,14 @@
  * Nothing else in the app should need to change.
  */
 
+import { buildMarketMap } from '../server/domain/aggregates.ts'
 import type {
   ArbitrageKind, ArbitrageOpportunity, BreadthMetric, Candle, CrashSeverity,
-  BreadthTimelinePoint, Distribution, EmaState, FeedStatus, HealthStatus, MarketEvent, MarketMapPoint, OverviewSnapshot,
-  Quadrant, QuadrantAggregate, RecoveryAsset, RecoveryLevel, RecoveryState,
+  BreadthTimelinePoint, Distribution, EmaState, FeedStatus, HealthStatus, MarketEvent, OverviewSnapshot,
+  RecoveryAsset, RecoveryLevel, RecoveryState,
   MarketRegime, RotationPage, RotationQuery, RotationRepository, Sector, Snapshot, SymbolDetail,
   SymbolSeries, WickSeverity,
-} from './types'
+} from './types.ts'
 
 /* ─────────────────────────── clock ─────────────────────────── */
 
@@ -416,6 +417,14 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
+// The map's 1h move comes from the candles the demo charts draw.
+const MOVES_1H = ASSETS.map(a => {
+  const closes = buildSeries(a).candles.map(candle => candle.c)
+  return (closes.at(-1)! / closes.at(-5)! - 1) * 100
+})
+const MEDIAN_MOVE_1H = median(MOVES_1H)
+for (const [i, a] of ASSETS.entries()) a.relative.momentum1hVsEventPct = MOVES_1H[i] - MEDIAN_MOVE_1H
+
 const EVENT: MarketEvent = {
   id: 'EVT-2608-21A',
   status: 'ACTIVE',
@@ -455,21 +464,21 @@ const BREADTH: BreadthMetric[] = [
 const RECOVERY_DISTRIBUTION: Distribution = {
   median: 61.4, p25: 38.2, p75: 84.9,
   buckets: [
-    { key: '<20%', lower: 0, upper: 20, count: 31, pct: 10.9 },
+    { key: '<20%', lower: null, upper: 20, count: 31, pct: 10.9 },
     { key: '20-50%', lower: 20, upper: 50, count: 68, pct: 23.9 },
     { key: '50-80%', lower: 50, upper: 80, count: 118, pct: 41.6 },
     { key: '80-100%', lower: 80, upper: 100, count: 48, pct: 16.9 },
-    { key: '>100%', lower: 100, upper: null, count: 19, pct: 6.7 },
+    { key: '≥100%', lower: 100, upper: null, count: 19, pct: 6.7 },
   ],
 }
 
 const CRASH_DISTRIBUTION: Distribution = {
-  median: -18.7, p25: -16.4, p75: -27.9,
+  median: 18.7, p25: 16.4, p75: 27.9,
   buckets: [
     { key: '15-20%', lower: 15, upper: 20, count: 152, pct: 53.5, severity: 'MILD' },
     { key: '20-30%', lower: 20, upper: 30, count: 45, pct: 15.8, severity: 'CRASH' },
     { key: '30-50%', lower: 30, upper: 50, count: 74, pct: 26.1, severity: 'SEVERE' },
-    { key: '>50%', lower: 50, upper: null, count: 13, pct: 4.6, severity: 'EXTREME' },
+    { key: '≥50%', lower: 50, upper: null, count: 13, pct: 4.6, severity: 'EXTREME' },
   ],
 }
 
@@ -538,13 +547,6 @@ const SECTORS: OverviewSnapshot['sectors'] = [
   { sector: 'L2', count: 26, medianRecoveryPct: 46.8, aboveEma200Pct: 21.4, medianAlphaPct: -3.4, leaderCount: 1, trend: 'LAGGING' },
   { sector: 'Gaming', count: 29, medianRecoveryPct: 41.2, aboveEma200Pct: 13.8, medianAlphaPct: -5.9, leaderCount: 0, trend: 'ROTATING_OUT' },
 ]
-
-function quadrantOf(pct: number, alpha: number): Quadrant {
-  if (pct >= 50 && alpha > 0) return 'LEADER'
-  if (pct >= 50) return 'MARKET_BETA'
-  if (alpha > 0) return 'EARLY_TURN'
-  return 'LAGGARD'
-}
 
 /* ───────────────────── query + repository ──────────────────── */
 
@@ -644,8 +646,8 @@ export class MockRotationRepository implements RotationRepository {
       matched: rows.length,
       universeSize: UNIVERSE,
       summary: {
-        medianRecoveryPct: median(rows.map(r => r.recovery.recoveryPct)),
-        medianAlphaPct: median(rows.map(r => r.relative.deleveragingAlphaPct)),
+        medianRecoveryPct: rows.length ? median(rows.map(r => r.recovery.recoveryPct)) : null,
+        medianAlphaPct: rows.length ? median(rows.map(r => r.relative.deleveragingAlphaPct)) : null,
         aboveEma200Count: rows.filter(r => r.trend.aboveEma200).length,
         newHighCount: rows.filter(r => r.recovery.state === 'NEW_HIGH').length,
       },
@@ -688,29 +690,7 @@ export class MockRotationRepository implements RotationRepository {
     await delay()
     const rows = ASSETS.filter(a => (!sector || sector === 'All' || a.sector === sector)
       && (!minLiquidityUsd || (a.quoteVolume24h !== null && a.quoteVolume24h >= minLiquidityUsd)))
-    const points: MarketMapPoint[] = rows.map(a => ({
-      symbol: a.symbol,
-      base: a.base,
-      sector: a.sector,
-      x: a.recovery.recoveryPercentile,
-      y: a.relative.deleveragingAlphaPct,
-      size: a.quoteVolume24h ?? 0,
-      emaState: a.trend.state,
-      recoveryPct: a.recovery.recoveryPct,
-      quadrant: quadrantOf(a.recovery.recoveryPercentile, a.relative.deleveragingAlphaPct),
-    }))
-    const quadrants: QuadrantAggregate[] = (
-      ['EARLY_TURN', 'LEADER', 'LAGGARD', 'MARKET_BETA'] as Quadrant[]
-    ).map(quadrant => {
-      const set = points.filter(p => p.quadrant === quadrant)
-      return {
-        quadrant,
-        count: set.length,
-        medianRecoveryPct: median(set.map(p => p.recoveryPct)),
-        medianAlphaPct: median(set.map(p => p.y)),
-      }
-    })
-    return wrap({ points, quadrants })
+    return wrap(buildMarketMap(rows))
   }
 
   async getWatchlist() { await delay(60); return wrap([...this.watchlist]) }

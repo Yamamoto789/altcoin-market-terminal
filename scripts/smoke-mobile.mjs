@@ -159,6 +159,15 @@ async function language(locale) {
   const { page, state } = view
   await view.go('overview')
   await page.locator('[data-tape="WS"]').waitFor()
+  const regime = page.locator('[data-regime-v2]')
+  await regime.waitFor()
+  assert.equal(await regime.locator('button').count(), 4)
+  for (const h of ['24h','4h','15m','1h']) {
+    const tab = regime.locator('button').filter({ hasText: new RegExp('^'+h) })
+    await tab.tap()
+    assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+    assert.ok((await regime.innerText()).includes(h + ' · '))
+  }
   // Fails if the viewport tag asks for a desktop width again.
   assert.equal(await page.evaluate(() => window.innerWidth), screen.width)
 
@@ -204,6 +213,9 @@ async function language(locale) {
   await view.go('overview')
   await page.reload()
   await page.getByRole('note', { name: /Event Sample|事件樣本|事件样本/ }).waitFor()
+  await regime.waitFor()
+  assert.match(await page.locator('#main').innerText(), /94\.4% \(17\/18\)/)
+  assert.doesNotMatch(await page.locator('#main').innerText(), /DELEVERAGING EVENT|去槓桿事件|去杠杆事件/i)
   await everyPage(view, `${locale}-event`)
 
   await view.go('rotation')

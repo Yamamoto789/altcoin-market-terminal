@@ -63,6 +63,8 @@ makes the whole ranking wrong.
 
 ## 2. Endpoints, per page
 
+The terminal requests `view=2` on the overview, rotation and map routes. The original map projects recovery alpha, and old clients retain legacy empty numeric summaries. The always-on `/api/market/status` carries `regimeV2` as defined in [regime.ts](regime.ts). See [the rule reference](../docs/REGIME_V2.md).
+
 Suggested REST shape. If you prefer one aggregated endpoint per page, keep the
 payload shapes identical.
 
@@ -71,7 +73,7 @@ payload shapes identical.
 **Refresh:** every **60s** (poll) or push on regime change.
 **Null is a first-class response** — render the "no active event" state.
 
-### `GET /api/events/:id/overview` → `OverviewSnapshot`
+### `GET /api/events/:id/overview?view=2` → `OverviewSnapshot`
 **Feeds:** the entire Overview page.
 **Refresh:** every **60s**. Recompute on the model cadence (15m), interpolate nothing.
 **Cost note:** this is a full-universe aggregate. Compute it once per model tick
@@ -82,10 +84,16 @@ Contains: `event`, `breadth` (6 metrics + 48h timeline at 15m = 192 points),
 
 Distribution bucket boundaries are **fixed** — do not make them adaptive, the UI
 labels them:
-- recovery: `<20 | 20-50 | 50-80 | 80-100 | >100`
-- crash: `15-20 (MILD) | 20-30 (CRASH) | 30-50 (SEVERE) | >50 (EXTREME)`
+- recovery: `<20 | 20-50 | 50-80 | 80-100 | ≥100`
+- crash: `15-20 (MILD) | 20-30 (CRASH) | 30-50 (SEVERE) | ≥50 (EXTREME)`
 
-### `POST /api/events/:id/rotation` → `RotationPage`
+Each bucket holds `lower <= value < upper`, so exactly 100% recovery and an
+exactly 50% drawdown fall in the last bucket. An open end is `null`, never
+`Infinity`, which JSON cannot carry. The first recovery bucket has `lower: null`
+because recovery can be negative. Recovery statistics keep their sign. Crash
+statistics are drawdown depths: a median of `18.7` means −18.7%.
+
+### `POST /api/events/:id/rotation?view=2` → `RotationPage`
 Body is `RotationQuery`. POST because the filter set is structured.
 **Feeds:** the Rotation ranking table + its footer aggregates.
 **Refresh:** metric recompute every **15m** (model tick); `lastPrice` and
@@ -112,12 +120,26 @@ scanning loop instant.
   `crashLowAt`, not at a universe-wide timestamp.
 - `recoveryPath` — one point per bar since the structural low.
 
-### `GET /api/events/:id/map?sector=` → `{ points, quadrants }`
+### `GET /api/events/:id/map?view=2&sector=` → `{ points, quadrants }`
 **Feeds:** Market Map.
 **Refresh:** **60s**. Derived from the same model tick as rotation — the two
 screens must never disagree.
 
-Quadrant split is fixed at `recoveryPercentile = 50` and `deleveragingAlpha = 0`.
+- `x` is `recoveryPercentile`. Equal recoveries share the mid-rank percentile, so
+  a one-symbol or fully tied event sits at 50.
+- `y` is `momentum1hVsEventPct`: the trailing 1h close-to-close return minus the
+  event cohort median, in percentage points. Every symbol is read at the same two
+  closed bars. `y` must never be derived from recovery, which `x` already ranks.
+- `y` is `null` when a symbol lacks either close, or when the event was archived
+  before the field existed. Return the point as `UNAVAILABLE`. Never send zero.
+- Both axes are relative to the whole event. Sector and liquidity filters remove
+  points without moving the rest.
+
+`quadrants` always has six rows: the four sides of the two medians
+(`HIGH_RECOVERY_1H_ABOVE`, `HIGH_RECOVERY_1H_BELOW`, `LOW_RECOVERY_1H_ABOVE`,
+`LOW_RECOVERY_1H_BELOW`), `NEUTRAL` for `x = 50` or `y = 0`, and `UNAVAILABLE`.
+Counts sum to the number of points. A median is `null` when there is nothing to
+measure. The names describe two readings and carry no forecast or trade signal.
 
 ### `GET/PUT /api/watchlist` → `string[]`
 Per user. **Refresh:** on demand.

@@ -1,3 +1,4 @@
+import { VenueRegimeMonitor } from '../domain/regimeEvidence.ts'
 import type { StorageRepositories, VenueId } from '../storage/types.ts'
 import type {
   NormalizedDepth, NormalizedFunding, NormalizedInstrument, NormalizedOpenInterest,
@@ -112,6 +113,8 @@ function selectTracked(instruments: NormalizedInstrument[], bases: ReadonlySet<s
 export class MultiVenueFeedManager {
   // Resolving the engine here reports a missing or outdated module at startup.
   readonly computeEngine = venueCore() ? 'rust-wasm' : 'ts'
+  private monitor = new VenueRegimeMonitor()
+  regimeEvidence() { return this.monitor.read(this.now(), this.config.restPollMs) }
   private readonly config: MultiVenueFeedConfig
   private readonly runtimes: VenueRuntime[]
   private timer: ReturnType<typeof setInterval> | null = null
@@ -152,6 +155,7 @@ export class MultiVenueFeedManager {
 
   stop(): void {
     this.started = false
+    this.monitor = new VenueRegimeMonitor()
     if (this.timer) clearInterval(this.timer)
     this.timer = null
     for (const runtime of this.runtimes) {
@@ -167,7 +171,9 @@ export class MultiVenueFeedManager {
     const startedAt = this.now()
     this.lastRefreshStartedAt = startedAt
     this.refreshCycles += 1
-    this.refreshing = Promise.allSettled(this.runtimes.map((runtime) => this.refreshVenue(runtime))).then(() => undefined)
+    const monitor = this.monitor
+    const spots = new Map<string, NormalizedTicker>()
+    this.refreshing = Promise.allSettled(this.runtimes.map(runtime => this.refreshVenue(runtime, spots))).then(() => undefined)
     try {
       await this.refreshing
     } finally {
@@ -175,6 +181,7 @@ export class MultiVenueFeedManager {
       this.lastRefreshDurationMs = this.lastRefreshCompletedAt - startedAt
       this.refreshing = null
       const snapshot = this.snapshot()
+      monitor.observe(snapshot.feeds, spots, snapshot.computedAt, this.config.restPollMs)
       operationalLog('INFO', 'venue_collection.completed', {
         durationMs: this.lastRefreshDurationMs,
         venues: snapshot.venues.map((venue) => ({
@@ -237,7 +244,7 @@ export class MultiVenueFeedManager {
     }
   }
 
-  private async refreshVenue(runtime: VenueRuntime): Promise<void> {
+  private async refreshVenue(runtime: VenueRuntime, spots: Map<string, NormalizedTicker>): Promise<void> {
     try {
       if (runtime.selected.length === 0) {
         const discovered = await runtime.adapter.getInstruments()
@@ -251,7 +258,19 @@ export class MultiVenueFeedManager {
         })
       }
       this.ensureStream(runtime)
-      const successes = await Promise.all(runtime.selected.map((instrument) => this.refreshInstrument(runtime, instrument)))
+      // A spot comparison must match the perpetual by venue, base and quote.
+      // Its absence never downgrades or replaces the primary feed.
+      const [successes] = await Promise.all([
+        Promise.all(runtime.selected.map(instrument => this.refreshInstrument(runtime, instrument))),
+        Promise.allSettled(runtime.selected.map(async instrument => {
+          if (instrument.marketType !== 'PERPETUAL') return
+          const spot = runtime.instruments.find(s => s.marketType === 'SPOT' && s.status === 'TRADING'
+            && s.base === instrument.base && s.quote === instrument.quote && s.venue === instrument.venue)
+          if (!spot) return
+          const result = await runtime.adapter.getTicker(spot)
+          if (result.status === 'SUPPORTED' && result.data.instrumentId === spot.id) spots.set(instrument.id, result.data)
+        })),
+      ])
       if (!successes.some(Boolean)) throw new Error('no successful REST market data responses')
       runtime.restLastSuccessfulAt = this.now()
       runtime.restError = null

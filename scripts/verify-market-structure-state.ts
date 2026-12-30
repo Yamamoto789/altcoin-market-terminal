@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regimeEvidence } from '../server/domain/regimeEvidence.ts'
 import Fastify from 'fastify'
 import type { MarketCandle } from '../server/binance/types.ts'
 import { registerRoutes } from '../server/api/routes.ts'
@@ -77,6 +78,19 @@ function fixture(options: {
   }
 }
 
+// Only complete, aligned observations qualify. A falling price alone is insufficient.
+for (const side of ['LONG', 'SHORT'] as const) {
+  const input = fixture({endPrice: side === 'LONG' ? 96 : 104, endOi: 97, fundingRate: 0.0001, takerBuyRatio: 0.55,
+    liquidations: [1,2,3].map(i => ({ ...shortLiquidation(1500), side, exchangeTimestamp: evaluationAt - i * interval }))})
+  const result = buildMarketStructureState(input)
+  const signals = regimeEvidence([result], evaluationAt, evaluationAt).signals.map(s => s.signal)
+  assert.ok(signals.includes(side === 'LONG' ? 'LONG_LIQUIDATION_CASCADE' : 'SHORT_SQUEEZE'))
+  assert.equal(signals.includes('DELEVERAGING'), side === 'LONG')
+  assert.equal(regimeEvidence([result], evaluationAt - 1, evaluationAt).structureCount, 0)
+  assert.equal(regimeEvidence([result], evaluationAt, evaluationAt + 21 * 60_000).structureCount, 0)
+  assert.equal(regimeEvidence([buildMarketStructureState({...input, openInterest: []})], evaluationAt, evaluationAt).signals.length, 0)
+  assert.equal(regimeEvidence([buildMarketStructureState({...input, liquidationCoverageFrom: windowStart + interval})], evaluationAt, evaluationAt).liquidationCount, 0)
+}
 const riskRebuild = buildMarketStructureState(fixture({
   endPrice: 102, endOi: 102, fundingRate: 0.0002, takerBuyRatio: 0.55,
 }))
@@ -104,6 +118,8 @@ const neutral = buildMarketStructureState(fixture({
   endPrice: 100.6, endOi: 100.5, fundingRate: 0.0002, takerBuyRatio: 0.5,
 }))
 assert.equal(neutral.state, 'NEUTRAL')
+assert.deepEqual(regimeEvidence([riskRebuild, shortCovering, leveragedChase, failedRecovery, neutral],
+  evaluationAt, evaluationAt).signals.map(s => s.signal), ['RISK_REBUILD','SHORT_COVERING','LEVERAGED_RALLY','FAILED_RECOVERY'])
 
 const configured = buildMarketStructureState(fixture({
   endPrice: 102, endOi: 102, fundingRate: 0.0002, takerBuyRatio: 0.55,

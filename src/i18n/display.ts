@@ -15,7 +15,7 @@ const ZH_TW: Record<string, string> = {
   GOOD: '良好', DEGRADED: '部分異常', UNAVAILABLE: '無法取得', UNUSABLE: '不可用', ACTIVE: '進行中', INACTIVE: '未觸發', CLOSED: '已結束', CONNECTED: '已連線', DISCONNECTED: '已斷線',
   ERROR: '錯誤', LOADING: '載入中', UNKNOWN: '未知', ACTIVE_EVENT: '當前事件', HISTORICAL_EVENT: '歷史事件', INITIALIZING: '初始化中', HEALTHY: '正常', EMPTY: '無資料', AVAILABLE: '可用',
   TRIGGERED: '已觸發', ACKNOWLEDGED: '已確認', PRESENT: '有資料', ABSENT: '無資料', RUNNING: '運作中', SHUTTING_DOWN: '關閉中', STOPPED: '已停止', ALIGNED: '週期一致', MISMATCH: '週期不一致',
-  MARKET_STRESS_EVENT_DETECTED: '偵測到去槓桿事件', SYMBOL_CROSSES_EMA200: '標的穿越 EMA200', SYMBOL_RECOVERY_THRESHOLD: '收復率達到門檻', WATCHLIST_CONDITION: '自選清單變動', FUNDING_EXTREME: '資金費率達極端值', OI_REGIME_CHANGE: '未平倉量大幅變動', CROSS_EXCHANGE_OPPORTUNITY: '跨所套利機會',
+  MARKET_STRESS_EVENT_DETECTED: '偵測到回撤事件', SYMBOL_CROSSES_EMA200: '標的穿越 EMA200', SYMBOL_RECOVERY_THRESHOLD: '收復率達到門檻', WATCHLIST_CONDITION: '自選清單變動', FUNDING_EXTREME: '資金費率達極端值', OI_REGIME_CHANGE: '未平倉量大幅變動', CROSS_EXCHANGE_OPPORTUNITY: '跨所套利機會',
 }
 
 const ZH_CN: Record<string, string> = {
@@ -24,7 +24,7 @@ const ZH_CN: Record<string, string> = {
   GOOD: '良好', DEGRADED: '部分异常', UNAVAILABLE: '无法获取', UNUSABLE: '不可用', ACTIVE: '进行中', INACTIVE: '未触发', CLOSED: '已结束', CONNECTED: '已连接', DISCONNECTED: '已断开',
   ERROR: '错误', LOADING: '加载中', UNKNOWN: '未知', ACTIVE_EVENT: '当前事件', HISTORICAL_EVENT: '历史事件', INITIALIZING: '初始化中', HEALTHY: '正常', EMPTY: '无数据', AVAILABLE: '可用',
   TRIGGERED: '已触发', ACKNOWLEDGED: '已确认', PRESENT: '有数据', ABSENT: '无数据', RUNNING: '运行中', SHUTTING_DOWN: '正在关闭', STOPPED: '已停止', ALIGNED: '周期一致', MISMATCH: '周期不一致',
-  MARKET_STRESS_EVENT_DETECTED: '检测到去杠杆事件', SYMBOL_CROSSES_EMA200: '标的穿越 EMA200', SYMBOL_RECOVERY_THRESHOLD: '收复率达到阈值', WATCHLIST_CONDITION: '自选列表变动', FUNDING_EXTREME: '资金费率达极端值', OI_REGIME_CHANGE: '持仓量大幅变动', CROSS_EXCHANGE_OPPORTUNITY: '跨所套利机会',
+  MARKET_STRESS_EVENT_DETECTED: '检测到回撤事件', SYMBOL_CROSSES_EMA200: '标的穿越 EMA200', SYMBOL_RECOVERY_THRESHOLD: '收复率达到阈值', WATCHLIST_CONDITION: '自选列表变动', FUNDING_EXTREME: '资金费率达极端值', OI_REGIME_CHANGE: '持仓量大幅变动', CROSS_EXCHANGE_OPPORTUNITY: '跨所套利机会',
 }
 
 export const ENUM_LABELS: Record<Locale, Record<string, string>> = { en: EN, 'zh-TW': ZH_TW, 'zh-CN': ZH_CN }

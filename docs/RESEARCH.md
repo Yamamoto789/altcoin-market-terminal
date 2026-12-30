@@ -1,5 +1,7 @@
 # Research methodology
 
+New recovery-2 summaries exclude undefined Spearman correlations when either series is constant. A genuine zero correlation remains in the sample. A quintile cutoff includes every tied member. If the two tails overlap, the spread is undefined. The [market regime rules](REGIME_V2.md) have separate synthetic checks. Previously published frozen results below have not been recomputed.
+
 The research subsystem evaluates whether descriptive recovery measurements contain repeatable forward relative-strength information. It is separate from the live monitoring terminal and does not establish a trading strategy.
 
 ## Development and frozen specification

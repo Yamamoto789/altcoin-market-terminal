@@ -104,6 +104,8 @@ export function recoveryColor(recoveryPct: number): string {
 const REGIME_CLASS: Record<MarketRegime, string> = {
   FOMO: 'b-fomo',
   DELEVERAGING: 'b-delev',
+  LOW_RECOVERY: 'b-delev',
+  ADVANCED_RECOVERY: 'b-rot',
   EARLY_RECOVERY: 'b-early',
   BROAD_RECOVERY: 'b-broad',
   ROTATION: 'b-rot',
@@ -111,7 +113,9 @@ const REGIME_CLASS: Record<MarketRegime, string> = {
 }
 const REGIME_LABEL: Record<MarketRegime, string> = {
   FOMO: 'FOMO',
-  DELEVERAGING: 'DELEVERAGING',
+  DELEVERAGING: 'LEGACY DRAWDOWN',
+  LOW_RECOVERY: 'LOW RECOVERY',
+  ADVANCED_RECOVERY: 'ADVANCED RECOVERY',
   EARLY_RECOVERY: 'EARLY RECOVERY',
   BROAD_RECOVERY: 'BROAD RECOVERY',
   ROTATION: 'ROTATION',
@@ -121,6 +125,8 @@ const REGIME_LABEL: Record<MarketRegime, string> = {
 const REGIME_INK: Record<MarketRegime, [string, string]> = {
   FOMO: ['#3B2E5C', '#9182BA'],
   DELEVERAGING: ['#5C2C29', '#B97772'],
+  LOW_RECOVERY: ['#5C2C29', '#B97772'],
+  ADVANCED_RECOVERY: ['#22765A', '#43C892'],
   EARLY_RECOVERY: ['#5C3E22', '#A9845A'],
   BROAD_RECOVERY: ['#5A4A20', '#9C8A52'],
   ROTATION: ['#43C892', '#43C892'],
@@ -132,16 +138,6 @@ export const regimeInk = (r: MarketRegime, active: boolean): [string, string] =>
   const [bar, fg] = REGIME_INK[r] ?? ['#1A2027', '#7E8796']
   return active ? [fg, fg] : [bar, fg]
 }
-/** Fixed display order of the regime path. */
-export const REGIME_ORDER: MarketRegime[] = [
-  'FOMO',
-  'DELEVERAGING',
-  'EARLY_RECOVERY',
-  'BROAD_RECOVERY',
-  'ROTATION',
-  'RISK_OFF',
-]
-
 /* ── market structure ──────────────────────────────────────────────── */
 
 export const STRUCTURE_BADGE = {
@@ -156,30 +152,42 @@ export const STRUCTURE_BADGE = {
 /* ── quadrants + sectors ───────────────────────────────────────────── */
 
 const QUADRANT_META: Record<Quadrant, { label: string; color: string; blurb: string }> = {
-  LEADER: {
-    label: 'LEADER',
+  HIGH_RECOVERY_1H_ABOVE: {
+    label: 'HIGHER · 1H ABOVE',
     color: '#43C892',
-    blurb: 'Fast recovery and positive deleveraging alpha. Capital is being absorbed here.',
+    blurb: 'Recovery in the upper half of the event. 1h price change above the event median.',
   },
-  MARKET_BETA: {
-    label: 'MARKET BETA',
+  HIGH_RECOVERY_1H_BELOW: {
+    label: 'HIGHER · 1H BELOW',
     color: '#C99A3A',
-    blurb: 'Recovered with the tape, no idiosyncratic edge. Pure beta exposure.',
+    blurb: 'Recovery in the upper half of the event. 1h price change below the event median.',
   },
-  EARLY_TURN: {
-    label: 'EARLY TURN',
+  LOW_RECOVERY_1H_ABOVE: {
+    label: 'LOWER · 1H ABOVE',
     color: '#5B93C4',
-    blurb: 'Lagging the tape but outperforming its own peer group — rotation candidate.',
+    blurb: 'Recovery in the lower half of the event. 1h price change above the event median.',
   },
-  LAGGARD: {
-    label: 'LAGGARD',
+  LOW_RECOVERY_1H_BELOW: {
+    label: 'LOWER · 1H BELOW',
     color: '#DB6660',
-    blurb: 'Slow recovery and negative alpha. Bid has left; no structural repair.',
+    blurb: 'Recovery in the lower half of the event. 1h price change below the event median.',
+  },
+  NEUTRAL: {
+    label: 'ON A MEDIAN',
+    color: '#8A94A2',
+    blurb: 'Level with the event on at least one axis, including ties.',
+  },
+  UNAVAILABLE: {
+    label: 'NO 1H DATA',
+    color: '#8A94A2',
+    blurb: 'No aligned 1h price change. Counted but not plotted.',
   },
 }
 export const quadrantMeta = (q: Quadrant) => QUADRANT_META[q]
 /** Reading order matches the plot: top-left, top-right, bottom-left, bottom-right. */
-export const QUADRANT_GRID: Quadrant[] = ['EARLY_TURN', 'LEADER', 'LAGGARD', 'MARKET_BETA']
+export const QUADRANT_GRID: Quadrant[] = ['LOW_RECOVERY_1H_ABOVE', 'HIGH_RECOVERY_1H_ABOVE', 'LOW_RECOVERY_1H_BELOW', 'HIGH_RECOVERY_1H_BELOW']
+/** Counted beside the plot because neither belongs to a quadrant. */
+export const QUADRANT_REST: Quadrant[] = ['NEUTRAL', 'UNAVAILABLE']
 
 const SECTOR_COLOR: Record<Sector, string> = {
   L1: '#5B93C4',

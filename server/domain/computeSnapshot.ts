@@ -1,3 +1,5 @@
+import { broadConditionMet } from './eventDetector.ts'
+import { recoveryHistory } from './recoveryHistory.ts'
 import { typescriptMath, type MarketMath } from '../compute/marketMath.ts'
 import type { RecoveryModelConfig } from '../config/model.ts'
 import { analyzeRecoveryUniverse, materializeChart, NoActiveEventError, type AnalysisInput } from './analysis.ts'
@@ -17,8 +19,13 @@ export function computeSnapshot(
     const analysis = analyzeRecoveryUniverse(input, config, true, math)
     const { details, ...summary } = analysis
     if (!analysis.assets.length) return { market, kind: 'pending' as const, analysis: summary }
-    const event = buildEvent(analysis.eventStart, analysis.stressPeakAt, analysis.assets, analysis.details, config, analysis.eventDetectedAt)
-    const overview = buildOverview(event, analysis.assets, details)
+    const history = recoveryHistory(analysis.assets, details, analysis.eventStart, analysis.eventDetectedAt, config)
+    if (!history.phases.length) return { market, kind: 'pending' as const, analysis: summary }
+    const event = buildEvent(analysis.eventStart, analysis.stressPeakAt, analysis.assets, analysis.details, config, analysis.eventDetectedAt, history)
+    const trigger = analysis.eventStartDiagnostic
+    event.pressure = { eligible: trigger.eligibleSymbols, total: trigger.totalSymbols, down10Pct: trigger.breadthDown10Pct,
+      scope: broadConditionMet(trigger, config.eventStress) ? 'BROAD' : 'CONCENTRATED' }
+    const overview = buildOverview(event, analysis.assets, details, history.timeline)
     const encoded = new Map<string, string>()
     for (const [symbol, detail] of details) {
       materializeChart(detail)

@@ -123,9 +123,27 @@ function sectorPaths(drafts: Draft[], interval: number, math: MarketMath) {
       }
     }
     const comparable = peers.filter(d => d.asset.relative.vsSectorPct !== null)
-    for (const ranked of rankDescending(comparable, d => d.asset.relative.vsSectorPct!, d => d.asset.symbol)) {
+    for (const ranked of rankDescending(comparable, d => tieKey(d.asset.relative.vsSectorPct!), d => d.asset.symbol)) {
       ranked.item.asset.relative.sectorRank = ranked.rank
     }
+  }
+}
+
+// Drop float noise so equal moves at different price scales still tie.
+const tieKey = (value: number) => Math.round(value * 1e9) / 1e9 || 0
+
+// Event map input. Every member is read at the same two closes, one hour apart.
+// A symbol without both closes stays null and does not affect the median.
+function eventMomentum(drafts: Draft[], interval: number) {
+  const hour = 3_600_000
+  const at = Math.max(...drafts.map(d => d.candles.at(-1)!.t))
+  const returns = drafts.map(({ candles }) => {
+    const last = candles.at(-1)!, base = candles.at(-1 - hour / interval)
+    return last.t === at && base?.t === at - hour && base.c > 0 ? (last.c - base.c) / base.c * 100 : null
+  })
+  const center = median(returns.filter((value): value is number => value !== null))
+  for (const [index, value] of returns.entries()) {
+    drafts[index].asset.relative.momentum1hVsEventPct = value === null ? null : tieKey(value - center)
   }
 }
 
@@ -289,7 +307,7 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
         t80Hours: milestones[80].hours, t100Hours: milestones[100].hours,
         pathEfficiency: pathEfficiency(closes, structuralLowIndex), state: recoveryState(last.c, fomoHigh, recoveryPct),
       },
-      relative: { vsBtcPct: null, vsEthPct: null, vsSectorPct: null, deleveragingAlphaPct: 0, alphaZ: 0, sectorRank: 0, sectorSize: 0 },
+      relative: { vsBtcPct: null, vsEthPct: null, vsSectorPct: null, deleveragingAlphaPct: 0, alphaZ: 0, momentum1hVsEventPct: null, sectorRank: 0, sectorSize: 0 },
       trend: {
         ema20: latestEma20, ema200: latestEma200, aboveEma20: last.c > latestEma20, aboveEma200: last.c > latestEma200,
         state: trendState, ema200TestedAt: interactions.ema200TestedAt, ema200ReclaimedAt: interactions.ema200ReclaimedAt, ema200RejectedAt: interactions.ema200RejectedAt,
@@ -316,10 +334,10 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
   const recoveries = drafts.map((draft) => draft.asset.recovery.recoveryPct)
   const drawdowns = drafts.map((draft) => draft.asset.crash.drawdownPct)
   const medianRecovery = median(recoveries)
-  for (const ranked of rankDescending(drafts, (draft) => draft.asset.recovery.recoveryPct, (draft) => draft.asset.symbol)) {
+  for (const ranked of rankDescending(drafts, (draft) => tieKey(draft.asset.recovery.recoveryPct), (draft) => draft.asset.symbol)) {
     ranked.item.asset.recovery.recoveryRank = ranked.rank
     ranked.item.asset.recovery.recoveryPercentile = ranked.percentile
-    ranked.item.asset.rotationRank = ranked.rank
+    ranked.item.asset.rotationRank = ranked.order
   }
   const btc = benchmark(input.candles.get('BTCUSDT'))
   const eth = benchmark(input.candles.get('ETHUSDT'))
@@ -348,6 +366,7 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     }
   }
   sectorPaths(drafts, config.intervalMs, math)
+  eventMomentum(drafts, config.intervalMs)
 
   const assets = drafts.map((draft) => draft.asset).sort((a, b) => a.rotationRank - b.rotationRank)
   return {

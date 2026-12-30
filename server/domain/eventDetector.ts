@@ -121,7 +121,7 @@ function conditionCount(diagnostic: Omit<MarketStressDiagnostic, 'conditionsMet'
   return values.filter(([configured, met]) => configured !== undefined && met).length
 }
 
-function broadConditionMet(diagnostic: Omit<MarketStressDiagnostic, 'conditionsMet' | 'stressActive'>, stress: EventStressConfig): boolean {
+export function broadConditionMet(diagnostic: Omit<MarketStressDiagnostic, 'conditionsMet' | 'stressActive'>, stress: EventStressConfig): boolean {
   return (stress.medianDrawdownPct !== undefined && diagnostic.medianDrawdownPct <= stress.medianDrawdownPct) ||
     (stress.breadthDown10Pct !== undefined && diagnostic.breadthDown10Pct >= stress.breadthDown10Pct)
 }

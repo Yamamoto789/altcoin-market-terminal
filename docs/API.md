@@ -84,6 +84,12 @@ With a positive floor, symbols without 24-hour quote volume are excluded.
 The points and quadrant statistics use the same filtered sample. Omit the
 parameter or use zero to show all available points in the selected sector.
 
+### Recovery-2 views
+
+`GET /api/market/status` includes `data.regimeV2` with four windows and separately timed contract evidence. See [the rule reference](REGIME_V2.md) and [field types](../handoff/regime.ts).
+
+Add `view=2` to event overview, rotation (GET or POST) and map queries to request the current display model. The default v1 projection retains numeric placeholders for empty sectors and rotation summaries and the original recovery-alpha map. Always inspect the corresponding counts. The new view preserves missing values as null and maps recovery percentile against 1h return minus the event median in percentage points. Positions on a boundary are neutral. Missing 1h readings are unavailable and have no y coordinate. Point size is nullable. Archived payloads keep their original observations.
+
 ## Version discovery
 
 `GET /api/version` is available before the first market snapshot. It returns a
@@ -94,7 +100,7 @@ storage is unavailable. Check `/api/health` separately for feed readiness.
 {
   "softwareVersion": "1.0.2",
   "apiVersion": 1,
-  "modelVersion": "recovery-1",
+  "modelVersion": "recovery-2",
   "schemaVersion": 5
 }
 ```
