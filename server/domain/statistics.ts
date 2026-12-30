@@ -21,9 +21,15 @@ export function mad(values: number[]): number {
   return median(values.map((value) => Math.abs(value - center)))
 }
 
+// A cross-section has one center and dispersion, shared by every member.
+export function robustNormalizer(population: number[]) {
+  const center = median(population)
+  const deviation = median(population.map(value => Math.abs(value - center)))
+  return (value: number) => deviation === 0 ? 0 : (0.67448975 * (value - center)) / deviation
+}
+
 export function robustZ(value: number, population: number[]): number {
-  const deviation = mad(population)
-  return deviation === 0 ? 0 : (0.67448975 * (value - median(population))) / deviation
+  return robustNormalizer(population)(value)
 }
 
 export interface RankedValue<T> {

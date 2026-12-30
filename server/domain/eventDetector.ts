@@ -1,6 +1,7 @@
 import type { MarketCandle } from '../binance/types.ts'
 import type { EventOnsetConfig, EventStressConfig } from '../config/model.ts'
-import { mad, median, percentile } from './statistics.ts'
+import { typescriptMath, type MarketMath } from '../compute/marketMath.ts'
+import { median } from './statistics.ts'
 
 export interface MarketStressDiagnostic {
   /** Legacy bar-open label. Prefer the explicit time fields below. */
@@ -128,17 +129,12 @@ function broadConditionMet(diagnostic: Omit<MarketStressDiagnostic, 'conditionsM
 export function stressDiagnosticFromValues(input: {
   barOpenAt: number; barCloseAt: number; values: number[]; totalSymbols: number
   stress: EventStressConfig; minCoveragePct: number
-}): MarketStressDiagnostic {
+}, math: MarketMath = typescriptMath): MarketStressDiagnostic {
   const eligibleSymbols = input.values.length
   const coveragePct = input.totalSymbols ? eligibleSymbols / input.totalSymbols * 100 : 0
   const base = {
     timestamp: input.barOpenAt, barOpenAt: input.barOpenAt, barCloseAt: input.barCloseAt, knownAt: input.barCloseAt,
-    medianDrawdownPct: median(input.values), drawdownP25Pct: percentile(input.values, 0.25), drawdownP10Pct: percentile(input.values, 0.10),
-    breadthDown10Pct: eligibleSymbols ? input.values.filter((value) => value <= -10).length / eligibleSymbols * 100 : 0,
-    breadthDown15Pct: eligibleSymbols ? input.values.filter((value) => value <= -15).length / eligibleSymbols * 100 : 0,
-    breadthDown20Pct: eligibleSymbols ? input.values.filter((value) => value <= -20).length / eligibleSymbols * 100 : 0,
-    breadthDown30Pct: eligibleSymbols ? input.values.filter((value) => value <= -30).length / eligibleSymbols * 100 : 0,
-    crossSectionDispersion: mad(input.values), eligibleSymbols, totalSymbols: input.totalSymbols, coveragePct,
+    ...math.stress(input.values, input.barOpenAt), eligibleSymbols, totalSymbols: input.totalSymbols, coveragePct,
     sufficientCoverage: coveragePct >= input.minCoveragePct,
   }
   const conditionsMet = conditionCount(base, input.stress)
@@ -148,31 +144,21 @@ export function stressDiagnosticFromValues(input: {
 
 export function marketStressDiagnostics(
   series: Map<string, MarketCandle[]>, windowBars: number, stress: EventStressConfig, minCoveragePct: number,
-  totalSymbols = series.size, intervalMs = 15 * 60_000,
+  totalSymbols = series.size, intervalMs = 15 * 60_000, math: MarketMath = typescriptMath,
 ): MarketStressDiagnostic[] {
   const crossSections = new Map<number, { values: number[]; closeAt: number }>()
   for (const candles of series.values()) {
-    const deque: number[] = []
-    let first = 0
-    const gapPrefix = [0]
+    const values = math.drawdowns(candles, windowBars, intervalMs)
     for (let index = 0; index < candles.length; index += 1) {
-      gapPrefix.push(gapPrefix[index] + (index > 0 && candles[index].t - candles[index - 1].t !== intervalMs ? 1 : 0))
-      while (first < deque.length && deque[first] <= index - windowBars) first += 1
-      while (deque.length > first && candles[deque.at(-1)!].h <= candles[index].h) deque.pop()
-      deque.push(index)
-      if (index < windowBars - 1) continue
-      const from = index - windowBars + 1
-      if (gapPrefix[index + 1] - gapPrefix[from + 1] > 0) continue
-      const high = candles[deque[first]].h
-      if (high <= 0) continue
+      if (Number.isNaN(values[index])) continue
       const current = crossSections.get(candles[index].t) ?? { values: [], closeAt: candles[index].closeTime }
-      current.values.push((candles[index].c - high) / high * 100)
+      current.values.push(values[index])
       current.closeAt = Math.max(current.closeAt, candles[index].closeTime)
       crossSections.set(candles[index].t, current)
     }
   }
   return [...crossSections].sort(([a], [b]) => a - b).map(([timestamp, crossSection]) =>
-    stressDiagnosticFromValues({ barOpenAt: timestamp, barCloseAt: crossSection.closeAt, values: crossSection.values, totalSymbols, stress, minCoveragePct }),
+    stressDiagnosticFromValues({ barOpenAt: timestamp, barCloseAt: crossSection.closeAt, values: crossSection.values, totalSymbols, stress, minCoveragePct }, math),
   )
 }
 
@@ -324,8 +310,8 @@ export function recordCooldownStress(
 
 const align = (timestamp: number, intervalMs: number) => Math.floor(timestamp / intervalMs) * intervalMs
 
-export function detectEvent(series: Map<string, MarketCandle[]>, options: DetectEventOptions): { event: EventEpisode | null; diagnostics: MarketStressDiagnostic[]; episodes: EventEpisode[] } {
-  const diagnostics = marketStressDiagnostics(series, options.windowBars, options.stress, options.minCoveragePct, options.totalSymbols, options.intervalMs)
+export function detectEvent(series: Map<string, MarketCandle[]>, options: DetectEventOptions, math: MarketMath = typescriptMath): { event: EventEpisode | null; diagnostics: MarketStressDiagnostic[]; episodes: EventEpisode[] } {
+  const diagnostics = marketStressDiagnostics(series, options.windowBars, options.stress, options.minCoveragePct, options.totalSymbols, options.intervalMs, math)
   const episodes = detectEventEpisodes(diagnostics, options.exitConfirmBars, options.onset, options.cooldownBars)
   if (options.manualStartAt === null) return { event: episodes.at(-1) ?? null, diagnostics, episodes }
   const onsetOpenAt = align(options.manualStartAt, options.intervalMs)

@@ -27,6 +27,12 @@ docker exec "$container" node --input-type=module -e '
           version.apiVersion !== 1 || !version.modelVersion || !(version.schemaVersion > 0)) {
         throw new Error("Unexpected version metadata")
       }
+      const status = await (await fetch("http://127.0.0.1:8787/api/system/operations", { signal: AbortSignal.timeout(2000) })).json()
+      if (status.snapshot?.operations?.compute?.engine !== "native" ||
+          status.collection?.computeEngine !== "rust-wasm" ||
+          status.opportunities?.operations?.computeEngine !== "rust-wasm") {
+        throw new Error("Expected native snapshot and Wasm venue engines")
+      }
       break
     }
     if (Date.now() >= deadline) throw new Error("API startup timed out")

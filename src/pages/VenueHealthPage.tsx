@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { OrderPanel, ReplayPanel } from '@/components/BookHistory'
+import { VenueBookPanel } from '@/components/VenueBookPanel'
 import { zhText } from '@/i18n/labels'
 import { AppShell } from '@/components/shell/AppShell'
 import { Badge, Panel } from '@/components/primitives'
@@ -37,6 +40,7 @@ const venueForOrigin = (origin: unknown): VenueId | null => {
 
 export default function VenueHealthPage() {
   const repo = useRepository()
+  const [tab, setTab] = useState(0)
   const { locale } = useI18n()
   const status = usePollingSnapshot(repo.getVenueStatus ? () => repo.getVenueStatus!() : undefined, 'venue-status', 10_000)
   const quality = usePollingSnapshot(repo.getDataQuality ? () => repo.getDataQuality!() : undefined, 'data-quality', 10_000)
@@ -61,6 +65,14 @@ export default function VenueHealthPage() {
   ]}>
     <SnapshotNotice title={zh ? zhText(locale, '部分交易所狀態無法更新') : 'Some venue health data could not be refreshed'} results={[status, quality, operations]} />
 
+    {repo.getVenueBook && <div className="flex shrink-0 flex-wrap gap-x-4 border-b border-rule-2 bg-panel px-4 text-[11px]">
+      {[zh ? zhText(locale, '連線狀態') : 'Connections', locale === 'zh-TW' ? 'L2 訂單簿' : zh ? 'L2 订单簿' : 'L2 Order Book',
+        zh ? 'L2 回放' : 'L2 Replay',
+        locale === 'zh-TW' ? 'L3 逐筆委託' : zh ? 'L3 逐笔委托' : 'L3 Orders', zh ? 'L3 回放' : 'L3 Replay'].map((label, i) =>
+        <button key={label} aria-pressed={tab === i} className="cursor-pointer border-b-2 border-transparent py-2 text-ink-3 aria-pressed:border-current aria-pressed:text-ink-hi"
+          onClick={() => setTab(i)}>{label}</button>)}
+    </div>}
+    {tab === 4 ? <ReplayPanel key="L3" level="L3" /> : tab === 3 ? <OrderPanel /> : tab === 2 ? <ReplayPanel key="L2" level="L2" /> : tab === 1 ? <VenueBookPanel /> : <>
     <div className="grid shrink-0 grid-cols-4 border-b border-rule-2 bg-panel">{VENUES.map((venueId) => {
       const venue = venues.find((item) => item.venue === venueId)
       const q = quality.data?.venues.find((item) => item.venue === venueId)
@@ -97,5 +109,6 @@ export default function VenueHealthPage() {
         <div className="ph"><span className="pt">{zh ? zhText(locale, '歷史覆蓋限制') : 'Historical Coverage Limits'}</span></div>{historicalRows.map((row) => <div className="mr border-b border-rule" key={row.label}><span className="mk">{row.label}</span><span className="mv text-[9.5px]">{row.value}</span></div>)}
       </Panel>
     </div>
+    </>}
   </AppShell>
 }

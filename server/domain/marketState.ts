@@ -1,7 +1,7 @@
 import type { UniverseCoverage } from '../../handoff/types.ts'
 import type { BinanceSymbol, BinanceTicker, MarketCandle } from '../binance/types.ts'
 import type { RecoveryModelConfig } from '../config/model.ts'
-import { ema } from './ema.ts'
+import { typescriptMath, type MarketMath } from '../compute/marketMath.ts'
 import { marketStressDiagnostics, type MarketStressDiagnostic } from './eventDetector.ts'
 import { median, percentile } from './statistics.ts'
 import { validClosedSeries } from './marketStructure.ts'
@@ -136,10 +136,11 @@ function countMetric(states: AlwaysOnSymbolState[], predicate: (state: AlwaysOnS
   return { count, universeSize: eligible.length, pct: eligible.length ? count / eligible.length * 100 : null, totalUniverseSize: universeSize }
 }
 
-function symbolState(instrument: BinanceSymbol, candles: MarketCandle[], ticker: BinanceTicker | undefined): AlwaysOnSymbolState {
+function symbolState(instrument: BinanceSymbol, candles: MarketCandle[], ticker: BinanceTicker | undefined, math: MarketMath): AlwaysOnSymbolState {
   const latest = candles.at(-1)!
-  const e20 = ema(candles.map((candle) => candle.c), 20).at(-1) ?? null
-  const e200 = ema(candles.map((candle) => candle.c), 200).at(-1) ?? null
+  const closes = candles.map(candle => candle.c)
+  const e20 = math.ema(closes, 20, candles).at(-1) ?? null
+  const e200 = math.ema(closes, 200, candles).at(-1) ?? null
   const last24h = candles.length >= 96 ? candles.slice(-96) : []
   const quoteBuy = last24h.length && last24h.every((bar) => typeof bar.takerBuyQuote === 'number'
     && bar.takerBuyQuote >= 0 && bar.takerBuyQuote <= bar.quoteVolume)
@@ -194,20 +195,20 @@ function coverageFor(input: AlwaysOnMarketInput, states: AlwaysOnSymbolState[]):
   }
 }
 
-export function buildAlwaysOnMarketSnapshot(input: AlwaysOnMarketInput, config: RecoveryModelConfig): AlwaysOnMarketSnapshot {
+export function buildAlwaysOnMarketSnapshot(input: AlwaysOnMarketInput, config: RecoveryModelConfig, math: MarketMath = typescriptMath): AlwaysOnMarketSnapshot {
   const usableSeries = new Map<string, MarketCandle[]>()
   const states: AlwaysOnSymbolState[] = []
   for (const instrument of input.ranking) {
     const candles = input.candles.get(instrument.symbol)
     if (!candles?.length || !validClosedSeries(candles, config.intervalMs)) continue
     usableSeries.set(instrument.symbol, candles)
-    states.push(symbolState(instrument, candles, input.tickers.get(instrument.symbol)))
+    states.push(symbolState(instrument, candles, input.tickers.get(instrument.symbol), math))
   }
   states.sort((a, b) => a.symbol.localeCompare(b.symbol))
   const coverage = coverageFor(input, states)
   const diagnostics = marketStressDiagnostics(
     usableSeries, Math.round(config.eventDrawdownWindowHours * 60 / 15), config.eventStress,
-    config.eventMinCoveragePct, input.ranking.length, config.intervalMs,
+    config.eventMinCoveragePct, input.ranking.length, config.intervalMs, math,
   )
   const computedAt = states.length ? Math.max(...states.map((state) => state.lastClosedAt)) : 0
   const latestStress = diagnostics.at(-1)?.knownAt === computedAt ? diagnostics.at(-1)! : null

@@ -6,10 +6,11 @@ import type { BinanceSymbol, BinanceTicker, MarketCandle } from '../binance/type
 import type { RecoveryModelConfig } from '../config/model.ts'
 import { sectorFor } from '../config/sectors.ts'
 import { findAnchors } from './anchors.ts'
-import { currentEmaState, ema, findEmaInteractions } from './ema.ts'
+import { typescriptMath, type MarketMath } from '../compute/marketMath.ts'
+import { currentEmaState, findEmaInteractions } from './ema.ts'
 import { detectEvent, worstMedianDrawdown, type MarketStressDiagnostic } from './eventDetector.ts'
 import { pathEfficiency, recoveryMilestones, recoveryRatio, recoveryState } from './recovery.ts'
-import { median, rankDescending, robustZ } from './statistics.ts'
+import { median, rankDescending, robustNormalizer, robustZ } from './statistics.ts'
 import { validateCandles } from './validation.ts'
 
 export interface AnalysisInput {
@@ -84,9 +85,8 @@ function benchmark(candles: MarketCandle[] = []) {
   }
 }
 
-// Sort one cross-section per sector, low and timestamp. Removing a member
-// shifts the two middle indices by at most one, even for tied returns.
-function sectorPaths(drafts: Draft[], interval: number) {
+// Compare only peers with prices at both endpoints of this path.
+function sectorPaths(drafts: Draft[], interval: number, math: MarketMath) {
   for (const sector of new Set(drafts.map(d => d.asset.sector))) {
     const peers = drafts.filter(d => d.asset.sector === sector)
     const groups = new Map<number, Draft[]>()
@@ -103,17 +103,20 @@ function sectorPaths(drafts: Draft[], interval: number) {
       const end = Math.max(...group.map(d => d.candles.at(-1)!.t))
       for (let t = from; t <= end; t += interval) {
         const offset = (t - from) / interval
-        const rows = aligned.flatMap(({ d, i }) => {
+        const members: Draft[] = []
+        const returns: number[] = []
+        for (const { d, i } of aligned) {
           const at = d.candles[i + offset]
+          if (!at) continue
           const base = d.candles[i].c
-          return at ? [{ d, value: (at.c - base) / base * 100 }] : []
-        }).sort((a, b) => a.value - b.value)
-        for (const [index, row] of rows.entries()) {
-          const { d, value } = row
+          members.push(d)
+          returns.push((at.c - base) / base * 100)
+        }
+        const medians = math.peerMedians(returns)
+        for (const [index, d] of members.entries()) {
           if (d.asset.crash.crashLowAt !== from) continue
-          const withoutSelf = (k: number) => rows[k < index ? k : k + 1].value
-          const mid = (rows.length - 2) / 2
-          const peerMedian = rows.length < 3 ? null : (withoutSelf(Math.floor(mid)) + withoutSelf(Math.ceil(mid))) / 2
+          const value = returns[index]
+          const peerMedian = Number.isNaN(medians[index]) ? null : medians[index]
           d.detail.relativeStrength.sectorMedian.push(peerMedian === null ? null : 100 + peerMedian)
           if (t === d.candles.at(-1)!.t) d.asset.relative.vsSectorPct = peerMedian === null ? null : value - peerMedian
         }
@@ -201,7 +204,7 @@ export function materializeChart(detail: SymbolDetail): void {
   }))
 }
 
-export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryModelConfig, deferCharts = false): AnalysisResult {
+export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryModelConfig, deferCharts = false, math: MarketMath = typescriptMath): AnalysisResult {
   const rankingSeries = new Map(input.ranking.flatMap((instrument) => {
     const candles = input.candles.get(instrument.symbol)
     return candles ? [[instrument.symbol, candles] as const] : []
@@ -217,7 +220,7 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     manualStressPeakAt: config.eventStressPeakAt,
     intervalMs: config.intervalMs,
     totalSymbols: input.ranking.length,
-  })
+  }, math)
   const prior = input.prior
   const candidate = detection.event
   const resume = prior && !candidate?.manual && (!candidate || candidate.eventDetectedAt <= prior.asOf)
@@ -253,8 +256,8 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
     if (structuralLow >= fomoHigh || drawdownPct > -config.minSymbolDrawdownPct) { excluded.set(instrument.symbol, 'drawdown below event threshold'); continue }
     const closes = candles.map((candle) => candle.c)
     const timestamps = candles.map((candle) => candle.t)
-    const e20 = ema(closes, 20)
-    const e200 = ema(closes, 200)
+    const e20 = math.ema(closes, 20, candles)
+    const e200 = math.ema(closes, 200, candles)
     const latestEma20 = e20.at(-1)
     const latestEma200 = e200.at(-1)
     if (latestEma20 === null || latestEma20 === undefined || latestEma200 === null || latestEma200 === undefined) {
@@ -321,11 +324,13 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
   const btc = benchmark(input.candles.get('BTCUSDT'))
   const eth = benchmark(input.candles.get('ETHUSDT'))
   const alphaValues = drafts.map((draft) => draft.asset.recovery.recoveryPct - medianRecovery)
+  const crashZ = robustNormalizer(drawdowns)
+  const alphaZ = robustNormalizer(alphaValues)
   for (let index = 0; index < drafts.length; index += 1) {
     const draft = drafts[index]
-    draft.asset.crash.crashZ = robustZ(draft.asset.crash.drawdownPct, drawdowns)
+    draft.asset.crash.crashZ = crashZ(draft.asset.crash.drawdownPct)
     draft.asset.relative.deleveragingAlphaPct = alphaValues[index]
-    draft.asset.relative.alphaZ = robustZ(alphaValues[index], alphaValues)
+    draft.asset.relative.alphaZ = alphaZ(alphaValues[index])
     const from = draft.asset.crash.crashLowAt
     const to = draft.candles.at(-1)!.t
     const symbolReturn = ((draft.asset.lastPrice - draft.asset.crash.structuralLow) / draft.asset.crash.structuralLow) * 100
@@ -342,7 +347,7 @@ export function analyzeRecoveryUniverse(input: AnalysisInput, config: RecoveryMo
       path.eth.push(e === null ? null : 100 + e)
     }
   }
-  sectorPaths(drafts, config.intervalMs)
+  sectorPaths(drafts, config.intervalMs, math)
 
   const assets = drafts.map((draft) => draft.asset).sort((a, b) => a.rotationRank - b.rotationRank)
   return {

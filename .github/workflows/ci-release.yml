@@ -34,12 +34,33 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - run: npm ci --no-fund --no-audit
-      - run: npm run verify
-      - name: Replay recovery and verify SQLite backups on release tags
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      - name: Test Hyperliquid deployment scripts offline
+        run: bash deploy/hyperliquid/test-offline.sh
+      - name: Build and test the Rust engines against TypeScript
         run: |
-          npm run profile:recovery
-          npm run profile:recovery -- --bars=2880
+          rustup toolchain install 1.92.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          export RUSTUP_TOOLCHAIN=1.92.0
+          cargo fmt --manifest-path rust/market-core/Cargo.toml --check
+          cargo clippy --manifest-path rust/market-core/Cargo.toml --locked --offline --all-targets -- -D warnings
+          npm run verify:core
+      - run: npm run verify
+        env:
+          AMT_COMPUTE_ENGINE: native
+      - name: Check portable and source-only fallbacks
+        run: |
+          AMT_COMPUTE_ENGINE=wasm npm run test:engine
+          AMT_COMPUTE_ENGINE=ts npm run test:engine
+          AMT_COMPUTE_ENGINE=ts npm run test:l2
+          AMT_COMPUTE_ENGINE=ts npm run test:books
+          AMT_COMPUTE_ENGINE=ts npm run test:order-sources
+          AMT_COMPUTE_ENGINE=ts npm run test:order-archive
+          AMT_COMPUTE_ENGINE=ts npm run test:opportunities
+      - name: Compare recovery to the pre-refactor output and verify SQLite backups
+        run: |
+          npm run profile:recovery -- --check-baseline
+          npm run profile:recovery -- --bars=2880 --check-baseline
+      - name: Check engine and queue telemetry in Chrome
+        run: node scripts/smoke-operations.mjs
       - name: Verify the standalone demo in Chrome
         run: |
           npm run build:demo

@@ -78,3 +78,13 @@ The deterministic test uses a temporary on-disk database and verifies migration
 idempotence, WAL, foreign keys, indexes, rollback, all repository families,
 watchlist/event/market-structure restart continuity, `null` preservation, and
 explicit corruption handling. It does not use the Internet.
+
+## Repeated ingestion and replay
+
+The candle repository keeps prepared range and upsert statements per connection.
+Overlapping REST sweeps preserve the existing `ingested_at` for an unchanged
+candle. It records when that version of the row was stored. Corrections to prices,
+volumes, trade counts, closing or known-at timestamps update the row, including
+changes between missing values and zero. Market, event and symbol snapshots skip
+identical conflict updates. New timestamps still persist according to the existing
+archive keys. These changes use schema 5 and the existing snapshot codec.

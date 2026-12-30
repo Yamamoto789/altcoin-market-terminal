@@ -1,0 +1,21 @@
+[Unit]
+Description=Hyperliquid mainnet non-validator for AMT
+Requires=amt-hl-space.timer
+Wants=amt-hl-book.service
+After=amt-hl-space.timer
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+WorkingDirectory=%h
+UMask=0077
+NoNewPrivileges=yes
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStartPre=%h/.local/bin/amt-hl-space check
+ExecStart=%h/hl-visor run-non-validator --batch-by-block --write-fills --write-order-statuses --write-raw-book-diffs --serve-info
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=90
+
+[Install]
+WantedBy=default.target

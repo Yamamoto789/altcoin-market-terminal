@@ -49,6 +49,18 @@ npm ci
 npm run dev
 ```
 
+[Rust 計算核心](docs/DEPLOYMENT.md#rust-snapshot-engine) 支援原生常駐快照 Worker 和歷史特徵平行計算。交易所行情處理和網頁 Demo 使用 WebAssembly。備妥 Rust 和 C 編譯工具後，執行 `npm run verify:core` 建置並驗證兩種模組。Docker 會自動建置。只有原始碼時仍可執行 TypeScript 版本。
+
+在連接後端的終端開啟 **交易所狀態 → L2 訂單簿**，切換合約可查看買賣各 20 檔、累計數量與同步狀態。[串流規格及測試](docs/STREAMING.md#incremental-l2-depth)
+
+**L2 回放** 可選擇合約、拖曳時間軸、逐筆檢查或以 0.25 至 16 倍速播放。後端啟動後自動錄製四家交易所已同步的 L2 更新，預設共用 256 MiB 空間，接近上限時移除最舊紀錄。
+
+**L3 逐筆委託** 預設使用 Bitfinex 的 BTC 永續合約公開 R0 行情，每側最多 100 筆。同價排序只反映本機觀測順序。[錄製及來源設定](docs/STREAMING.md#individual-orders-l3)
+
+Binance、OKX、Bybit 需接入授權逐單行情轉接器。Hyperliquid 需接入支援 `l4Book` 的節點，按區塊結束時的狀態錄製。缺少來源的市場會標示**未連線**，不會從 L2 推算掛單。[四家來源設定與訊息範例](docs/STREAMING.md#optional-order-sources)
+
+在 **L3 回放** 可按時間跳轉、逐筆檢查變更的委託 ID，或以 0.25 至 16 倍速重播。L3 另有獨立的 256 MiB 滾動儲存空間。關閉錄製仍可讀取保留的歷史。[L3 錄製設定](docs/STREAMING.md#recording-and-replaying-l3)
+
 也可以在兩個終端機視窗分別執行 `npm run dev:api` 和 `npm run dev:web`。若只想離線檢查介面，執行 `VITE_DATA_SOURCE=mock npm run dev:web`。此設定只適用於本機開發。
 
 只有需要調整預設值時，才將 `.env.example` 複製為 `.env`。後端啟動時會讀取專案根目錄中的設定，若系統環境變數已有同名設定，則優先採用系統的值。
@@ -93,7 +105,7 @@ node scripts/smoke-demo.mjs
 
 - 板塊分類由人工維護，部分幣種仍列為「其他」。歷史下架合約的可用時間依月度檔案推估，無法精確到當月的上架時間。
 - 交易成本須自行設定。滑價依有限的訂單簿深度估算，跨所平倉試算假設價格收斂且相對深度不變。除非另有註明，研究結果未扣除交易成本。
-- 目前不支援穩定幣換算、帳戶專屬費率、實際避險下單或跨所歷史訂單簿重建。
+- 目前不支援穩定幣換算、帳戶專屬費率、實際避險下單或回補本機錄製前的訂單簿。
 - 原始研究紀錄保留在 `research/output/oos/frozen-v1/`，請勿覆寫。重播研究時，請使用獨立輸出目錄。歷史行情、快取與大型中間資料只保留在本機。
 
 [研究方法](docs/RESEARCH.md) · [市場結構資料覆蓋率](docs/RESEARCH_V2.md) · [早期開發交接紀錄](ALTCOIN_MARKET_TERMINAL_HANDOFF_ZH.md)

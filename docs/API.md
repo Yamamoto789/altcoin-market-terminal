@@ -31,7 +31,7 @@ are JSON `null`; measured zero remains `0`. Errors consistently use:
 - Operations: `GET /api/system/operations`
 - Data quality: `GET /api/data-quality`, `GET /api/data-quality/:venue`
 - Venues: `GET /api/venues`, `/api/venues/status`, `/api/venues/feeds`,
-  `/api/venues/:venue/health`
+  `/api/venues/:venue/health`, `/api/venues/depth`
 - Instruments: `GET /api/instruments`,
   `GET /api/venues/:venue/instruments`; filters include `base`, `marketType`,
   `offset`, and bounded `limit`
@@ -100,3 +100,79 @@ storage is unavailable. Check `/api/health` separately for feed readiness.
 ```
 
 See the [1.x compatibility policy](COMPATIBILITY.md) for the scope of these identifiers.
+
+## Cached L2 order book
+
+`GET /api/venues/depth` returns the tracked instrument catalog and the first
+book. For a specific book, URL-encode its catalog ID in the `instrument` query,
+for example `/api/venues/depth?instrument=OKX%3APERPETUAL%3ABTC-USDT-SWAP`.
+Unknown IDs return 404. Reads never open subscriptions or request a REST seed.
+
+The snapshot envelope contains `data.instruments`, `selected`, `l2` and `depth`.
+The catalog labels the unit of each size. Each side is sorted best first.
+`depth.knownAt` is the published exchange timestamp in milliseconds. Sequence
+IDs are strings, or null for Hyperliquid. `l2.sourceAt` can lead the visible
+revision during clock skew. `depth` is null when an enabled stream has no
+publishable book. `l2` is null on the REST path. See [stream states](STREAMING.md#incremental-l2-depth).
+
+## L2 history and live individual orders
+
+These read-only routes use the standard snapshot envelope. They read local
+state and never open connections in response to a query.
+
+- `GET /api/venues/history` returns `state`, `maxMiB` and retained instruments
+  with `id`, `unit`, `first`, `last`, `firstId` and `lastId`. Times are UTC epoch
+  milliseconds. States are RECORDING, DISABLED, LOW_SPACE, WRITE_FAILED or
+  UNAVAILABLE. An empty catalog can mean synchronization is still pending.
+- `GET /api/venues/replay?instrument=BYBIT%3APERPETUAL%3ABTCUSDT&limit=128`
+  returns `instrument` and ascending `frames`. Each contains an increasing
+  `id`, availability time `at` and either null depth (gap) or a full window
+  of `bids`, `asks`, `knownAt` and `sequence`. Start at the earliest retained
+  frame or choose one cursor. `at` starts with the last frame available at
+  or before that time and includes subsequent frames in the page. No preceding
+  frame yields an empty page. `after` and `before` use exclusive frame IDs.
+  Use `end=lastId` to pin an inclusive upper bound across pages. The default
+  limit is 128 and the maximum is 256. Invalid requests return 400, an
+  evicted forward cursor or upper bound returns 410 and unavailable storage
+  returns 503.
+- `GET /api/venues/l3` returns `symbols`, public `sources` status and the
+  selected `book`. Omit the symbol for the first configured market or the
+  first placeholder when no sources are configured. Globally disabled L3
+  returns empty lists and a null book. Use an exact ID from `symbols`, e.g.
+  `?symbol=tBTCF0%3AUSTF0` or `?symbol=BINANCE%3ABTCUSDT`. Unknown IDs return 400.
+- Each source includes `venue`, `market`, `symbol`, `source` (R0, MBO_BRIDGE
+  or L4_NODE), sequence, engine, state, reset and checksum counts, local
+  update and expiry times and an error code. Checksum counts apply to R0.
+  No endpoints or provider messages are exposed. Missing feeds report
+  DISCONNECTED with NEEDS_PROVIDER or NEEDS_NODE. Invalid settings report
+  INVALID_CONFIG. Only the selected LIVE book has orders. A syncing, stale
+  or disconnected book has null orders. Keep order IDs as strings.
+
+See [recording and replay](STREAMING.md#recording-and-replaying-l2) and
+[individual orders](STREAMING.md#individual-orders-l3) and [optional sources](STREAMING.md#optional-order-sources).
+
+## L3 recording and playback
+
+- `GET /api/venues/l3/history` lists retained L3 markets, independently
+  of current subscriptions. The envelope and state codes follow L2 history.
+  Bitfinex IDs retain the raw symbol, e.g. `tBTCF0:USTF0`. Other IDs contain
+  the venue prefix, e.g. `BYBIT:BTCUSDT`. Use the complete ID verbatim and
+  URL-encode it once. The L3 catalog's `unit` identifies the venue.
+- `GET /api/venues/l3/replay?instrument=tBTCF0%3AUSTF0&limit=32` reads a
+  chronological page. The default and maximum are 64 frames. Pin the
+  catalog's `lastId` as `end` and continue with `after` equal to the last
+  returned frame ID. Use `before` for a preceding page or `at` for a UTC
+  millisecond seek. These cursors are mutually exclusive. Error codes match
+  L2 replay. Both replay routes support gzip content negotiation.
+- A frame has a durable `id`, local availability time `at`, feed `sequence`,
+  `kind`, `change` and `orders`. A snapshot has null change. An update contains
+  a single order with decimal-string ID, side, price and absolute quantity.
+  Zero quantity means removed. Both kinds return reconstructed `orders.bids`
+  and `orders.asks`, up to 100 per side. A gap has null orders and change.
+  A restart marker can have a null sequence. Use frame IDs for ordering.
+  Bitfinex sequences include heartbeats and checksums. MBO heartbeats
+  repeat the sequence. Node frames are block-end snapshots, with block
+  height as sequence. Inactive heights can be skipped. Sequences may restart
+  after a reconnect.
+
+See [recording and replaying L3](STREAMING.md#recording-and-replaying-l3).

@@ -49,6 +49,18 @@ npm ci
 npm run dev
 ```
 
+[Rust 计算核心](docs/DEPLOYMENT.md#rust-snapshot-engine) 支持原生常驻快照 Worker 和历史特征并行计算。交易所行情处理和网页 Demo 使用 WebAssembly。准备好 Rust 和 C 编译工具后，运行 `npm run verify:core` 构建并验证两种模块。Docker 会自动构建。只有源代码时仍可运行 TypeScript 版本。
+
+在连接后端的终端打开 **交易所状态 → L2 订单簿**，切换合约可查看买卖各 20 档、累计数量和同步状态。[数据流规格及测试](docs/STREAMING.md#incremental-l2-depth)
+
+**L2 回放** 可选择合约、拖动时间轴、逐笔检查或以 0.25 至 16 倍速播放。后端启动后自动录制四家交易所已同步的 L2 更新，默认共用 256 MiB 空间，接近上限时移除最旧记录。
+
+**L3 逐笔委托** 默认使用 Bitfinex 的 BTC 永续合约公开 R0 行情，每侧最多 100 笔。同价排序只反映本机观测顺序。[录制及来源设置](docs/STREAMING.md#individual-orders-l3)
+
+Binance、OKX、Bybit 需接入授权逐单行情适配器。Hyperliquid 需接入支持 `l4Book` 的节点，按区块结束时的状态录制。缺少来源的市场会标示**未连接**，不会从 L2 推算挂单。[四家来源设置与消息示例](docs/STREAMING.md#optional-order-sources)
+
+在 **L3 回放** 可按时间跳转、逐笔检查变更的委托 ID，或以 0.25 至 16 倍速重播。L3 另有独立的 256 MiB 滚动存储空间。关闭录制仍可读取保留的历史。[L3 录制设置](docs/STREAMING.md#recording-and-replaying-l3)
+
 也可以在两个终端窗口分别运行 `npm run dev:api` 和 `npm run dev:web`。若只想离线查看界面，运行 `VITE_DATA_SOURCE=mock npm run dev:web`。此设置只适用于本地开发。
 
 只有需要调整默认值时，才将 `.env.example` 拷贝为 `.env`。后端启动时会读取项目根目录中的设置，若系统环境变量已有同名设置，则优先使用系统环境变量。
@@ -93,7 +105,7 @@ node scripts/smoke-demo.mjs
 
 - 板块分类由人工维护，部分币种仍列为“其他”。历史下架合约的可用时间依月度文件推估，无法精确到当月的上架时间。
 - 交易成本须自行设置。滑点依有限的订单簿深度估算，跨所平仓试算假设价格收敛且相对深度不变。除非另有注明，研究结果未扣除交易成本。
-- 目前不支持稳定币换算、账户专属费率、实际对冲下单或跨所历史订单簿重建。
+- 目前不支持稳定币换算、账户专属费率、实际对冲下单或回补本机录制前的订单簿。
 - 原始研究记录保留在 `research/output/oos/frozen-v1/`，请勿覆盖。复现研究时，请使用独立输出目录。历史行情、缓存与大型中间数据只保留在本地。
 
 [研究方法](docs/RESEARCH.md) · [市场结构数据覆盖率](docs/RESEARCH_V2.md) · [早期开发交接记录](ALTCOIN_MARKET_TERMINAL_HANDOFF_ZH.md)

@@ -23,8 +23,10 @@ notional is `$10k`. Set `OPPORTUNITY_NOTIONALS_USD` and
 blocking by default (`OPPORTUNITY_MAX_DEPTH_AGE_MS`). Quote and book timestamps
 must agree within 5 seconds (`OPPORTUNITY_MAX_DEPTH_SKEW_MS`). The buy leg determines
 the base quantity for both fills. Each fee applies to its own fill value.
-A slower REST book may leave a current quote classified as theoretical between
-refreshes.
+The upstream [L2 reader](STREAMING.md#incremental-l2-depth) withdraws streamed
+depth after five seconds by default. It also revokes depth on gaps and socket
+resets. The next scan sees `DEPTH_UNAVAILABLE` while the reader resynchronizes.
+The longer age limit still applies to explicitly selected REST books.
 
 ## Cross-exchange round trip
 

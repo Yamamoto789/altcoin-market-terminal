@@ -160,6 +160,10 @@ Use Node.js 26 for the built-in SQLite runtime and TypeScript analysis worker.
 npm ci
 ```
 
+The [Rust calculation engine](docs/DEPLOYMENT.md#rust-snapshot-engine) supports a persistent native snapshot worker and parallel historical features. Venue processing and the browser demo use WebAssembly. Run `npm run verify:core` with Rust and C build tools to build and test both modules. Docker builds them automatically. Source-only installs can use TypeScript.
+
+Open **Venue Health → L2 Order Book** in the live terminal to inspect synchronized depth. Use **L2 Replay** for recorded depth. **L3 Orders** uses public Bitfinex R0 by default. **L3 Replay** steps through saved revisions. Binance, OKX and Bybit show **Disconnected** until you connect an authorized MBO adapter. Hyperliquid requires a node with `l4Book` and records block-end snapshots. See [order source setup](docs/STREAMING.md#optional-order-sources). These views require the backend. The [L2 archive](docs/STREAMING.md#recording-and-replaying-l2) and [L3 archive](docs/STREAMING.md#recording-and-replaying-l3) default to 256 MiB each.
+
 No Binance credentials are required. The backend uses public USD-M Futures endpoints.
 
 ## Development
@@ -218,7 +222,7 @@ The repository retains compact Frozen V1 artifacts. Large factor-observation tab
 - The system does not execute trades. Scanner fee inputs are operator-configured,
   and book-walk slippage is a bounded snapshot estimate rather than a fill guarantee.
 - Stablecoin/quote conversion, authenticated fee tiers, private account state,
-  hedge execution and historical multi-venue books are unavailable. Cross-exchange
+  hedge execution and order books predating local capture are unavailable. Cross-exchange
   exit estimates assume convergence and unchanged relative book depth. See
   [the round-trip model](docs/ARBITRAGE.md).
 - Recovery-derived factors are descriptive unless independently validated; Frozen V1 did not validate Recovery Slope 2h as Alpha.

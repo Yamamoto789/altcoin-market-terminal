@@ -15,6 +15,11 @@ const elapsed = (ms: number | undefined) => ms === undefined ? DASH : `${Math.fl
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {}
 const shown = (value: unknown): ReactNode => value === null || value === undefined ? DASH : typeof value === 'boolean' ? (value ? 'YES' : 'NO') : typeof value === 'number' ? value.toLocaleString('en-US') : String(value)
 const at = (value: unknown) => typeof value === 'number' ? snapshotStamp(value) : DASH
+const engineLabel = (value: unknown) => {
+  if (value === 'native') return 'Rust · Node-API'
+  if (value === 'wasm' || value === 'rust-wasm') return 'Rust · Wasm'
+  return value === 'ts' ? 'TypeScript' : DASH
+}
 const originDisplay = (value: unknown) => {
   const text = String(value ?? '')
   try { const parsed = new URL(text); return { host: parsed.host, title: parsed.origin } } catch { const clean = text.split(/[?#]/)[0].replace(/^https?:\/\//, '').replace(/^.*@/, ''); return { host: clean.split('/')[0] || DASH, title: clean || DASH } }
@@ -34,11 +39,16 @@ export default function OperationsPage() {
   const snapshot = asRecord(data?.snapshot)
   const snapshotHealth = asRecord(snapshot.health)
   const snapshotOps = asRecord(snapshot.operations)
+  const compute = asRecord(snapshotOps.compute)
+  const batch = asRecord(compute.lastBatch)
   const rebuilds = asRecord(snapshotOps.rebuilds)
   const snapshotCoverage = asRecord(snapshotOps.coverage)
   const snapshotStorage = asRecord(snapshotOps.storage)
   const eventOps = asRecord(snapshotOps.event)
   const collection = asRecord(data?.collection)
+  const streams = Array.isArray(collection.ingestion) ? collection.ingestion.map(asRecord) : []
+  const streamTotal = (key: string) => streams.length
+    ? shown(streams.reduce((sum, row) => sum + Number(row[key] ?? 0), 0)) : DASH
   const collectionCoverage = asRecord(collection.coverage)
   const collectionStorage = asRecord(collection.storage)
   const opportunities = asRecord(data?.opportunities)
@@ -47,12 +57,30 @@ export default function OperationsPage() {
   const opportunityStorage = asRecord(opportunityOps.storage)
   const maintenance = asRecord(data?.storageMaintenance)
   const capacity = asRecord(maintenance.capacity)
-  const diskLabel = (en: string, tw: string, cn: string) => locale === 'en' ? en : locale === 'zh-CN' ? cn : tw
+  const label = (en: string, tw: string, cn: string) => locale === 'en' ? en : locale === 'zh-CN' ? cn : tw
   const diskBytes = (value: unknown) => typeof value === 'number' ? readableBytes(value) : DASH
   const retention = asRecord(maintenance.retentionMs)
   const zh = locale !== 'en'
 
   const panels: { title: string; rows: [string, ReactNode][] }[] = [
+    { title: label('Compute Engines', '計算引擎', '计算引擎'), rows: [
+      [label('Snapshots', '快照', '快照'), engineLabel(compute.engine)],
+      [label('Venue data', '交易所行情', '交易所行情'), engineLabel(collection.computeEngine)],
+      [label('Opportunity scans', '機會掃描', '机会扫描'), engineLabel(opportunityOps.computeEngine)],
+      [label('Worker starts', 'Worker 啟動次數', 'Worker 启动次数'), shown(compute.workerStarts)],
+    ] },
+    { title: label('Latest Snapshot Batch', '最近一次快照運算', '最近一次快照运算'), rows: [
+      [label('Bars sent', '傳送 K 線數', '传送 K 线数'), shown(batch.barsSent)],
+      [label('Bars reused', '沿用 K 線數', '沿用 K 线数'), shown(batch.barsReused)],
+      [label('Stress samples computed', '重算壓力樣本數', '重算压力样本数'), shown(batch.sectionsComputed)],
+      [label('Stress samples reused', '沿用壓力樣本數', '沿用压力样本数'), shown(batch.sectionsReused)],
+    ] },
+    { title: label('Active Streams', '目前行情串流', '当前行情流'), rows: [
+      [label('Frames received', '收到訊息', '收到消息'), streamTotal('receivedFrames')],
+      [label('Frames queued', '等待處理', '等待处理'), streamTotal('queuedFrames')],
+      [label('Backpressure drains', '佇列滿載處理次數', '队列满载处理次数'), streamTotal('backpressureDrains')],
+      [label('Fallback decodes', '交回 TS 解碼', '交回 TS 解码'), streamTotal('deferredFrames')],
+    ] },
     { title: zh ? zhText(locale, '程序與執行時間') : 'Process and Uptime', rows: [['Uptime', elapsed(data?.process.uptimeMs)], ['Started', at(data?.process.startedAt)], ['PID', shown(data?.process.pid)], ['Node', shown(data?.process.nodeVersion)]] },
     { title: zh ? zhText(locale, '快照週期') : 'Snapshot Cycles', rows: [[zh ? zhText(locale, '嘗試') : 'Attempts', shown(rebuilds.attempts)], [zh ? '成功' : 'Successes', shown(rebuilds.successes)], [zh ? zhText(locale, '失敗') : 'Failures', shown(rebuilds.failures)], [zh ? '最近完成' : 'Last completed', at(rebuilds.lastCompletedAt)]] },
     { title: zh ? zhText(locale, '資料擷取') : 'Collectors', rows: [[zh ? zhText(locale, '已啟動') : 'Started', shown(collection.started)], [zh ? '更新中' : 'Refreshing', shown(collection.refreshing)], [zh ? zhText(locale, '更新週期') : 'Refresh cycles', shown(collection.refreshCycles)], [zh ? zhText(locale, '最近耗時') : 'Last duration ms', shown(collection.lastRefreshDurationMs)]] },
@@ -71,12 +99,12 @@ export default function OperationsPage() {
     { key: zh ? zhText(locale, '計算時間') : 'Computed', value: snapshotStamp(data?.computedAt) },
   ]}>
     {maintenance.enabled === true && <div className="flex shrink-0 flex-wrap gap-x-4 border-b border-rule-2 px-[14px] py-2 text-[11px]">
-      {capacity.lowSpace === true && <strong role="alert" className="text-red-500">{diskLabel('Low disk space', '磁碟空間不足', '磁盘空间不足')}</strong>}
-      <span>{diskLabel('Free disk space', '磁碟可用空間', '磁盘可用空间')} {diskBytes(capacity.availableBytes)}</span>
-      <span>{diskLabel('Warning threshold', '警示門檻', '警告阈值')} {diskBytes(capacity.minFreeBytes)}</span>
+      {capacity.lowSpace === true && <strong role="alert" className="text-red-500">{label('Low disk space', '磁碟空間不足', '磁盘空间不足')}</strong>}
+      <span>{label('Free disk space', '磁碟可用空間', '磁盘可用空间')} {diskBytes(capacity.availableBytes)}</span>
+      <span>{label('Warning threshold', '警示門檻', '警告阈值')} {diskBytes(capacity.minFreeBytes)}</span>
       <span>SQLite {diskBytes(capacity.databaseBytes)}</span><span>WAL {diskBytes(capacity.walBytes)}</span>
-      <span>{diskLabel('Change since last check', '較上次檢查增減', '较上次检查增减')} {diskBytes(capacity.changeBytes)}</span>
-      <span>{diskLabel('Checked', '檢查時間', '检查时间')} {at(capacity.sampledAt)}</span>
+      <span>{label('Change since last check', '較上次檢查增減', '较上次检查增减')} {diskBytes(capacity.changeBytes)}</span>
+      <span>{label('Checked', '檢查時間', '检查时间')} {at(capacity.sampledAt)}</span>
     </div>}
     <SnapshotNotice title={zh ? zhText(locale, '無法更新系統狀態') : 'Operational telemetry could not be refreshed'} results={[result]} />
     <div className="grid h-[108px] shrink-0 grid-cols-6 border-b border-rule-2 bg-panel">{[

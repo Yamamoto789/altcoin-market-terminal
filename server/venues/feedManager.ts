@@ -7,6 +7,9 @@ import { ResilientVenueStream, type ResilientStreamConfig } from './resilientStr
 import { venueStreamProtocols } from './streamProtocols.ts'
 import { browserWebSocketFactory, type VenueStreamProtocol, type VenueStreamSnapshot, type WebSocketFactory } from './streamTypes.ts'
 import { operationalLog } from '../observability/operationalLog.ts'
+import { VenueDepthStream, type DepthRecorder } from './l2Stream.ts'
+import { supportsL2 } from './l2Protocol.ts'
+import { venueCore } from '../compute/venueCore.ts'
 
 export interface VenueInstrumentFeed {
   instrument: NormalizedInstrument
@@ -16,6 +19,7 @@ export interface VenueInstrumentFeed {
   markPrice: NormalizedReferencePrice | null
   indexPrice: NormalizedReferencePrice | null
   depth: NormalizedDepth | null
+  l2?: NonNullable<ReturnType<VenueDepthStream['get']>>['status']
   topOfBook: NormalizedTopOfBook | null
   observedAt: number | null
   errors: string[]
@@ -39,9 +43,13 @@ export interface MultiVenueFeedSnapshot {
 }
 
 export interface MultiVenueFeedConfig {
+  record?: DepthRecorder
   restPollMs: number
   trackedBases: string[]
   depthLimit: number
+  l2: boolean
+  l2StaleMs: number
+  hyperliquidSnapshots: boolean
   stream: Partial<ResilientStreamConfig>
 }
 
@@ -49,14 +57,21 @@ const DEFAULT_CONFIG: MultiVenueFeedConfig = {
   restPollMs: 60_000,
   trackedBases: ['BTC'],
   depthLimit: 20,
+  l2: true,
+  l2StaleMs: 5000,
+  hyperliquidSnapshots: false,
   stream: {},
 }
 
 export function multiVenueFeedConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Partial<MultiVenueFeedConfig> {
   const restPollMs = Number(env.VENUE_REST_POLL_MS ?? DEFAULT_CONFIG.restPollMs)
+  const staleMs = Number(env.VENUE_L2_STALE_MS)
   const trackedBases = (env.VENUE_TRACKED_BASES ?? DEFAULT_CONFIG.trackedBases.join(','))
     .split(',').map((value) => value.trim().toUpperCase()).filter(Boolean)
   return {
+    l2: env.VENUE_L2_ENABLED !== 'false',
+    l2StaleMs: Number.isSafeInteger(staleMs) && staleMs > 0 ? staleMs : DEFAULT_CONFIG.l2StaleMs,
+    hyperliquidSnapshots: env.HYPERLIQUID_L2_MODE === 'snapshot',
     restPollMs: Number.isFinite(restPollMs) && restPollMs >= 5_000 ? restPollMs : DEFAULT_CONFIG.restPollMs,
     trackedBases: trackedBases.length > 0 ? [...new Set(trackedBases)] : DEFAULT_CONFIG.trackedBases,
   }
@@ -68,6 +83,7 @@ interface VenueRuntime {
   instruments: NormalizedInstrument[]
   selected: NormalizedInstrument[]
   feeds: Map<string, VenueInstrumentFeed>
+  books: Map<string, VenueDepthStream>
   stream: ResilientVenueStream | null
   streamSnapshot: VenueStreamSnapshot | null
   restLastSuccessfulAt: number | null
@@ -94,6 +110,8 @@ function selectTracked(instruments: NormalizedInstrument[], bases: ReadonlySet<s
 }
 
 export class MultiVenueFeedManager {
+  // Resolving the engine here reports a missing or outdated module at startup.
+  readonly computeEngine = venueCore() ? 'rust-wasm' : 'ts'
   private readonly config: MultiVenueFeedConfig
   private readonly runtimes: VenueRuntime[]
   private timer: ReturnType<typeof setInterval> | null = null
@@ -119,7 +137,7 @@ export class MultiVenueFeedManager {
     const protocolByVenue = new Map(protocols.map((protocol) => [protocol.venue, protocol]))
     this.runtimes = adapters.map((adapter) => ({
       adapter, protocol: protocolByVenue.get(adapter.venue) ?? null, instruments: [], selected: [], feeds: new Map(),
-      stream: null, streamSnapshot: null, restLastSuccessfulAt: null, restError: null, failureCount: 0,
+      books: new Map(), stream: null, streamSnapshot: null, restLastSuccessfulAt: null, restError: null, failureCount: 0,
       lastPersistedSignature: null,
     }))
   }
@@ -137,6 +155,8 @@ export class MultiVenueFeedManager {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
     for (const runtime of this.runtimes) {
+      for (const stream of new Set(runtime.books.values())) stream.stop()
+      runtime.books.clear()
       runtime.stream?.stop()
       runtime.stream = null
     }
@@ -166,12 +186,26 @@ export class MultiVenueFeedManager {
   }
 
   snapshot(): MultiVenueFeedSnapshot {
+    // Frames can still be queued from this event-loop turn.
+    for (const runtime of this.runtimes) runtime.stream?.flush()
     const computedAt = this.now()
     const venues = this.runtimes.map((runtime) => this.status(runtime, computedAt)).sort((a, b) => a.venue.localeCompare(b.venue))
-    const feeds = this.runtimes.flatMap((runtime) => [...runtime.feeds.values()].map((feed) => ({
-      ...feed,
-      topOfBook: runtime.streamSnapshot?.quotes.find((quote) => quote.instrumentId === feed.instrument.id) ?? feed.topOfBook,
-    }))).sort((a, b) => a.instrument.id.localeCompare(b.instrument.id))
+    const feeds = this.runtimes.flatMap(runtime => [...runtime.feeds.values()].map(feed => {
+      const { id, venueSymbol } = feed.instrument
+      const live = runtime.books.get(id)?.get(venueSymbol, computedAt)
+      const quote = runtime.streamSnapshot?.quotes.find(row => row.instrumentId === id) ?? feed.topOfBook
+      // Use prices and sizes from the same book revision for the spread and
+      // the fill simulation. The ticker stream can still report an indicative
+      // spread during resync, but there is no depth to price an execution.
+      if (!live) return { ...feed, topOfBook: quote }
+      const { depth, status: l2 } = live
+      const topOfBook = depth ? {
+        instrumentId: id, venue: depth.venue, venueSymbol, observedAt: depth.knownAt,
+        bid: depth.bids[0].price, ask: depth.asks[0].price,
+        bidSize: depth.bids[0].quantity, askSize: depth.asks[0].quantity,
+      } : quote
+      return { ...feed, depth, l2, topOfBook, observedAt: Math.max(feed.observedAt ?? 0, depth?.knownAt ?? 0) || null }
+    })).sort((a, b) => a.instrument.id.localeCompare(b.instrument.id))
     return { computedAt, venues, feeds }
   }
 
@@ -197,6 +231,9 @@ export class MultiVenueFeedManager {
         feeds: snapshot.feeds.length,
       },
       storage: { writes: this.storageWrites, writeFailures: this.storageWriteFailures, lastError: this.storageLastError },
+      computeEngine: this.computeEngine,
+      l2: snapshot.feeds.flatMap(feed => feed.l2 ? [feed.l2] : []),
+      ingestion: this.runtimes.flatMap(({ adapter, stream }) => stream ? [{ venue: adapter.venue, ...stream.ingestion() }] : []),
     }
   }
 
@@ -228,13 +265,14 @@ export class MultiVenueFeedManager {
   private async refreshInstrument(runtime: VenueRuntime, instrument: NormalizedInstrument): Promise<boolean> {
     const results = await Promise.allSettled([
       runtime.adapter.getTicker(instrument), runtime.adapter.getFunding(instrument), runtime.adapter.getOpenInterest(instrument),
-      runtime.adapter.getMarkPrice(instrument), runtime.adapter.getIndexPrice(instrument), runtime.adapter.getDepth(instrument, this.config.depthLimit),
+      runtime.adapter.getMarkPrice(instrument), runtime.adapter.getIndexPrice(instrument),
+      runtime.books.has(instrument.id) ? null : runtime.adapter.getDepth(instrument, this.config.depthLimit),
     ])
     const errors: string[] = []
     const capability = <T>(index: number): T | null => {
       const settled = results[index]
       if (settled.status === 'rejected') { errors.push(errorMessage(settled.reason)); return null }
-      return settled.value.status === 'SUPPORTED' ? settled.value.data as T : null
+      return settled.value?.status === 'SUPPORTED' ? settled.value.data as T : null
     }
     const ticker = capability<NormalizedTicker>(0)
     const funding = capability<NormalizedFunding>(1)
@@ -259,7 +297,7 @@ export class MultiVenueFeedManager {
       observedAt,
       errors,
     })
-    return results.some(result => result.status === 'fulfilled' && result.value.status === 'SUPPORTED')
+    return results.some(result => result.status === 'fulfilled' && result.value?.status === 'SUPPORTED')
   }
 
   private ensureStream(runtime: VenueRuntime): void {
@@ -272,6 +310,18 @@ export class MultiVenueFeedManager {
       },
     )
     runtime.stream.start()
+    if (!this.config.l2) return
+    const supported = runtime.selected.filter(supportsL2)
+    for (let offset = 0; offset < supported.length; offset += 20) {
+      const instruments = supported.slice(offset, offset + 20)
+      const stream = new VenueDepthStream({
+        instruments, protocol: runtime.protocol, adapter: runtime.adapter, factory: this.socketFactory,
+        config: this.config.stream, now: this.now, limit: this.config.depthLimit, staleMs: this.config.l2StaleMs,
+        snapshotOnly: this.config.hyperliquidSnapshots, record: this.config.record,
+      })
+      for (const instrument of instruments) runtime.books.set(instrument.id, stream)
+      stream.start()
+    }
   }
 
   private status(runtime: VenueRuntime, observedAt: number): VenueFeedStatus {

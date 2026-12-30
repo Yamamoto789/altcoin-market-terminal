@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { modelConfig } from '../server/config/model.ts'
+import { resolveModelConfig } from '../server/config/modelSettings.ts'
 import { createHash } from 'node:crypto'
 import Fastify from 'fastify'
 import { registerRoutes } from '../server/api/routes.ts'
@@ -15,6 +15,14 @@ import { StorageDatabase, createStorageRepositories } from '../server/storage/in
 // No exchange network, project database, user config file or research results.
 const bars = Number(process.argv.find(arg => arg.startsWith('--bars='))?.slice(7) ?? 500)
 assert(bars === 500 || bars === 2880, 'Use --bars=500 or --bars=2880')
+const checkBaseline = process.argv.includes('--check-baseline')
+const modelConfig = resolveModelConfig(checkBaseline ? {} : process.env)
+// Captured before the engine refactor at 428305f. Covers the event, ranking,
+// overview, market map and every decoded chart, independent of SQLite layout.
+const baseline = {
+  500: '1e3551fb9e33044856d5383afebba6d567e37c34ffa9d7625370c7dde2f5533d',
+  2880: 'b42c2240b54b1ca86da2a34fec8d71a75da064afe0192d5ba7edd985a5059b04',
+}
 const directory = mkdtempSync(join(tmpdir(), 'recovery-profile-'))
 const db = new StorageDatabase({ path: join(directory, 'test.sqlite'), busyTimeoutMs: 1000 })
 const storage = createStorageRepositories(db)
@@ -106,11 +114,15 @@ try {
         assert.deepEqual(copy.eventSnapshots.latest(snapshot.event.id, kind), saved)
       }
     } finally { restored.close() }
-    console.log(JSON.stringify({ bars, symbols: input.ranking.length, qualified: snapshot.assets.length, event: snapshot.event.id,
-      checksum: digest.digest('hex'), updateMs: +elapsed.toFixed(2), peakRssMiB, archive, capacity,
+    const checksum = digest.digest('hex')
+    if (checkBaseline) assert.equal(checksum, baseline[bars], 'Recovery output differs from the pre-refactor fixture')
+    console.log(JSON.stringify({ engine: snapshots.computeEngine, bars, symbols: input.ranking.length, qualified: snapshot.assets.length, event: snapshot.event.id,
+      checksum, updateMs: +elapsed.toFixed(2), peakRssMiB, archive, capacity,
       timerGapMs: summary(gaps), healthWithQueueMs: summary(latency) }))
   } finally { clearInterval(timer) }
 } finally {
+  snapshots.stop()
+  await snapshots.settle()
   Date.now = realNow
   await app.close()
   db.close()

@@ -3,6 +3,8 @@ export interface HttpRequest {
   url: string
   query?: Record<string, string | number | boolean | undefined>
   body?: unknown
+  /** Replaces JSON.parse for the response body. Transports without text may ignore it. */
+  decode?: (body: string) => unknown
 }
 
 export interface HttpResponse<T> {
@@ -178,7 +180,7 @@ export class FetchJsonTransport implements JsonHttpTransport {
             throw new VenueHttpError(response.status, url.origin, `${response.status} ${url.pathname}: ${text}`,
               parseRetryAfterMs(response, this.dependencies.now()))
           }
-          const data = await response.json() as T
+          const data = (request.decode ? request.decode(await response.text()) : await response.json()) as T
           const receivedAt = this.dependencies.now()
           runtime.totalSuccesses += 1
           this.recordSuccess(runtime, receivedAt)

@@ -1,3 +1,4 @@
+import type { MarketMath } from '../compute/marketMath.ts'
 import { observationGroups, numeric as values, observedHitRate, observedMedian } from './observationStats.ts'
 import { isResearchInstrument } from './historicalUniverse.ts'
 import type { EmaState, Sector } from '../../handoff/types.ts'
@@ -316,6 +317,7 @@ export function summarizeEma(observations: FactorObservation[]): EmaStateSummary
 }
 
 export function validateFactors(input: {
+  math?: MarketMath
   instruments: BinanceSymbol[]; candles: Map<string, MarketCandle[]>; tickers: Map<string, BinanceTicker>
   config: RecoveryModelConfig; options: ValidationOptions; totalUniverse: number
 }): FactorValidationResult {
@@ -337,7 +339,7 @@ export function validateFactors(input: {
     }
     const config = { ...input.config, eventStartAt: eventOnsetAt, eventStressPeakAt: Math.min(input.options.stressPeakAt, evaluationAt) }
     let analysis: ReturnType<typeof analyzeRecoveryUniverse>
-    try { analysis = analyzeRecoveryUniverse({ ranking: instruments, candles: pointInTime, tickers: input.tickers, failures: new Map() }, config) }
+    try { analysis = analyzeRecoveryUniverse({ ranking: instruments, candles: pointInTime, tickers: input.tickers, failures: new Map() }, config, false, input.math) }
     catch {
       evaluationCoverage.push({ eventId, evaluationAt, evaluationHours, totalUniverse: input.totalUniverse, structuralLowConfirmed: 0, eventEligible: 0, excluded: 'snapshot unavailable' })
       continue

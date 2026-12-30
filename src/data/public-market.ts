@@ -5,9 +5,25 @@ import { computeSnapshot } from '../../server/domain/computeSnapshot.ts'
 import { eventId } from '../../server/domain/analysis.ts'
 import { buildMarketMap, filterRotation } from '../../server/domain/aggregates.ts'
 import { validateCandles } from '../../server/domain/validation.ts'
+import { wasmMath } from '../../server/compute/wasm.ts'
 import { PublicFeed } from './public-feed'
 import type { TerminalRepository } from './repository'
 
+// Inline the local build so the standalone demo needs no extra origin,
+// MIME configuration or request. A source-only build keeps the TS engine.
+const modules = import.meta.glob<string>('../../server/compute/*_browser.wasm', { eager: true, query: '?url&inline', import: 'default' })
+const url = modules['../../server/compute/market_browser.wasm']
+async function loadMath() {
+  if (!url || typeof WebAssembly === 'undefined') return
+  try {
+    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0))
+    return wasmMath(await WebAssembly.compile(bytes))
+  } catch (error) {
+    console.warn('Market Wasm unavailable, using TypeScript', error)
+  }
+}
+const math = await loadMath()
+document.documentElement.dataset.computeEngine = math ? 'rust-wasm' : 'ts'
 const config = resolveModelConfig({})
 const step = config.intervalMs
 const feed = new PublicFeed()
@@ -64,7 +80,7 @@ async function refresh() {
     if (Date.now() - q.at > 60_000) continue
     tickers.set(q.symbol, { symbol: q.symbol, lastPrice: String(q.price), priceChangePercent: String(q.change), quoteVolume: String(q.volume) })
   }
-  const result = computeSnapshot({ ranking, candles, failures, tickers }, config)
+  const result = computeSnapshot({ ranking, candles, failures, tickers }, config, undefined, math)
   if (result.kind === 'unavailable' || result.market.computedAt !== end) {
     throw new Error('Insufficient aligned Binance candles · ' + result.market.symbols.length + '/' + ranking.length)
   }
