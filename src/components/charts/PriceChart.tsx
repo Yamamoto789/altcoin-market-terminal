@@ -15,16 +15,19 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  TickMarkType,
   createChart,
   createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
   type SeriesMarker,
+  type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
 import type { ChartMarkerKind, SymbolSeries } from '@contracts/types'
 import { INK, recoveryColor } from '@/design/state'
-import { price as fmtPrice } from '@/design/format'
+import { price as fmtPrice, utcFull, utcTime } from '@/design/format'
+import { useI18n } from '@/i18n'
 
 /* Marker presentation. The chart shows a number; the legend under it carries
    the label — that is what keeps eight markers legible in one window. */
@@ -65,32 +68,17 @@ const LEVEL_STYLE: Record<
   WICK_LOW: { color: '#7A3733', style: LineStyle.Dashed, width: 1, title: 'WICK LOW' },
 }
 
-export interface CrosshairBar {
-  o: number
-  h: number
-  l: number
-  c: number
-  ema20: number | null
-  ema200: number | null
+function candleTime(ms: number) {
+  return `${utcFull(ms)} UTC`
 }
 
-export function PriceChart({
-  series,
-  height,
-  onCrosshair,
-}: {
-  series: SymbolSeries
-  height?: number
-  onCrosshair?: (bar: CrosshairBar | null) => void
-}) {
+export function PriceChart({ series }: { series: SymbolSeries }) {
+  const { t } = useI18n()
+  const [cursorTime, setCursorTime] = useState<number | null>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   // Data refreshes every closed bar; only a different instrument resets the zoom.
   const fittedSymbol = useRef<string | null>(null)
-  const crosshairRef = useRef(onCrosshair)
-  useEffect(() => {
-    crosshairRef.current = onCrosshair
-  })
 
   useEffect(() => {
     const host = hostRef.current
@@ -100,9 +88,9 @@ export function PriceChart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: '#0B0E12' },
-        textColor: INK.faint,
+        textColor: INK.dim,
         fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
-        fontSize: 10,
+        fontSize: 11,
         attributionLogo: false,
         panes: { separatorColor: '#181D24', separatorHoverColor: '#232B35', enableResize: true },
       },
@@ -114,11 +102,24 @@ export function PriceChart({
         borderColor: '#232B35',
         scaleMargins: { top: 0.08, bottom: 0.08 },
       },
+      localization: {
+        timeFormatter: (time: Time) => typeof time === 'number' ? candleTime(time * 1000) : '',
+      },
       timeScale: {
+        visible: true,
+        minimumHeight: 28,
+        ticksVisible: true,
+        tickMarkMaxCharacterLength: 6,
+        fixLeftEdge: true,
+        fixRightEdge: true,
+        tickMarkFormatter: (time: Time, kind: TickMarkType) => {
+          if (typeof time !== 'number') return null
+          const ms = time * 1000
+          return kind <= TickMarkType.DayOfMonth ? utcFull(ms).slice(5, 10) : utcTime(ms)
+        },
         borderColor: '#232B35',
         timeVisible: true,
         secondsVisible: false,
-        rightOffset: 4,
       },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -169,33 +170,13 @@ export function PriceChart({
 
     seriesRef.current = { candles, ema20, ema200, volume }
 
-    const panes = chart.panes()
-    if (panes[1]) panes[1].setHeight(Math.max(56, Math.round((host.clientHeight || (height ?? 0)) * 0.16)))
+    // Keep price and volume proportional as the chart's container resizes.
+    const [pricePane, volumePane] = chart.panes()
+    pricePane.setStretchFactor(5)
+    volumePane.setStretchFactor(1)
 
-    chart.subscribeCrosshairMove((param) => {
-      const cb = crosshairRef.current
-      if (!cb) return
-      if (!param.time || !param.seriesData.size) {
-        cb(null)
-        return
-      }
-      const bar = param.seriesData.get(candles) as
-        | { open: number; high: number; low: number; close: number }
-        | undefined
-      if (!bar) {
-        cb(null)
-        return
-      }
-      const l20 = param.seriesData.get(ema20) as { value: number } | undefined
-      const l200 = param.seriesData.get(ema200) as { value: number } | undefined
-      cb({
-        o: bar.open,
-        h: bar.high,
-        l: bar.low,
-        c: bar.close,
-        ema20: l20?.value ?? null,
-        ema200: l200?.value ?? null,
-      })
+    chart.subscribeCrosshairMove(({ time, seriesData }) => {
+      setCursorTime(typeof time === 'number' && seriesData.has(candles) ? time * 1000 : null)
     })
 
     return () => {
@@ -204,8 +185,6 @@ export function PriceChart({
       chartRef.current = null
       seriesRef.current = null
     }
-    // Height only sizes the volume pane on creation; resizing is handled by autoSize.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const seriesRef = useRef<{
@@ -299,28 +278,58 @@ export function PriceChart({
     }
   }, [series])
 
-  const last = series.candles.at(-1)
+  // Look up by open time so a rolling window or a missing candle cannot
+  // associate the cursor with a different bar's OHLC or EMA values.
+  const selected = cursorTime === null ? -1 : series.candles.findIndex(c => c.t === cursorTime)
+  const index = selected < 0 ? series.candles.length - 1 : selected
+  const bar = series.candles[index]
   return (
-    <div
-      ref={hostRef}
-      role="img"
-      aria-label={`${series.symbol} ${series.interval}: ${series.candles.length} bars, C ${fmtPrice(last?.c)}, EMA20 ${fmtPrice(series.ema20.at(-1))}, EMA200 ${fmtPrice(series.ema200.at(-1))}`}
-      className="h-full w-full"
-      style={{ height }}
-    />
+    <>
+      {bar && (
+        <div className="n flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule bg-panel px-2 py-1 text-[11px] text-ink-2">
+          <span className="flex items-center gap-2 text-ink-hi">
+            {series.symbol} <span className="iv on cursor-default compact:text-xs">{series.interval}</span>
+          </span>
+          <span className="whitespace-nowrap">
+            {t('symbol.barOpen')}{' '}
+            <time data-candle-time className="text-ink-hi" dateTime={new Date(bar.t).toISOString()}>{candleTime(bar.t)}</time>
+          </span>
+          <span className="flex flex-wrap gap-x-2">
+            <span>O {fmtPrice(bar.o)}</span><span>H {fmtPrice(bar.h)}</span>
+            <span>L {fmtPrice(bar.l)}</span><span>C {fmtPrice(bar.c)}</span>
+          </span>
+          <span className="flex flex-wrap gap-x-3">
+            <span style={{ color: INK.ema20 }}>EMA20 {fmtPrice(series.ema20[index])}</span>
+            <span style={{ color: INK.ema200 }}>EMA200 {fmtPrice(series.ema200[index])}</span>
+          </span>
+          <span className="ml-auto hidden gap-3 text-ink-3 compact:flex min-[1450px]:flex">
+            {series.levels.length > 0 && <span className="hidden min-[1720px]:inline">{t('symbol.recoveryLevels')} 25 / 50 / 80 / 100</span>}
+            {t('symbol.bars')} {series.candles.length}
+          </span>
+        </div>
+      )}
+      <div className="m-chart relative min-h-0 flex-1">
+        <div
+          ref={hostRef}
+          role="img"
+          aria-label={`${series.symbol} ${series.interval}: ${series.candles.length} bars, C ${fmtPrice(bar?.c)}, EMA20 ${fmtPrice(series.ema20[index])}, EMA200 ${fmtPrice(series.ema200[index])}`}
+          className="absolute inset-0"
+        />
+      </div>
+    </>
   )
 }
 
 /** Numbered legend under the chart — number → event, time, price. */
 export function MarkerLegend({ series }: { series: SymbolSeries }) {
   return (
-    <div className="m-strip flex h-14 shrink-0 items-center overflow-hidden border-t border-rule px-2 compact:py-2">
+    <div className="m-strip flex h-14 shrink-0 items-center overflow-x-auto border-t border-rule px-2 compact:py-2">
       {series.markers.map((m, i) => {
         const ink = MARKER_INK[m.kind] ?? INK.dim
         return (
           <div
             key={m.kind + m.t}
-            className="flex min-w-0 flex-1 items-start gap-[7px] border-l border-rule px-2"
+            className="flex min-w-[132px] flex-1 items-start gap-[7px] border-l border-rule px-2"
           >
             <span
               className="n mt-[1px] shrink-0 px-1 py-[1.5px] text-[9.5px]"
@@ -336,7 +345,9 @@ export function MarkerLegend({ series }: { series: SymbolSeries }) {
               >
                 {m.label}
               </div>
-              <div className="n mt-[3px] text-[9.5px] text-ink-3">{utcMarkerTime(m.t)}</div>
+              <time className="n mt-[3px] block whitespace-nowrap text-[9.5px] text-ink-3" dateTime={new Date(m.t).toISOString()} title={candleTime(m.t)}>
+                {candleTime(m.t).slice(5)}
+              </time>
               <div className="n mt-[2px] text-[9.5px] text-ink-2">{fmtPrice(m.price)}</div>
             </div>
           </div>
@@ -344,27 +355,4 @@ export function MarkerLegend({ series }: { series: SymbolSeries }) {
       })}
     </div>
   )
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-function utcMarkerTime(ts: number) {
-  const d = new Date(ts)
-  const p = (v: number) => (v < 10 ? '0' : '') + v
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`
-}
-
-/** OHLC + EMA readout for the chart header; follows the crosshair. */
-export function useCrosshairReadout(series: SymbolSeries) {
-  const last = series.candles[series.candles.length - 1]
-  const lastIdx = series.candles.length - 1
-  const fallback: CrosshairBar = {
-    o: last?.o ?? 0,
-    h: last?.h ?? 0,
-    l: last?.l ?? 0,
-    c: last?.c ?? 0,
-    ema20: series.ema20[lastIdx] ?? null,
-    ema200: series.ema200[lastIdx] ?? null,
-  }
-  const [bar, setBar] = useState<CrosshairBar | null>(null)
-  return { bar: bar ?? fallback, setBar }
 }

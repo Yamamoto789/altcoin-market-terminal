@@ -22,7 +22,7 @@ function ClosedChart({ symbol, bars }: { symbol: string; bars: Candle[] }) {
       levels: [], markers: [],
     }
   }, [bars, symbol])
-  return <div className="min-h-[420px] flex-1 compact:min-h-[340px]"><PriceChart series={series} /></div>
+  return <div className="flex min-h-[420px] flex-1 flex-col compact:flex-none"><PriceChart series={series} /></div>
 }
 
 const color = (n: number) => n > 0 ? INK.up : n < 0 ? INK.down : INK.dim
@@ -68,7 +68,7 @@ export default function PublicBoard({ view }: { view: 'rotation' | 'map' | 'symb
       {view === 'symbol' ? <>
         {selected && fresh(selected.at) && <strong className="n text-base" style={{ color: color(selected.change) }}>{price(selected.price)} · {signedPct(selected.change, 2)} 24h</strong>}
         {selected && <span className="contents compact:ml-auto compact:block">{toggle(symbol)}</span>}
-        <span className="n ml-auto text-xs text-ink-2 compact:order-1 compact:ml-0 compact:grow compact:basis-[200px]">15m · {zh ? zhText(locale, '已收盤') : 'Closed'} · <span style={{ color: INK.ema20 }}>EMA20</span> · EMA200</span>
+        <span className="n ml-auto text-xs text-ink-2 compact:order-1 compact:ml-0 compact:grow compact:basis-[200px]">15m · {zh ? zhText(locale, '已收盤') : 'Closed'}</span>
         <Link className="btn compact:order-1" to="/rotation">← {t('shell.rotation')}</Link>
       </> : <>
         <span className="text-xs text-ink-2 compact:order-1 compact:basis-full">{zh ? zhText(locale, '最新成交價與 24 小時漲跌幅 · 15m／1h／6h 依收盤價計算') : 'Last trade and rolling 24h · 15m / 1h / 6h use closed bars'}</span>

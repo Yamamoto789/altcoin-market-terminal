@@ -7,7 +7,7 @@ import { zhText } from '@/i18n/labels'
  * SUPPLIED by the repository. The chart draws them; it does not decide them.
  */
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
 import {
@@ -23,7 +23,7 @@ import {
 import { Icon } from '@/components/primitives/Icon'
 import { EventScopeFallback, HistoricalEventRibbon } from '@/components/EventScopeNotice'
 import { SnapshotNotice } from '@/components/SnapshotNotice'
-import { MarkerLegend, PriceChart, type CrosshairBar } from '@/components/charts/PriceChart'
+import { MarkerLegend, PriceChart } from '@/components/charts/PriceChart'
 import {
   RS_COLORS,
   RecoveryPathChart,
@@ -236,7 +236,6 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
   const watchlist = useWatchlist()
   const verdict = useEventVerdict()
   const eventText = event?.id ?? t(historical || verdict === 'UNKNOWN' ? 'shell.unknown' : verdict === 'PENDING' ? 'shell.pending' : 'shell.none')
-  const [bar, setBar] = useState<CrosshairBar | null>(null)
 
   const origin = ORIGINS[params.get('from') ?? ''] ?? '/rotation'
   const back = useBack(`${origin}?${new URLSearchParams({ symbol, ...(historical && event ? { event: event.id } : {}) })}`)
@@ -271,22 +270,6 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
   const asset = detail?.asset
   const groups = useMemo(() => (asset ? metricGroups(asset) : []), [asset])
   const recInk = asset ? recoveryColor(asset.recovery.recoveryPct) : INK.base
-
-  const readout = useMemo(() => {
-    const i = (detail?.series.candles.length ?? 0) - 1
-    if (!detail || i < 0) return null
-    const last = detail.series.candles[i]
-    return (
-      bar ?? {
-        o: last.o,
-        h: last.h,
-        l: last.l,
-        c: last.c,
-        ema20: detail.series.ema20[i],
-        ema200: detail.series.ema200[i],
-      }
-    )
-  }, [detail, bar])
 
   return (
     <AppShell
@@ -373,7 +356,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
             actions={<button type="button" className="btn" onClick={back}>{t('common.back')}</button>}
           />
         )
-      ) : loading || !detail || !asset || !readout ? (
+      ) : loading || !detail || !asset || !detail.series.candles.length ? (
         <div className="flex flex-1 items-center justify-center">
           <span className="n text-[10.5px] text-ink-3">{t('symbol.loading')}</span>
         </div>
@@ -506,38 +489,10 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
             </section>
           ) : live && sections(detail)}
 
-          <div className="flex min-h-0 flex-1 m-stack">
+          <div className="flex min-h-[640px] flex-1 compact:min-h-0 m-stack">
             {/* ── chart column ────────────────────────────────────── */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-rule-2 bg-panel">
-              <div className="ph h-[30px]">
-                <div className="flex items-center gap-[14px] compact:flex-wrap compact:gap-y-1">
-                  <span className="n text-[11px] font-medium text-ink-hi">{asset.symbol}</span>
-                  <span className="iv on cursor-default">{detail.series.interval}</span>
-                  <span className="n text-[10px] text-ink-2">
-                    O {fmtPrice(readout.o)} H {fmtPrice(readout.h)} L {fmtPrice(readout.l)} C{' '}
-                    {fmtPrice(readout.c)}
-                  </span>
-                  <span className="n text-[10px]" style={{ color: INK.ema20 }}>
-                    EMA20 {fmtPrice(readout.ema20)}
-                  </span>
-                  <span className="n text-[10px]" style={{ color: INK.ema200 }}>
-                    EMA200 {fmtPrice(readout.ema200)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 compact:flex-wrap">
-                  <span className="n text-[9.5px] text-ink-3">
-                    recovery levels 25 / 50 / 80 / 100
-                  </span>
-                  <span className="n text-[9.5px] text-ink-3">
-                    {detail.series.candles.length} bars
-                  </span>
-                </div>
-              </div>
-
-              <div className="m-chart min-h-0 flex-1">
-                <PriceChart series={detail.series} height={640} onCrosshair={setBar} />
-              </div>
-
+              <PriceChart key={detail.series.symbol} series={detail.series} />
               <MarkerLegend series={detail.series} />
 
               <div className="flex h-[192px] shrink-0 border-t border-rule-2 m-stack">

@@ -98,8 +98,8 @@ const errors = []
 const layout = {}
 if (args.shots) await mkdir(args.shots, { recursive: true })
 
-async function open(locale, screen, { mobile = true } = {}) {
-  const context = await browser.newContext({ viewport: screen, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1, timezoneId: 'UTC' })
+async function open(locale, screen, { mobile = true, timezoneId = 'UTC' } = {}) {
+  const context = await browser.newContext({ viewport: screen, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1, timezoneId })
   const page = await context.newPage()
   const state = { event: false, blocked: false, books: false }
   page.setDefaultTimeout(15000)
@@ -272,8 +272,60 @@ async function desktop(width) {
   await view.close()
 }
 
+// Exercise the event chart as well as the public chart used by BTC.
+async function timeline(mobile) {
+  const screen = mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }
+  const view = await open('en', screen, { mobile, timezoneId: 'Australia/Sydney' })
+  const { page } = view
+  for (const symbol of ['BTCUSDT', 'FARTCOINUSDT']) {
+    view.state.event = symbol !== 'BTCUSDT'
+    const response = page.waitForResponse(r => r.url().startsWith(api + 'klines?symbol=' + symbol + '&'))
+    // A hash-only navigation would keep the previous market fixture in memory.
+    await page.goto(`${base}?lang=en&fixture=${symbol}#/symbol/${symbol}`)
+    const rows = await (await response).json()
+    const latest = new Date(rows.at(-1)[0]).toISOString()
+    const stamp = page.locator('time[data-candle-time]')
+    const chart = page.locator(`[role="img"][aria-label^="${symbol} 15m"]`)
+    await chart.locator('canvas').first().waitFor()
+    if (view.state.event) await page.locator('.m-strip time').first().waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    assert.equal(await stamp.getAttribute('datetime'), latest)
+    if (!mobile && view.state.event) await page.setViewportSize({ width: 1366, height: 720 })
+    if (mobile) await chart.scrollIntoViewIfNeeded()
+    await page.waitForFunction(() => {
+      const host = document.querySelector('.m-chart [role="img"]')
+      const frame = host.parentElement.getBoundingClientRect()
+      const axis = host.querySelector('tr:last-child')?.getBoundingClientRect()
+      const main = document.querySelector('#main').getBoundingClientRect()
+      return axis?.height >= 28 && Math.abs(axis.bottom - frame.bottom) <= 2 &&
+        axis.bottom <= main.bottom + 1 && frame.top >= main.top - 1
+    })
+    const box = await chart.boundingBox()
+    const point = { x: box.x + box.width * 0.45, y: box.y + 100 }
+    if (mobile) {
+      const session = await page.context().newCDPSession(page)
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+      await page.waitForTimeout(500)
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await session.detach()
+    } else {
+      await page.mouse.move(point.x, point.y)
+    }
+    await page.waitForFunction(last => document.querySelector('[data-candle-time]').dateTime !== last, latest)
+    const iso = await stamp.getAttribute('datetime')
+    assert.ok(rows.some(row => row[0] === Date.parse(iso)), 'cursor time is a candle open')
+    assert.equal(await stamp.innerText(), iso.slice(0, 16).replace('T', ' ') + ' UTC')
+    if (!mobile) {
+      await page.mouse.move(0, 0)
+      await page.waitForFunction(last => document.querySelector('[data-candle-time]').dateTime === last, latest)
+    }
+  }
+  await view.close()
+}
+
 // Each view has its own browser context, so a few can run side by side.
 const jobs = [
+  () => timeline(false), () => timeline(true),
   ...Object.keys(navigation).map(locale => () => language(locale)),
   ...Object.entries(screens).map(([name, screen]) => () => shape(name, screen)),
   ...[1280, 1440].map(width => () => desktop(width)),
