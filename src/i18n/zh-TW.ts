@@ -187,6 +187,8 @@ export const zhTW: Record<TranslationKey, string> = {
   'map.noMomentum': '目前範圍內的標的都缺少 1h 漲跌幅，無法繪製。',
   'symbol.chartLayers': '圖層',
   'symbol.fomoHigh': '跌前高點',
+  'symbol.fibLevels': '斐波那契回撤',
+  'symbol.fibNote': '結構低點 0% → 跌前高點 100% · 標記與排名沿用 R',
   'symbol.recoveryLevels': '收復價位',
   'symbol.structuralLow': '結構低點',
   'symbol.wickLow': '影線低點',

@@ -1,10 +1,8 @@
 /**
  * The 15m price chart (Lightweight Charts v5).
  *
- * Everything drawn here is SUPPLIED by the repository: candles, EMA20/EMA200
- * arrays, recovery levels and event markers. The component derives no
- * analytical state — no EMA crossing logic, no "is this a reclaim". If a
- * marker is missing, the backend did not send it.
+ * Candles, EMAs and event markers come from the repository. Switching
+ * reference lines does not recalculate signals or change the viewport.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -27,6 +25,7 @@ import {
 import type { ChartMarkerKind, SymbolSeries } from '@contracts/types'
 import { INK, recoveryColor } from '@/design/state'
 import { price as fmtPrice, utcFull, utcTime } from '@/design/format'
+import type { LevelMode, PriceOverlay } from '@/design/priceLevels'
 import { useI18n } from '@/i18n'
 
 /* Marker presentation. The chart shows a number; the legend under it carries
@@ -56,23 +55,15 @@ const MARKER_BELOW = new Set<ChartMarkerKind>([
   'T100',
 ])
 
-const LEVEL_STYLE: Record<
-  string,
-  { color: string; style: LineStyle; width: 1 | 2; title: string }
-> = {
-  FOMO_HIGH: { color: '#E4EAF2', style: LineStyle.Dashed, width: 1, title: 'FOMO HIGH · R100' },
-  R80: { color: '#3EB88C', style: LineStyle.Dotted, width: 1, title: 'R80' },
-  R50: { color: '#C99A3A', style: LineStyle.Dotted, width: 1, title: 'R50' },
-  R25: { color: '#CE7A45', style: LineStyle.Dotted, width: 1, title: 'R25' },
-  STRUCTURAL_LOW: { color: '#B84F49', style: LineStyle.Solid, width: 1, title: 'STRUCTURAL LOW' },
-  WICK_LOW: { color: '#7A3733', style: LineStyle.Dashed, width: 1, title: 'WICK LOW' },
-}
-
 function candleTime(ms: number) {
   return `${utcFull(ms)} UTC`
 }
 
-export function PriceChart({ series }: { series: SymbolSeries }) {
+export function PriceChart({ series, overlay, onModeChange }: {
+  series: SymbolSeries
+  overlay?: PriceOverlay
+  onModeChange?: (mode: LevelMode) => void
+}) {
   const { t } = useI18n()
   const [cursorTime, setCursorTime] = useState<number | null>(null)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -231,29 +222,6 @@ export function PriceChart({ series }: { series: SymbolSeries }) {
       })),
     )
 
-    // Recovery levels + structure lines, all repository-supplied.
-    const lines = series.levels.map((lvl) => {
-      const key =
-        lvl.kind === 'RECOVERY' ? `R${lvl.pct}` : lvl.kind === 'FOMO_HIGH' ? 'FOMO_HIGH' : lvl.kind
-      const style = LEVEL_STYLE[key] ?? {
-        color: INK.faint,
-        style: LineStyle.Dotted,
-        width: 1 as const,
-        title: key,
-      }
-      return s.candles.createPriceLine({
-        price: lvl.price,
-        color: style.color,
-        lineWidth: style.width,
-        lineStyle: style.style,
-        lineVisible: true,
-        axisLabelVisible: true,
-        title: style.title,
-        axisLabelColor: style.color,
-        axisLabelTextColor: '#080A0D',
-      })
-    })
-
     const markers: SeriesMarker<UTCTimestamp>[] = series.markers.map((m, i) => ({
       time: t(m.t),
       position: MARKER_BELOW.has(m.kind) ? 'belowBar' : 'aboveBar',
@@ -273,10 +241,27 @@ export function PriceChart({ series }: { series: SymbolSeries }) {
       // On unmount the chart effect already disposed every series. On a
       // snapshot refresh only the overlays are replaced.
       if (chartRef.current !== chart) return
-      lines.forEach((l) => s.candles.removePriceLine(l))
       markerApi.detach()
     }
   }, [series])
+
+  useEffect(() => {
+    const candles = seriesRef.current?.candles
+    if (!candles || !overlay) return
+    const lines = overlay.lines.map(({ kind, price, title, color }) =>
+      candles.createPriceLine({
+        price, color, title,
+        lineWidth: 1,
+        lineStyle: kind === 'STRUCTURAL_LOW' ? LineStyle.Solid
+          : kind === 'FOMO_HIGH' || kind === 'WICK_LOW' ? LineStyle.Dashed : LineStyle.Dotted,
+        axisLabelColor: color,
+        axisLabelTextColor: '#080A0D',
+      }),
+    )
+    return () => {
+      if (seriesRef.current?.candles === candles) lines.forEach(line => candles.removePriceLine(line))
+    }
+  }, [overlay])
 
   // Look up by open time so a rolling window or a missing candle cannot
   // associate the cursor with a different bar's OHLC or EMA values.
@@ -290,6 +275,21 @@ export function PriceChart({ series }: { series: SymbolSeries }) {
           <span className="flex items-center gap-2 text-ink-hi">
             {series.symbol} <span className="iv on cursor-default compact:text-xs">{series.interval}</span>
           </span>
+          {overlay?.canSwitch && onModeChange && (
+            <div role="group" aria-label={t('symbol.chartLayers')} className="flex gap-1">
+              {(['R', 'Fib'] as const).map(mode => {
+                const active = mode === (overlay.fib ? 'Fib' : 'R')
+                return (
+                  <button key={mode} type="button" aria-pressed={active}
+                    title={mode === 'Fib' ? t('symbol.fibLevels') : t('symbol.recoveryLevels')}
+                    className={active ? 'iv on text-amber' : 'iv hover:text-ink-hi'}
+                    onClick={() => onModeChange(mode)}>
+                    {mode}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           <span className="whitespace-nowrap">
             {t('symbol.barOpen')}{' '}
             <time data-candle-time className="text-ink-hi" dateTime={new Date(bar.t).toISOString()}>{candleTime(bar.t)}</time>
@@ -303,11 +303,11 @@ export function PriceChart({ series }: { series: SymbolSeries }) {
             <span style={{ color: INK.ema200 }}>EMA200 {fmtPrice(series.ema200[index])}</span>
           </span>
           <span className="ml-auto hidden gap-3 text-ink-3 compact:flex min-[1450px]:flex">
-            {series.levels.length > 0 && <span className="hidden min-[1720px]:inline">{t('symbol.recoveryLevels')} 25 / 50 / 80 / 100</span>}
             {t('symbol.bars')} {series.candles.length}
           </span>
         </div>
       )}
+      {overlay?.fib && <p className="shrink-0 border-b border-rule px-2 py-1 text-[11px] text-ink-2">{t('symbol.fibNote')}</p>}
       <div className="m-chart relative min-h-0 flex-1">
         <div
           ref={hostRef}

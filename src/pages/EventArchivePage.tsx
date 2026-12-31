@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { FibResearch } from './FibResearch'
 import { zhText } from '@/i18n/labels'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
@@ -54,6 +56,7 @@ function EventCards({ events, result, empty }: { events: MarketEvent[]; result: 
 
 export default function EventArchivePage() {
   const repo = useRepository()
+  const [research, setResearch] = useState(false)
   const direct = Boolean(repo.tape)
   const navigate = useNavigate()
   const { locale, tr } = useI18n()
@@ -75,7 +78,11 @@ export default function EventArchivePage() {
       ]}
     >
       <SnapshotNotice title={zh ? zhText(locale, '無法載入事件歷史') : 'Event history unavailable'} results={[result]} />
-      <Panel className="compact:shrink-0" title={direct ? (zh ? zhText(locale, '近期壓力事件') : 'Recent stress event') : zh ? zhText(locale, '保存的市場壓力事件') : 'Stored Market Stress Events'} note={direct ? (zh ? zhText(locale, '僅列出近 499 根已收盤 K 線中最近一次事件，重新整理後會重新計算') : 'Latest detection within 499 closed bars. No persistent archive.') : zh ? zhText(locale, '選擇已儲存的事件，查看當時的輪動排行與市場地圖') : 'Backend-persisted snapshots; open an event in Rotation or Market Map'}>
+      <div className="flex shrink-0 gap-2 border-b border-rule-2 bg-panel px-3 py-2">
+        <button className={research ? 'iv' : 'iv on'} aria-pressed={!research} onClick={() => setResearch(false)}>{zh ? '事件' : 'Events'}</button>
+        <button className={research ? 'iv on text-amber' : 'iv'} aria-pressed={research} onClick={() => setResearch(true)}>{locale === 'en' ? 'Fib / R Backtest' : locale === 'zh-TW' ? 'Fib / R 統計與回測' : 'Fib / R 统计与回测'}</button>
+      </div>
+      {research ? <FibResearch events={events} /> : <Panel className="compact:shrink-0" title={direct ? (zh ? zhText(locale, '近期壓力事件') : 'Recent stress event') : zh ? zhText(locale, '保存的市場壓力事件') : 'Stored Market Stress Events'} note={direct ? (zh ? zhText(locale, '僅列出近 499 根已收盤 K 線中最近一次事件，重新整理後會重新計算') : 'Latest detection within 499 closed bars. No persistent archive.') : zh ? zhText(locale, '選擇已儲存的事件，查看當時的輪動排行與市場地圖') : 'Backend-persisted snapshots; open an event in Rotation or Market Map'}>
         <EventCards events={events} result={result} empty={empty} />
         <div className="m-hide min-h-0 flex-1 overflow-auto">
           <table className="rt w-full">
@@ -103,7 +110,7 @@ export default function EventArchivePage() {
             </tbody>
           </table>
         </div>
-      </Panel>
+      </Panel>}
     </AppShell>
   )
 }

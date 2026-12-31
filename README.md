@@ -215,6 +215,8 @@ Local market-data caches, historical contract caches, build output, dependencies
 
 ## Research
 
+[Compare Fibonacci and R recovery levels](docs/FIB_RESEARCH.md) in **Event History → Fib / R Backtest** or replay the historical membership ledgers with `npm run research:fib`. The exploratory study is separate from the frozen validation below.
+
 The development period and OOS period are separated by the frozen specification at `research/specs/frozen-v1.json`. Historical universes use only information available before the relevant event anchor. Evaluation begins at `eventDetectedAt`, and event-equal aggregates prevent a single crash with many symbols from masquerading as many independent macro observations.
 
 The repository retains compact Frozen V1 artifacts. Large factor-observation tables, full stress diagnostics, historical candles, and caches remain local-only.

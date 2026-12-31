@@ -185,6 +185,8 @@ export const en = {
   'map.noMomentum': 'No symbol in this view has a 1h price change, so nothing can be plotted.',
   'symbol.chartLayers': 'Chart Layers',
   'symbol.fomoHigh': 'FOMO high',
+  'symbol.fibLevels': 'Fibonacci retracement',
+  'symbol.fibNote': 'Fib · 0% structural low → 100% pre-drop high. Event markers and rankings still use R.',
   'symbol.recoveryLevels': 'Recovery levels',
   'symbol.structuralLow': 'Structural low',
   'symbol.wickLow': 'Wick low',

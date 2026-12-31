@@ -67,6 +67,13 @@ try {
   assert.equal(rotationResponse.statusCode, 200)
   assert(rotationResponse.json().data.rows.length > 0)
 
+  assert.equal((await app.inject({ url: '/api/events/missing/fib' })).statusCode, 404)
+  const study = (await app.inject({ url: `/api/events/${event.id}/fib` })).json()
+  assert.equal(study.data.eventId, event.id)
+  assert.equal(study.data.requested, rotation.data.rows.length)
+  assert.ok(study.data.paths.length <= 1, 'do not substitute current history for missing archived candles')
+  assert.equal(study.computedAt, rotation.computedAt)
+
   const path = `/api/events/${event.id}/structure`
   assert.equal((await app.inject({ url: '/api/events/missing/structure' })).statusCode, 404)
   assert.equal((await app.inject({ url: path })).json().data, null)
