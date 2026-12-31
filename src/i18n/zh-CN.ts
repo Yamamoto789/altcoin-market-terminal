@@ -190,6 +190,7 @@ export const zhCN: Record<TranslationKey, string> = {
   'symbol.recoveryLevels': '收复价位',
   'symbol.structuralLow': '结构低点',
   'symbol.wickLow': '插针低点',
+  'symbol.barOpen': '开盘时间',
   'symbol.bars': 'K 线数',
   'symbol.recovery': '跌幅收复率',
   'symbol.recoveryRank': '收复排名',

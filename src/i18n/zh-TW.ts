@@ -190,6 +190,7 @@ export const zhTW: Record<TranslationKey, string> = {
   'symbol.recoveryLevels': '收復價位',
   'symbol.structuralLow': '結構低點',
   'symbol.wickLow': '影線低點',
+  'symbol.barOpen': '開盤時間',
   'symbol.bars': 'K 線數',
   'symbol.recovery': '跌幅收復率',
   'symbol.recoveryRank': '收復排名',

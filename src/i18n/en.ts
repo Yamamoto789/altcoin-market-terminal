@@ -188,6 +188,7 @@ export const en = {
   'symbol.recoveryLevels': 'Recovery levels',
   'symbol.structuralLow': 'Structural low',
   'symbol.wickLow': 'Wick low',
+  'symbol.barOpen': 'Bar open',
   'symbol.bars': 'Bars',
   'symbol.recovery': 'Recovery',
   'symbol.recoveryRank': 'Recovery rank',
