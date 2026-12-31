@@ -1,3 +1,4 @@
+import { buildFibEvent } from '../../server/domain/fibReplay.ts'
 import type { FeedStatus, RotationQuery, Sector, Snapshot, SymbolDetail } from '@contracts/types'
 import type { BinanceTicker, MarketCandle, RawKline } from '../../server/binance/types.ts'
 import { resolveModelConfig } from '../../server/config/modelSettings.ts'
@@ -147,6 +148,10 @@ export const publicMarket = {
   async getActiveEvent() {
     const s = await current()
     return wrap(s, s.kind === 'event' && s.event.status === 'ACTIVE' ? s.event : null)
+  },
+  async getFibEvent(id: string) {
+    const s = await forEvent(id)
+    return wrap(s, buildFibEvent(s.event, s.analysis.assets, symbol => bars.get(symbol), config, s.market.computedAt))
   },
   async listEvents() {
     const s = await current()

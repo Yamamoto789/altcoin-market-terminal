@@ -17,6 +17,7 @@ import type { Candle } from '@contracts/types'
 import { sessionTime } from './freshness'
 
 export type TerminalRepository = RotationRepository & Partial<TerminalRepositoryMethods> & {
+  getFibEvent?: (id: string) => Promise<import('@contracts/types').Snapshot<import('../../server/domain/fibReplay').FibEvent>>
   tape?: Pick<PublicFeed, 'read' | 'subscribe'>
   hasDetail?: (symbol: string) => boolean
   candles?: (symbol: string) => Candle[] | undefined

@@ -116,6 +116,9 @@ export class LiveRotationRepository implements RotationRepository {
     return { ...snapshot, computedAt: snapshot.computedAt ?? Date.now() }
   }
   getEvent(id: string) { return this.request<Snapshot<MarketEvent>>(`/events/${encodeURIComponent(id)}`) }
+  getFibEvent(id: string) {
+    return this.request<Snapshot<import('../../server/domain/fibReplay').FibEvent>>(`/events/${encodeURIComponent(id)}/fib`)
+  }
   listEvents(limit = 20) { return this.request<Snapshot<MarketEvent[]>>(`/events?limit=${encodeURIComponent(limit)}`) }
   getOverview(eventId: string) { return this.request<Snapshot<OverviewSnapshot>>(`/events/${encodeURIComponent(eventId)}/overview?view=2`) }
   queryRotation(query: RotationQuery) {

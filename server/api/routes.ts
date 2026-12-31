@@ -1,3 +1,5 @@
+import { buildFibEvent } from '../domain/fibReplay.ts'
+import { modelConfig } from '../config/model.ts'
 import { regimeEvidence } from '../domain/regimeEvidence.ts'
 import { analysisVersions, apiVersion } from '../version.ts'
 import type { FastifyInstance, FastifyReply } from 'fastify'
@@ -406,6 +408,20 @@ export async function registerRoutes(
       }
       return reply.code(404).send({ error: { code: 'SYMBOL_NOT_FOUND', message: 'Symbol is not in the computed event universe.' } })
     } catch (error) { return sendError(reply, error) }
+  })
+  // Never mix a stored rotation with another revision of its symbol series.
+  app.get<{ Params: { id: string } }>('/api/events/:id/fib', async (request, reply) => {
+    const { id } = request.params
+    const context = eventContext(id)
+    const rotation = eventAssets(id)
+    if (!context || !rotation) return reply.code(404).send({ error: { code: 'EVENT_NOT_FOUND', message: 'Unknown event or rotation snapshot.' } })
+    const current = currentSnapshot()
+    const study = buildFibEvent(context.event, rotation.assets, symbol => {
+      if (current?.event.id === id) return current.details.get(symbol)?.series.candles
+      const row = storage?.eventSymbols.get(id, symbol)
+      if (row?.computedAt === rotation.computedAt) return (row.payload as SymbolDetail).series.candles
+    }, modelConfig, rotation.computedAt)
+    return wrap(study, rotation.computedAt, rotation.coverage)
   })
   app.get<{ Params: { id: string } }>('/api/events/:id/structure', async (request, reply) => {
     const { id } = request.params

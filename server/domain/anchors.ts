@@ -13,7 +13,7 @@ export interface EventAnchors {
 export type AnchorResult = { ok: true; value: EventAnchors } | { ok: false; reason: string }
 
 export function findAnchors(
-  candles: MarketCandle[], eventStart: number, preCrashLookbackHours: number, confirmBars: number,
+  candles: Pick<MarketCandle, 't' | 'h' | 'l' | 'c'>[], eventStart: number, preCrashLookbackHours: number, confirmBars: number,
 ): AnchorResult {
   const eventIndex = candles.findIndex((candle) => candle.t >= eventStart)
   if (eventIndex < 0) return { ok: false, reason: 'insufficient history' }

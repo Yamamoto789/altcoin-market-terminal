@@ -17,6 +17,7 @@ import type { EmaState, FeedStatus, HealthStatus, MarketEvent, RecoveryAsset } f
 import { mockAssets } from '../handoff/mock-repository'
 import { compactFundingTimes, compactStamp, DASH, deltaPp, imbalance, pct, signedPct, snapshotStamp, utcFull } from '../src/design/format'
 import { metricGroups } from '../src/design/metricGroups'
+import { priceOverlay } from '../src/design/priceLevels'
 import { INK, QUADRANT_GRID, QUADRANT_REST, quadrantMeta, regimeInk, takerColor, tone, volumeTone } from '../src/design/state'
 import { translateLiteral } from '../src/i18n/literals'
 import { parameterTemplate, parseAlertParameters, ALERT_PARAMETERS } from '../src/data/alert-parameters'
@@ -29,6 +30,24 @@ import { parseRotationFilters, rotationBaseQuery, rotationQuery, toggleValue } f
 import { resolveDataSource } from '../src/data/source'
 import { rowProps, tabStop } from '../src/lib/focus'
 import type { AlertRuleType } from '../src/data/terminal-types'
+
+// Both sets of lines measure the same rebound, independent of the wick.
+const referenceLevels = [
+  { kind: 'FOMO_HIGH', pct: 100, price: 120, reached: false },
+  { kind: 'RECOVERY', pct: 50, price: 70, reached: true },
+  { kind: 'STRUCTURAL_LOW', pct: null, price: 20, reached: true },
+  { kind: 'WICK_LOW', pct: null, price: 5, reached: true },
+] as const
+const fib = priceOverlay([...referenceLevels], 'Fib')
+assert.equal(fib.fib, true)
+assert.deepEqual(fib.lines.map(l => l.price), [120, 98.6, 81.8, 70, 58.2, 43.6, 20, 5])
+assert.equal(fib.lines.filter(l => l.price === 70).length, 1)
+assert.equal(fib.lines.some(l => l.kind === 'RECOVERY'), false)
+assert.deepEqual(priceOverlay([...referenceLevels], 'R').lines.map(l => l.price), [120, 70, 20, 5])
+assert.equal(priceOverlay(referenceLevels.slice(1), 'Fib').canSwitch, false)
+for (const price of [0, 19, 20, Infinity, NaN]) {
+  assert.equal(priceOverlay([{ ...referenceLevels[0], price }, referenceLevels[2]], 'Fib').fib, false)
+}
 
 const baseHealth: HealthStatus = {
   ok: true,

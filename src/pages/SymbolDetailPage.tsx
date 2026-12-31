@@ -3,11 +3,11 @@ import { zhText } from '@/i18n/labels'
  * Symbol Detail — the deep dive, reached from a row, a bubble or the
  * watchlist. Esc returns to where you came from.
  *
- * Every analytical state on this page (levels, markers, EMA state) is
+ * Every analytical state on this page (milestones, markers, EMA state) is
  * SUPPLIED by the repository. The chart draws them; it does not decide them.
  */
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/shell/AppShell'
 import {
@@ -62,54 +62,22 @@ import {
   sigma,
   snapshotStamp,
 } from '@/design/format'
-import type { RecoveryLevel, SymbolDetail } from '@contracts/types'
+import { priceOverlay, type LevelMode, type PriceOverlay } from '@/design/priceLevels'
+import type { SymbolDetail } from '@contracts/types'
 import type { AlwaysOnSymbol, Opportunity, RelativeValueSnapshot, StructureDetail } from '@/data/terminal-types'
 import { enumLabel } from '@/i18n/display'
 
-const LEVEL_META: Record<string, { label: string; color: string; order: number }> = {
-  FOMO_HIGH: { label: 'FOMO high', color: '#E4EAF2', order: 0 },
-  R100: { label: 'Recovery 100%', color: '#3E4A56', order: 1 },
-  R80: { label: 'Recovery 80%', color: '#3EB88C', order: 2 },
-  R50: { label: 'Recovery 50%', color: '#C99A3A', order: 3 },
-  R25: { label: 'Recovery 25%', color: '#CE7A45', order: 4 },
-  STRUCTURAL_LOW: { label: 'Structural low', color: '#B84F49', order: 5 },
-  WICK_LOW: { label: 'Wick low', color: '#7A3733', order: 6 },
-}
-
-function levelKey(l: RecoveryLevel) {
-  if (l.kind === 'RECOVERY') return `R${l.pct}`
-  if (l.kind === 'FOMO_HIGH') return 'FOMO_HIGH'
-  return l.kind
-}
-
-function StructureLevels({ detail }: { detail: SymbolDetail }) {
+function StructureLevels({ detail, overlay }: { detail: SymbolDetail; overlay: PriceOverlay }) {
   const { t } = useI18n()
-  const { asset, series } = detail
-  const rows = useMemo(() => {
-    const fromLevels = series.levels.map((l) => {
-      const key = levelKey(l)
-      const meta = LEVEL_META[key] ?? { label: key, color: INK.faint, order: 9 }
-      return { label: meta.label, color: meta.color, price: l.price, order: meta.order }
-    })
-    // The FOMO high and R100 are the same price by definition; the canvas
-    // lists both so the reader can see that they coincide.
-    if (!fromLevels.some((r) => r.order === 1)) {
-      fromLevels.push({
-        label: 'Recovery 100%',
-        color: LEVEL_META.R100.color,
-        price: asset.crash.fomoHigh,
-        order: 1,
-      })
-    }
-    fromLevels.push(
-      { label: 'EMA20', color: INK.ema20, price: asset.trend.ema20, order: 7 },
-      { label: 'EMA200', color: INK.ema200, price: asset.trend.ema200, order: 8 },
-    )
-    return fromLevels.sort((a, b) => a.order - b.order)
-  }, [series.levels, asset])
+  const { asset } = detail
+  const rows = [
+    ...overlay.lines.map(({ title, color, price }) => ({ label: title, color, price })),
+    { label: 'EMA20', color: INK.ema20, price: asset.trend.ema20 },
+    { label: 'EMA200', color: INK.ema200, price: asset.trend.ema200 },
+  ]
 
   return (
-    <>
+    <section aria-label={t('symbol.structureLevels')} className="shrink-0">
       <div className="ph">
         <span className="pt">{t('symbol.structureLevels')}</span>
         <span className="n text-[9.5px] text-ink-3">{t('symbol.distanceFromLast')}</span>
@@ -135,7 +103,7 @@ function StructureLevels({ detail }: { detail: SymbolDetail }) {
           </div>
         )
       })}
-    </>
+    </section>
   )
 }
 
@@ -267,6 +235,9 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
     />
   )
 
+  const [mode, setMode] = useState<LevelMode>('R')
+  const levels = detail?.series.levels
+  const overlay = useMemo(() => priceOverlay(levels ?? [], mode), [levels, mode])
   const asset = detail?.asset
   const groups = useMemo(() => (asset ? metricGroups(asset) : []), [asset])
   const recInk = asset ? recoveryColor(asset.recovery.recoveryPct) : INK.base
@@ -282,7 +253,9 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
               { k: 'EMA20', c: INK.ema20, v: fmtPrice(detail.asset.trend.ema20) },
               { k: 'EMA200', c: INK.ema200, v: fmtPrice(detail.asset.trend.ema200) },
               { k: t('symbol.fomoHigh'), c: '#3E4A56', v: fmtPrice(detail.asset.crash.fomoHigh) },
-              { k: t('symbol.recoveryLevels'), c: INK.amber, v: '25/50/80' },
+              overlay.fib
+                ? { k: t('symbol.fibLevels'), c: INK.amber, v: 'Fib' }
+                : { k: t('symbol.recoveryLevels'), c: INK.amber, v: '25/50/80' },
               { k: t('symbol.structuralLow'), c: '#B84F49', v: fmtPrice(detail.asset.crash.structuralLow) },
               { k: t('symbol.wickLow'), c: '#7A3733', v: fmtPrice(detail.asset.crash.wickLow) },
             ].map((l) => (
@@ -492,7 +465,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
           <div className="flex min-h-[640px] flex-1 compact:min-h-0 m-stack">
             {/* ── chart column ────────────────────────────────────── */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-rule-2 bg-panel">
-              <PriceChart key={detail.series.symbol} series={detail.series} />
+              <PriceChart key={detail.series.symbol} series={detail.series} overlay={overlay} onModeChange={setMode} />
               <MarkerLegend series={detail.series} />
 
               <div className="flex h-[192px] shrink-0 border-t border-rule-2 m-stack">
@@ -615,7 +588,7 @@ function SymbolDetailView({ symbol }: { symbol: string }) {
 
             {/* ── metrics column ──────────────────────────────────── */}
             <div className="flex w-[380px] shrink-0 flex-col overflow-auto bg-panel compact:w-auto">
-              <StructureLevels detail={detail} />
+              <StructureLevels detail={detail} overlay={overlay} />
               {groups.map((g) => (
                 <MetricGroup
                   key={g.title}
